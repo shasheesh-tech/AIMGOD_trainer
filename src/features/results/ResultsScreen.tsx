@@ -1,13 +1,15 @@
 import React from 'react';
-import { RotateCcw, LayoutDashboard, Target, Zap, Clock, Trophy, Flame, Play } from 'lucide-react';
+import { RotateCcw, LayoutDashboard, Target, Zap, Clock, Trophy, Flame, Play, Activity } from 'lucide-react';
 import { SessionResult } from '../../types';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { InteractiveParticleObject } from '../../components/three/InteractiveParticleObject';
+import { getModeDefinition, getCategoryDefinition } from '../../engine/modes';
 
 interface ResultsScreenProps {
   result: SessionResult | null;
+  bestScoreForMode?: number;
   onRetry: () => void;
   onReturnDashboard: () => void;
   onViewHistory: () => void;
@@ -15,6 +17,7 @@ interface ResultsScreenProps {
 
 export const ResultsScreen: React.FC<ResultsScreenProps> = ({
   result,
+  bestScoreForMode = 0,
   onRetry,
   onReturnDashboard,
   onViewHistory,
@@ -22,14 +25,14 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
   if (!result) {
     return (
       <div className="max-w-md mx-auto text-center py-20 space-y-5 animate-fade-in">
-        <div className="w-16 h-16 rounded-2xl bg-dark-900 border border-dark-750 flex items-center justify-center mx-auto text-brand-cyan">
+        <div className="w-16 h-16 rounded-lg bg-[#0a0b0e]/60 border border-[#35383E] flex items-center justify-center mx-auto text-[#BEC7D7]">
           <Trophy className="w-8 h-8" />
         </div>
         <div className="space-y-1">
-          <h2 className="text-xl font-display font-bold uppercase text-slate-100">
+          <h2 className="text-xl font-display font-bold uppercase text-[#E4E2E3]">
             No Recent Performance Debrief
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#9FA4AE]">
             Launch a training run in the arena to generate live performance statistics.
           </p>
         </div>
@@ -45,30 +48,115 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
     );
   }
 
+  const modeDef = getModeDefinition(result.config.mode);
+  const categoryDef = getCategoryDefinition(result.category ?? modeDef.category);
+  const metrics = result.modeMetrics ?? {};
+  const isPersonalBest = result.score > 0 && result.score >= bestScoreForMode;
+
   const getRankBadge = (acc: number) => {
     if (acc >= 95) return { label: 'GODLIKE // S-TIER', variant: 'cyan' as const };
-    if (acc >= 90) return { label: 'MASTER // A-TIER', variant: 'emerald' as const };
-    if (acc >= 75) return { label: 'ELITE // B-TIER', variant: 'amber' as const };
+    if (acc >= 88) return { label: 'MASTER // A-TIER', variant: 'emerald' as const };
+    if (acc >= 72) return { label: 'ELITE // B-TIER', variant: 'amber' as const };
     return { label: 'DRILL // C-TIER', variant: 'neutral' as const };
   };
 
   const rank = getRankBadge(result.accuracy);
 
+  // Build category-specific secondary analytics
+  const modeSpecificCards: { label: string; value: string; sub: string; color?: string }[] = [];
+  if (categoryDef.id === 'flick') {
+    modeSpecificCards.push(
+      {
+        label: 'Avg Hit Split',
+        value: metrics.avgTimeBetweenHitsMs ? `${metrics.avgTimeBetweenHitsMs}ms` : '---',
+        sub: 'Time between hits',
+      },
+      {
+        label: 'Total Shots',
+        value: String(result.totalShots),
+        sub: 'Trigger clicks',
+      }
+    );
+  } else if (categoryDef.id === 'tracking') {
+    modeSpecificCards.push(
+      {
+        label: 'Time On Target',
+        value: metrics.trackingTimeSec !== undefined ? `${metrics.trackingTimeSec}s` : '---',
+        sub: `Out of ${result.config.duration}s`,
+        color: 'text-brand-emerald',
+      },
+      {
+        label: 'Tracking Accuracy',
+        value: `${metrics.trackingAccuracy ?? result.accuracy}%`,
+        sub: 'Crosshair alignment',
+      }
+    );
+  } else if (categoryDef.id === 'switching') {
+    modeSpecificCards.push(
+      {
+        label: 'Avg Switch Time',
+        value: metrics.avgTimeBetweenHitsMs ? `${metrics.avgTimeBetweenHitsMs}ms` : '---',
+        sub: 'Transfer cadence',
+      },
+      {
+        label: 'Wrong Selections',
+        value: String(metrics.wrongSelections ?? 0),
+        sub: 'Order / priority errors',
+        color: (metrics.wrongSelections ?? 0) > 0 ? 'text-brand-rose' : 'text-brand-emerald',
+      }
+    );
+  } else if (categoryDef.id === 'reaction') {
+    modeSpecificCards.push(
+      {
+        label: 'Fastest Reaction',
+        value: metrics.fastestReactionMs ? `${metrics.fastestReactionMs}ms` : '---',
+        sub: 'Peak response speed',
+      },
+      {
+        label: 'Missed Windows',
+        value: String(metrics.missedOpportunities ?? 0),
+        sub: 'Expired targets',
+        color: (metrics.missedOpportunities ?? 0) > 0 ? 'text-brand-rose' : 'text-brand-emerald',
+      }
+    );
+  } else if (categoryDef.id === 'survival') {
+    modeSpecificCards.push(
+      {
+        label: 'Targets Escaped',
+        value: String(metrics.targetsEscaped ?? 0),
+        sub: 'Breached / out of bounds',
+        color: (metrics.targetsEscaped ?? 0) > 0 ? 'text-brand-rose' : 'text-brand-emerald',
+      },
+      {
+        label: 'Peak Intensity',
+        value: `${metrics.peakDifficulty ?? 1}x`,
+        sub: 'Max wave speed',
+      }
+    );
+  }
+
   return (
-    <div className="max-w-4xl mx-auto space-y-8 animate-fade-in py-4">
+    <div className="max-w-4xl mx-auto space-y-6 animate-fade-in py-4">
       {/* Top Banner */}
       <div className="text-center space-y-3">
-        <div className="flex items-center justify-center gap-2">
+        <div className="flex items-center justify-center gap-2 flex-wrap">
           <Badge variant={rank.variant} size="md" pulse>
             {rank.label}
           </Badge>
-          <span className="text-xs font-mono text-slate-400">SESSION RECORDED</span>
+          {isPersonalBest && (
+            <Badge variant="emerald" size="md">
+              PERSONAL BEST
+            </Badge>
+          )}
+          <span className="text-xs font-mono text-[#9FA4AE]">
+            {categoryDef.label.toUpperCase()}
+          </span>
         </div>
-        <h1 className="text-3xl sm:text-5xl font-display font-black tracking-wider text-slate-100 uppercase">
-          Performance Debrief
+        <h1 className="text-3xl sm:text-5xl font-display font-bold tracking-wider text-[#E4E2E3] uppercase">
+          {modeDef.name} Debrief
         </h1>
-        <p className="text-sm text-slate-400 font-mono">
-          Session #{result.id.substring(0, 10)} &bull; {result.config.duration}s Drill &bull; {result.config.mode.replace('_', ' ').toUpperCase()} &bull; {result.config.targetShape.toUpperCase()} ({result.config.targetSize})
+        <p className="text-xs text-[#9FA4AE] font-mono">
+          Session #{result.id.substring(0, 10)} &bull; {result.config.duration}s Drill &bull; {result.config.targetShape.toUpperCase()} ({result.config.targetSize})
         </p>
       </div>
 
@@ -83,8 +171,15 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
               {result.score.toLocaleString()}
             </div>
             <div className="text-xs font-mono text-[#9FA4AE] mt-2">
-              {result.hits} targets eliminated &bull; {result.avgReactionTimeMs > 0 ? `${result.avgReactionTimeMs}ms average reaction` : 'Instant execution'}
+              {modeDef.isTracking
+                ? `${metrics.trackingTimeSec ?? 0}s on target • ${result.hits} eliminations`
+                : `${result.hits} targets eliminated • ${result.avgReactionTimeMs > 0 ? `${result.avgReactionTimeMs}ms average reaction` : 'Instant execution'}`}
             </div>
+            {bestScoreForMode > 0 && (
+              <div className="text-[11px] font-mono text-[#8F9196] mt-1">
+                Mode Best: <span className="text-[#BEC7D7]">{bestScoreForMode.toLocaleString()}</span>
+              </div>
+            )}
           </div>
 
           <div className="w-48 h-44 sm:w-56 sm:h-48 shrink-0 rounded-lg bg-[#050608]/50 border border-[#35383E]/75 overflow-hidden">
@@ -98,71 +193,91 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
         </div>
       </div>
 
-      {/* 4 Stat Breakdown Cards */}
+      {/* Core 4 Stat Breakdown Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {/* Accuracy */}
-        <Card className="text-center py-2">
-          <div className="flex items-center justify-center gap-1 text-[11px] font-mono uppercase text-slate-400 mb-1">
-            <Target className="w-3.5 h-3.5 text-brand-emerald" /> ACCURACY
+        <Card className="text-center py-1">
+          <div className="flex items-center justify-center gap-1 text-[11px] font-mono uppercase text-[#9FA4AE] mb-1">
+            <Target className="w-3.5 h-3.5 text-brand-emerald" /> {modeDef.isTracking ? 'TRACKING' : 'ACCURACY'}
           </div>
           <div
-            className={`text-2xl sm:text-3xl font-display font-black ${
-              result.accuracy >= 90
+            className={`text-2xl sm:text-3xl font-display font-bold ${
+              result.accuracy >= 88
                 ? 'text-brand-emerald'
-                : result.accuracy >= 75
+                : result.accuracy >= 70
                 ? 'text-brand-amber'
                 : 'text-brand-rose'
             }`}
           >
             {result.accuracy}%
           </div>
-          <div className="text-[10px] font-mono text-slate-400 mt-1">
-            {result.hits} / {result.totalShots} on target
+          <div className="text-[10px] font-mono text-[#9FA4AE] mt-1">
+            {modeDef.isTracking
+              ? `${metrics.trackingTimeSec ?? 0}s aligned`
+              : `${result.hits} / ${result.totalShots} on target`}
           </div>
         </Card>
 
-        {/* Avg Reaction Time */}
-        <Card className="text-center py-2">
-          <div className="flex items-center justify-center gap-1 text-[11px] font-mono uppercase text-slate-400 mb-1">
-            <Clock className="w-3.5 h-3.5 text-brand-cyan" /> REACTION TIME
+        <Card className="text-center py-1">
+          <div className="flex items-center justify-center gap-1 text-[11px] font-mono uppercase text-[#9FA4AE] mb-1">
+            <Clock className="w-3.5 h-3.5 text-[#BEC7D7]" /> REACTION TIME
           </div>
-          <div className="text-2xl sm:text-3xl font-display font-black text-brand-cyan">
+          <div className="text-2xl sm:text-3xl font-display font-bold text-[#BEC7D7]">
             {result.avgReactionTimeMs > 0 ? `${result.avgReactionTimeMs}ms` : '---'}
           </div>
-          <div className="text-[10px] font-mono text-slate-400 mt-1">
+          <div className="text-[10px] font-mono text-[#9FA4AE] mt-1">
             Average time to hit
           </div>
         </Card>
 
-        {/* Hits */}
-        <Card className="text-center py-2">
-          <div className="flex items-center justify-center gap-1 text-[11px] font-mono uppercase text-slate-400 mb-1">
-            <Zap className="w-3.5 h-3.5 text-brand-amber" /> TARGETS HIT
+        <Card className="text-center py-1">
+          <div className="flex items-center justify-center gap-1 text-[11px] font-mono uppercase text-[#9FA4AE] mb-1">
+            <Zap className="w-3.5 h-3.5 text-brand-amber" /> {modeDef.isTracking ? 'ELIMINATIONS' : 'TARGETS HIT'}
           </div>
-          <div className="text-2xl sm:text-3xl font-display font-black text-slate-100">
+          <div className="text-2xl sm:text-3xl font-display font-bold text-[#E4E2E3]">
             {result.hits}
           </div>
-          <div className="text-[10px] font-mono text-slate-400 mt-1">
+          <div className="text-[10px] font-mono text-[#9FA4AE] mt-1">
             Clean eliminations
           </div>
         </Card>
 
-        {/* Misses */}
-        <Card className="text-center py-2">
-          <div className="flex items-center justify-center gap-1 text-[11px] font-mono uppercase text-slate-400 mb-1">
+        <Card className="text-center py-1">
+          <div className="flex items-center justify-center gap-1 text-[11px] font-mono uppercase text-[#9FA4AE] mb-1">
             <Flame className="w-3.5 h-3.5 text-brand-rose" /> MISSES
           </div>
-          <div className="text-2xl sm:text-3xl font-display font-black text-brand-rose">
+          <div className="text-2xl sm:text-3xl font-display font-bold text-brand-rose">
             {result.misses}
           </div>
-          <div className="text-[10px] font-mono text-slate-400 mt-1">
-            Off-target clicks
+          <div className="text-[10px] font-mono text-[#9FA4AE] mt-1">
+            Off-target / missed
           </div>
         </Card>
       </div>
 
+      {/* Category-Specific Mode Analytics */}
+      {modeSpecificCards.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {modeSpecificCards.map((m) => (
+            <Card key={m.label} className="py-1">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase text-[#9FA4AE]">
+                    <Activity className="w-3.5 h-3.5 text-[#BEC7D7]" />
+                    <span>{m.label}</span>
+                  </div>
+                  <div className="text-[11px] font-mono text-[#8F9196] mt-0.5">{m.sub}</div>
+                </div>
+                <div className={`text-2xl font-display font-bold ${m.color ?? 'text-[#E4E2E3]'}`}>
+                  {m.value}
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
       {/* Action Footer Buttons */}
-      <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
+      <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4">
         <Button
           variant="primary"
           size="lg"

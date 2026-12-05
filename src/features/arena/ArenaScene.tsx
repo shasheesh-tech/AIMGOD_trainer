@@ -1,29 +1,27 @@
 import React, { useMemo, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { ThreeEvent } from '@react-three/fiber';
-import { TargetShape, ArenaTheme } from '../../types';
+import { ThreeEvent, useFrame } from '@react-three/fiber';
+import { TargetShape, ArenaTheme, ShootingMode, WeaponId } from '../../types';
 import { TargetMesh } from './TargetMesh';
-
-export interface ActiveTarget {
-  id: string;
-  position: [number, number, number];
-  spawnTime: number;
-}
-
-export interface DyingTarget {
-  id: string;
-  position: [number, number, number];
-  hitTime: number;
-}
+import { AimSimulation, EngineTarget, DyingTarget } from '../../engine/simulation';
+import { getModeDefinition } from '../../engine/modes';
+import { WeaponViewModel } from './WeaponViewModel';
+import type { WeaponShotEvent } from './WeaponEffects';
 
 interface ArenaSceneProps {
-  targets: ActiveTarget[];
+  targets: EngineTarget[];
   dyingTargets: DyingTarget[];
+  simulationRef: React.MutableRefObject<AimSimulation | null>;
+  isPlayingRef: React.MutableRefObject<boolean>;
+  sessionStartMsRef: React.MutableRefObject<number>;
+  mode: ShootingMode;
   shape: TargetShape;
-  /** Scene-space target radius */
+  /** Effective scene-space target radius */
   targetRadius: number;
   customUrl?: string;
   theme: ArenaTheme;
+  weaponId: WeaponId;
+  shotEventRef: React.MutableRefObject<WeaponShotEvent | null>;
   onTargetHit: (id: string) => void;
   onMissClick: () => void;
 }
@@ -159,19 +157,33 @@ const THEME_CONFIG: Record<ArenaTheme, {
   },
 };
 
+const NO_RAYCAST = () => {};
+
 const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
   targets,
   dyingTargets,
+  simulationRef,
+  isPlayingRef,
+  sessionStartMsRef,
+  mode,
   shape,
   targetRadius,
   customUrl,
   theme,
+  weaponId,
+  shotEventRef,
   onTargetHit,
   onMissClick,
 }) => {
   const cfg = THEME_CONFIG[theme];
   const gridRef = useRef<THREE.GridHelper>(null);
+  const meshMapRef = useRef<Map<string, THREE.Mesh>>(new Map());
+  const positionsMapRef = useRef<Map<string, [number, number, number]>>(new Map());
+  const trackingAlignedIdRef = useRef<string | null>(null);
   const [customTexture, setCustomTexture] = useState<THREE.Texture | null>(null);
+
+  const modeDef = useMemo(() => getModeDefinition(mode), [mode]);
+  const isTrackingMode = !!modeDef.isTracking;
 
   const fogInstance = useMemo(
     () => new THREE.Fog(cfg.fogColor, cfg.fogNear, cfg.fogFar),
@@ -230,6 +242,31 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
     });
   }, [cfg.gridOpacity, theme]);
 
+  // Drive simulation movement & continuous tracking raycast inside R3F frame loop
+  useFrame((state, delta) => {
+    const sim = simulationRef.current;
+    if (!sim || !isPlayingRef.current) return;
+
+    const nowMs = performance.now();
+    const elapsedSec = Math.max(0, (nowMs - sessionStartMsRef.current) / 1000);
+    sim.tick(delta, elapsedSec, nowMs);
+    positionsMapRef.current = sim.positions;
+
+    if (isTrackingMode) {
+      const meshes = Array.from(meshMapRef.current.values());
+      let alignedId: string | null = null;
+      if (meshes.length > 0) {
+        state.raycaster.setFromCamera(state.pointer, state.camera);
+        const hits = state.raycaster.intersectObjects(meshes, false);
+        if (hits.length > 0) {
+          alignedId = (hits[0].object.userData.targetId as string) ?? null;
+        }
+      }
+      trackingAlignedIdRef.current = alignedId;
+      sim.handleTrackingFrame(alignedId, delta, nowMs);
+    }
+  });
+
   const handleMiss = (e: ThreeEvent<PointerEvent>) => {
     if (typeof e.button === 'number' && e.button !== 0) return;
     e.stopPropagation();
@@ -282,15 +319,39 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
         rotation={[Math.PI / 2, 0, 0]}
       />
 
+      {/* Survivalshot Central Danger Zone marker (only shown in survivalshot) */}
+      {mode === 'survivalshot' && (
+        <group position={[0, -0.1, -0.05]}>
+          <mesh raycast={NO_RAYCAST}>
+            <ringGeometry args={[0.52, 0.57, 32]} />
+            <meshBasicMaterial color="#ff2e63" transparent opacity={0.45} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+          <mesh raycast={NO_RAYCAST}>
+            <circleGeometry args={[0.52, 32]} />
+            <meshBasicMaterial color="#ff2e63" transparent opacity={0.07} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+        </group>
+      )}
+
       {/* Active targets */}
       {targets.map((target) => (
         <TargetMesh
           key={target.id}
           id={target.id}
           position={target.position}
+          positionsMapRef={positionsMapRef}
+          meshMapRef={meshMapRef}
           shape={shape}
-          radius={targetRadius}
+          radius={targetRadius * target.radiusScale}
           customTexture={customTexture}
+          sequenceNumber={target.sequenceNumber}
+          isPriority={target.isPriority}
+          isDimmed={target.isDimmed}
+          expiresAt={target.expiresAt}
+          ttlMs={target.ttlMs}
+          popupOffsetY={target.popupOffsetY}
+          isTrackingMode={isTrackingMode}
+          trackingAlignedIdRef={trackingAlignedIdRef}
           onHit={onTargetHit}
         />
       ))}
@@ -302,12 +363,15 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
           id={target.id}
           position={target.position}
           shape={shape}
-          radius={targetRadius}
+          radius={targetRadius * target.radiusScale}
           customTexture={customTexture}
           isDying
           hitTime={target.hitTime}
         />
       ))}
+
+      {/* First-person camera-synced weapon viewmodel & visual firing effects */}
+      <WeaponViewModel weaponId={weaponId} shotEventRef={shotEventRef} />
     </>
   );
 };

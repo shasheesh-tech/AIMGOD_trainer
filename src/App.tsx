@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Screen, SessionConfig, SessionResult, UserProfile, CUSTOM_SIZE_DEFAULT_MM, DEFAULT_CROSSHAIR } from './types';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Screen, SessionConfig, SessionResult, ShootingMode, UserProfile, CUSTOM_SIZE_DEFAULT_MM, DEFAULT_CROSSHAIR } from './types';
 import { Navbar } from './components/layout/Navbar';
 import { Shell } from './components/layout/Shell';
 import { IntroOverlay } from './components/intro/IntroOverlay';
@@ -9,6 +9,7 @@ import { ArenaScreen } from './features/arena/ArenaScreen';
 import { ResultsScreen } from './features/results/ResultsScreen';
 import { HistoryScreen } from './features/history/HistoryScreen';
 import { AuthPlaceholderScreen } from './features/auth/AuthPlaceholderScreen';
+import { DEFAULT_WEAPON_ID } from './engine/weapons';
 
 const LOCAL_STORAGE_KEY = 'aimgod_trainer_sessions_v2';
 const INTRO_SEEN_SESSION_KEY = 'aimgod_intro_seen_v1';
@@ -52,15 +53,16 @@ export const App: React.FC = () => {
   // Increment key to fully remount ArenaScreen (reset all state) on each new session
   const [arenaSessionKey, setArenaSessionKey] = useState<number>(1);
 
-  // Default Session Configuration — includes customSizeMm
+  // Default Session Configuration — includes customSizeMm & crosshair
   const [sessionConfig, setSessionConfig] = useState<SessionConfig>({
-    mode: 'static_practice',
+    mode: 'gridshot',
     duration: 30,
     targetShape: 'sphere',
     targetSize: 'medium',
     customSizeMm: CUSTOM_SIZE_DEFAULT_MM,
     arenaTheme: 'cyber_dark',
     crosshair: DEFAULT_CROSSHAIR,
+    weapon: DEFAULT_WEAPON_ID,
   });
 
   const [lastResult, setLastResult] = useState<SessionResult | null>(null);
@@ -146,6 +148,17 @@ export const App: React.FC = () => {
     }
   };
 
+  const bestScoresByMode = useMemo(() => {
+    const map: Partial<Record<ShootingMode, number>> = {};
+    for (const r of sessionHistory) {
+      const m = r.config?.mode;
+      if (!m) continue;
+      const prev = map[m] ?? -1;
+      if (r.score > prev) map[m] = r.score;
+    }
+    return map;
+  }, [sessionHistory]);
+
   return (
     <>
       {introActive && (
@@ -176,6 +189,7 @@ export const App: React.FC = () => {
           {currentScreen === 'dashboard' && (
             <DashboardScreen
               config={sessionConfig}
+              bestScoresByMode={bestScoresByMode}
               onUpdateConfig={handleUpdateConfig}
               onStartTraining={handleEnterArena}
               onViewHistory={() => setCurrentScreen('history')}
@@ -202,6 +216,7 @@ export const App: React.FC = () => {
           {currentScreen === 'results' && (
             <ResultsScreen
               result={lastResult}
+              bestScoreForMode={lastResult ? (bestScoresByMode[lastResult.config.mode] ?? lastResult.score) : 0}
               onRetry={handleRetrySession}
               onReturnDashboard={handleReturnDashboard}
               onViewHistory={() => setCurrentScreen('history')}

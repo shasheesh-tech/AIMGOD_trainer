@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Play, Target, Clock, Palette, Maximize2, Shield, Sparkles, Upload,
-  RotateCcw, Sliders, Crosshair,
+  RotateCcw, Sliders, Crosshair, Activity, GitBranch, Zap, Flame,
+  Grid3x3, MoveHorizontal, ShieldAlert, ArrowDown, Radar,
 } from 'lucide-react';
 import { CROSSHAIR_OPTIONS, CrosshairPreview } from '../../utils/crosshair';
 import {
   SessionConfig,
   SessionDuration,
+  ShootingMode,
+  TrainingCategory,
   TargetShape,
   TargetSize,
   ArenaTheme,
@@ -16,13 +19,23 @@ import {
   CUSTOM_SIZE_DEFAULT_MM,
   MM_TO_SCENE,
 } from '../../types';
+import {
+  TRAINING_CATEGORIES,
+  getModesByCategory,
+  getModeDefinition,
+  getCategoryDefinition,
+  DifficultyTier,
+} from '../../engine/modes';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { InteractiveParticleObject } from '../../components/three/InteractiveParticleObject';
+import { WEAPON_LIST, getWeaponDefinition } from '../../engine/weapons';
+import { WeaponPreview, WeaponSilhouette } from '../arena/WeaponPreview';
 
 interface DashboardScreenProps {
   config: SessionConfig;
+  bestScoresByMode?: Partial<Record<ShootingMode, number>>;
   onUpdateConfig: (newConfig: Partial<SessionConfig>) => void;
   onStartTraining: () => void;
   onViewHistory: () => void;
@@ -70,15 +83,84 @@ const THEME_OPTIONS: {
   { id: 'deep_ocean', label: 'Deep Ocean', swatchBg: 'bg-[#172838]', swatchBorder: 'border-[#46494F]', desc: 'Abyssal underwater' },
 ];
 
+function CategoryIcon({ id }: { id: TrainingCategory }) {
+  switch (id) {
+    case 'flick':
+      return <Crosshair className="w-3.5 h-3.5" />;
+    case 'tracking':
+      return <Activity className="w-3.5 h-3.5" />;
+    case 'switching':
+      return <GitBranch className="w-3.5 h-3.5" />;
+    case 'reaction':
+      return <Zap className="w-3.5 h-3.5" />;
+    case 'survival':
+      return <Flame className="w-3.5 h-3.5" />;
+  }
+}
+
+function ModeIcon({ id }: { id: ShootingMode }) {
+  switch (id) {
+    case 'gridshot':
+      return <Grid3x3 className="w-4 h-4" />;
+    case 'strafeshot':
+      return <MoveHorizontal className="w-4 h-4" />;
+    case 'motionshot':
+    case 'reactive_tracking':
+      return <Activity className="w-4 h-4" />;
+    case 'sequential_switching':
+    case 'multi_target_switching':
+    case 'priority_switching':
+      return <GitBranch className="w-4 h-4" />;
+    case 'reactionshot':
+    case 'reflexshot':
+    case 'popup_reaction':
+      return <Zap className="w-4 h-4" />;
+    case 'survivalshot':
+      return <ShieldAlert className="w-4 h-4" />;
+    case 'falling_targets':
+      return <ArrowDown className="w-4 h-4" />;
+    case 'incoming_targets':
+      return <Radar className="w-4 h-4" />;
+    default:
+      return <Target className="w-4 h-4" />;
+  }
+}
+
+function difficultyColor(tier: DifficultyTier): string {
+  switch (tier) {
+    case 'Extreme':
+      return 'text-[#E4E2E3] border-[#8F9196]/80 bg-[#2A2B2F]/70';
+    case 'High Speed':
+      return 'text-[#BEC7D7] border-[#8F9196]/55 bg-[#1F2023]/60';
+    case 'Precision':
+      return 'text-[#C5C6CC] border-[#8F9196]/50 bg-[#1F2023]/50';
+    default:
+      return 'text-[#9FA4AE] border-[#35383E] bg-transparent';
+  }
+}
+
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   config,
+  bestScoresByMode = {},
   onUpdateConfig,
   onStartTraining,
   onViewHistory,
 }) => {
+  const activeModeDef = getModeDefinition(config.mode);
+  const [selectedCategory, setSelectedCategory] = useState<TrainingCategory>(
+    activeModeDef.category
+  );
   const [customFilePreview, setCustomFilePreview] = useState<string | null>(
     config.customTargetUrl || null
   );
+
+  // Keep category tab aligned if config.mode changes externally
+  useEffect(() => {
+    setSelectedCategory(activeModeDef.category);
+  }, [activeModeDef.category]);
+
+  const categoryDef = getCategoryDefinition(selectedCategory);
+  const categoryModes = getModesByCategory(selectedCategory);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -116,7 +198,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               <div className="flex flex-wrap items-center gap-2.5">
                 <Badge variant="cyan" size="md">SESSION BRIEFING</Badge>
                 <span className="text-[11px] font-mono text-[#9FA4AE] tracking-widest uppercase">
-                  CONFIGURE &bull; LAUNCH &bull; ELIMINATE
+                  {getCategoryDefinition(activeModeDef.category).label} &bull; {activeModeDef.name}
                 </span>
               </div>
               <h1
@@ -126,7 +208,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 Target Practice Arena
               </h1>
               <p className="text-sm text-[#9FA4AE] max-w-xl">
-                Configure your session below. Free-cursor aiming &middot; 3D raycast hit detection &middot; live accuracy tracking.
+                {activeModeDef.objective} Free-cursor aiming &middot; 3D raycast hit detection &middot; live telemetry.
               </p>
             </div>
 
@@ -159,52 +241,171 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         </div>
       </section>
 
-      {/* ── 12-Column Unified Pro-Lab Configuration Grid ───────────────── */}
-      <section
-        aria-label="Aim lab configuration"
-        className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
-      >
-        {/* LEFT COLUMN (5 cols): Shooting Mode + Enlarged 3D Weapon Inspector */}
+      {/* ── Training Mode Library (5 Categories · 17 Modes + 3D Carbine) ─ */}
+      <section aria-label="Training Mode Library">
         <Card
-          title="Shooting Mode"
-          subtitle="Core training discipline"
+          title="Training Mode Library"
+          subtitle="Select a training discipline and drill scenario"
           icon={<Target className="w-4 h-4" />}
-          badge={<Badge variant="neutral">STATIC</Badge>}
-          className="lg:col-span-5 h-full"
+          badge={<Badge variant="neutral">{activeModeDef.name}</Badge>}
         >
-          <div className="flex-1 flex flex-col gap-3">
-            <div className="p-4 rounded border border-[#8F9196]/60 bg-[#1F2023]/35">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="font-display font-bold text-[#E4E2E3] text-xs uppercase tracking-wider">
-                  Static Target Practice
-                </span>
-                <span className="text-[#BEC7D7] font-mono text-[11px] uppercase tracking-wider">
-                  ACTIVE
-                </span>
-              </div>
-              <p className="text-xs text-[#9FA4AE] leading-relaxed">
-                3 targets appear on the wall simultaneously. Hitting one immediately relocates it to a new random position.
-              </p>
+          <div className="space-y-4">
+            {/* 5 Category Tabs */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {TRAINING_CATEGORIES.map((cat) => {
+                const isCatActive = selectedCategory === cat.id;
+                const hasSelectedMode = activeModeDef.category === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`px-3 py-2.5 rounded border text-left transition-colors duration-150 cursor-pointer flex items-center justify-between gap-2 ${
+                      isCatActive
+                        ? 'bg-[#2A2B2F]/55 border-[#8F9196] text-[#E4E2E3]'
+                        : 'bg-transparent border-[#35383E]/70 text-[#9FA4AE] hover:bg-[#1F2023]/40 hover:border-[#8F9196]/60 hover:text-[#E4E2E3]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={isCatActive ? 'text-[#E4E2E3]' : 'text-[#9FA4AE]'}>
+                        <CategoryIcon id={cat.id} />
+                      </span>
+                      <span className="font-display font-semibold text-[11px] uppercase tracking-wider truncate">
+                        {cat.label}
+                      </span>
+                    </div>
+                    {hasSelectedMode && (
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-[#BEC7D7] shrink-0"
+                        title="Active scenario category"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Enlarged Interactive 3D Weapon Particle Model */}
-            <div className="relative flex-1 min-h-[250px] sm:min-h-[290px] rounded border border-[#35383E]/70 bg-[#050608]/45 overflow-hidden flex flex-col">
-              <InteractiveParticleObject
-                variant="weapon"
-                scale={0.98}
-                className="w-full h-full flex-1"
-              />
-              <div className="pointer-events-none px-4 pb-2.5 flex items-center justify-between text-[10px] font-mono uppercase tracking-widest">
-                <span className="text-[#9FA4AE]/80">MK-X RAIL CARBINE</span>
-                <span className="text-[#BEC7D7]/80">DRAG TO INSPECT</span>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+              {/* Left 7 cols: Modes in active category */}
+              <div className="lg:col-span-7 flex flex-col gap-2.5">
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#9FA4AE] px-0.5">
+                  <span className="uppercase tracking-wider">{categoryDef.label}</span>
+                  <span className="hidden sm:inline text-[#8F9196]">{categoryDef.tagline}</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-1">
+                  {categoryModes.map((mode) => {
+                    const isSelected = config.mode === mode.id;
+                    const pb = bestScoresByMode[mode.id];
+                    return (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() => onUpdateConfig({ mode: mode.id })}
+                        aria-pressed={isSelected}
+                        className={`p-3.5 rounded border text-left flex flex-col justify-between gap-2.5 transition-colors duration-150 cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#2A2B2F]/55 border-[#BEC7D7]/75'
+                            : 'bg-transparent border-[#35383E]/75 hover:bg-[#1F2023]/40 hover:border-[#8F9196]/65'
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`p-1.5 rounded border ${
+                                  isSelected
+                                    ? 'bg-[#050608]/80 border-[#8F9196]/70 text-[#E4E2E3]'
+                                    : 'bg-[#050608]/40 border-[#35383E] text-[#9FA4AE]'
+                                }`}
+                              >
+                                <ModeIcon id={mode.id} />
+                              </span>
+                              <span
+                                className={`font-display font-bold text-xs uppercase tracking-wider ${
+                                  isSelected ? 'text-[#E4E2E3]' : 'text-[#C5C6CC]'
+                                }`}
+                              >
+                                {mode.name}
+                              </span>
+                            </div>
+
+                            <span
+                              className={`px-2 py-0.5 rounded-sm border font-mono text-[9px] uppercase tracking-wider shrink-0 ${difficultyColor(
+                                mode.difficulty
+                              )}`}
+                            >
+                              {mode.difficulty}
+                            </span>
+                          </div>
+
+                          <p className="text-[11px] text-[#9FA4AE] leading-snug">
+                            {mode.shortDesc}
+                          </p>
+                        </div>
+
+                        <div className="pt-2 border-t border-[#35383E]/50 flex items-center justify-between gap-2 text-[10px] font-mono">
+                          <span className="text-[#8F9196] truncate">
+                            {mode.targetBehavior}
+                          </span>
+                          {pb !== undefined ? (
+                            <span className="text-[#BEC7D7] shrink-0">
+                              PB {pb.toLocaleString()}
+                            </span>
+                          ) : isSelected ? (
+                            <span className="text-[#BEC7D7] uppercase shrink-0">SELECTED</span>
+                          ) : null}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Right 5 cols: Active Mode Spec + Enlarged Interactive 3D Weapon */}
+              <div className="lg:col-span-5 flex flex-col gap-3">
+                <div className="p-3.5 rounded border border-[#8F9196]/60 bg-[#1F2023]/35 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display font-bold text-[#E4E2E3] text-xs uppercase tracking-wider">
+                      {activeModeDef.name}
+                    </span>
+                    <span className="text-[#BEC7D7] font-mono text-[10px] uppercase tracking-wider">
+                      ACTIVE DRILL
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#C5C6CC] leading-relaxed">
+                    {activeModeDef.objective}
+                  </p>
+                  <div className="text-[10px] font-mono text-[#9FA4AE] pt-0.5">
+                    Rule: {activeModeDef.targetBehavior}
+                  </div>
+                </div>
+
+                {/* Enlarged Interactive 3D Weapon Particle Model */}
+                <div className="relative flex-1 min-h-[240px] sm:min-h-[270px] rounded border border-[#454b58]/80 bg-[#080a0f]/95 shadow-[inset_0_0_34px_rgba(148,163,184,0.06)] overflow-hidden flex flex-col">
+                  <InteractiveParticleObject
+                    variant="weapon"
+                    scale={0.98}
+                    className="w-full h-full flex-1"
+                  />
+                  <div className="pointer-events-none px-4 pb-2.5 flex items-center justify-between text-[10px] font-mono uppercase tracking-widest">
+                    <span className="text-[#9FA4AE]/80">MK-X RAIL CARBINE</span>
+                    <span className="text-[#BEC7D7]/80">DRAG TO INSPECT</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </Card>
+      </section>
 
-        {/* CENTER COLUMN (4 cols): Stacked Duration + Target Visual + Diameter */}
+      {/* ── 12-Column Unified Configuration Grid ───────────────────────── */}
+      <section
+        aria-label="Aim lab configuration"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
+      >
+        {/* LEFT COLUMN (4 cols): Session Duration + Virtual Target Diameter */}
         <div className="lg:col-span-4 flex flex-col gap-4">
-          {/* Session Duration */}
           <Card
             title="Session Duration"
             subtitle="Timer length for the drill"
@@ -236,72 +437,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             </div>
           </Card>
 
-          {/* Target Visual */}
-          <Card
-            title="Target Visual"
-            subtitle="3D shape or custom PNG"
-            icon={<Sparkles className="w-4 h-4" />}
-          >
-            <div className="space-y-3">
-              <div className="grid grid-cols-4 gap-1.5">
-                {SHAPE_OPTIONS.map((s) => {
-                  const sel = config.targetShape === s.id;
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => onUpdateConfig({ targetShape: s.id })}
-                      className={`py-2 px-1.5 rounded border flex flex-col items-center gap-1 transition-colors duration-150 cursor-pointer ${
-                        sel
-                          ? 'bg-[#2A2B2F]/50 border-[#8F9196]'
-                          : 'bg-transparent border-[#35383E]/70 hover:bg-[#1F2023]/40 hover:border-[#8F9196]/60'
-                      }`}
-                    >
-                      <span className={`text-sm leading-none ${sel ? 'text-[#E4E2E3]' : 'text-[#9FA4AE]'}`}>
-                        {s.icon}
-                      </span>
-                      <span className={`font-mono text-[10px] uppercase tracking-wide ${sel ? 'text-[#BEC7D7] font-semibold' : 'text-[#9FA4AE]'}`}>
-                        {s.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Custom PNG uploader */}
-              {config.targetShape === 'custom' && (
-                <div className="p-3 rounded border border-[#8F9196]/50 bg-[#050608]/55 flex items-center gap-3">
-                  <div className="w-11 h-11 rounded bg-[#18191B] border border-[#35383E] flex items-center justify-center overflow-hidden shrink-0">
-                    {customFilePreview ? (
-                      <img src={customFilePreview} alt="Target Preview" className="w-full h-full object-contain" />
-                    ) : (
-                      <Target className="w-5 h-5 text-[#9FA4AE]" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-xs font-display font-semibold text-[#E4E2E3] uppercase truncate">
-                      {customFilePreview ? 'PNG loaded' : 'Upload target PNG'}
-                    </div>
-                    <div className="text-[10px] text-[#9FA4AE] mt-0.5">
-                      Transparent PNG recommended
-                    </div>
-                  </div>
-                  <label className="cursor-pointer shrink-0">
-                    <input type="file" accept="image/png" onChange={handleFileUpload} className="hidden" />
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-[#1F2023] hover:bg-[#2A2B2F] text-[#E4E2E3] text-[11px] font-display font-semibold uppercase border border-[#8F9196]/55 transition-colors">
-                      <Upload className="w-3 h-3" />
-                      Browse
-                    </span>
-                  </label>
-                </div>
-              )}
-            </div>
-          </Card>
-
-          {/* Virtual Target Diameter */}
           <Card
             title="Virtual Target Diameter"
-            subtitle="Size in the 3D arena — not a physical measurement"
+            subtitle="Base size (scaled per mode where required)"
             icon={<Maximize2 className="w-4 h-4" />}
             className="flex-1"
           >
@@ -419,12 +557,74 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </Card>
         </div>
 
-        {/* RIGHT COLUMN (3 cols): Arena Background */}
+        {/* CENTER COLUMN (4 cols): Target Visual */}
+        <Card
+          title="Target Visual"
+          subtitle="3D shape or custom PNG"
+          icon={<Sparkles className="w-4 h-4" />}
+          className="lg:col-span-4 h-full"
+        >
+          <div className="space-y-3">
+            <div className="grid grid-cols-4 gap-1.5">
+              {SHAPE_OPTIONS.map((s) => {
+                const sel = config.targetShape === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => onUpdateConfig({ targetShape: s.id })}
+                    className={`py-2.5 px-1.5 rounded border flex flex-col items-center gap-1 transition-colors duration-150 cursor-pointer ${
+                      sel
+                        ? 'bg-[#2A2B2F]/50 border-[#8F9196]'
+                        : 'bg-transparent border-[#35383E]/70 hover:bg-[#1F2023]/40 hover:border-[#8F9196]/60'
+                    }`}
+                  >
+                    <span className={`text-sm leading-none ${sel ? 'text-[#E4E2E3]' : 'text-[#9FA4AE]'}`}>
+                      {s.icon}
+                    </span>
+                    <span className={`font-mono text-[10px] uppercase tracking-wide ${sel ? 'text-[#BEC7D7] font-semibold' : 'text-[#9FA4AE]'}`}>
+                      {s.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {config.targetShape === 'custom' && (
+              <div className="p-3 rounded border border-[#8F9196]/50 bg-[#050608]/55 flex items-center gap-3">
+                <div className="w-11 h-11 rounded bg-[#18191B] border border-[#35383E] flex items-center justify-center overflow-hidden shrink-0">
+                  {customFilePreview ? (
+                    <img src={customFilePreview} alt="Target Preview" className="w-full h-full object-contain" />
+                  ) : (
+                    <Target className="w-5 h-5 text-[#9FA4AE]" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-display font-semibold text-[#E4E2E3] uppercase truncate">
+                    {customFilePreview ? 'PNG loaded' : 'Upload target PNG'}
+                  </div>
+                  <div className="text-[10px] text-[#9FA4AE] mt-0.5">
+                    Transparent PNG recommended
+                  </div>
+                </div>
+                <label className="cursor-pointer shrink-0">
+                  <input type="file" accept="image/png" onChange={handleFileUpload} className="hidden" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-[#1F2023] hover:bg-[#2A2B2F] text-[#E4E2E3] text-[11px] font-display font-semibold uppercase border border-[#8F9196]/55 transition-colors">
+                    <Upload className="w-3 h-3" />
+                    Browse
+                  </span>
+                </label>
+              </div>
+            )}
+          </div>
+        </Card>
+
+        {/* RIGHT COLUMN (4 cols): Arena Background */}
         <Card
           title="Arena Background"
           subtitle="Visual environment style"
           icon={<Palette className="w-4 h-4" />}
-          className="lg:col-span-3 h-full"
+          className="lg:col-span-4 h-full"
         >
           <div className="flex-1 flex flex-col justify-between gap-1.5">
             {THEME_OPTIONS.map((t) => {
@@ -455,6 +655,94 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 </button>
               );
             })}
+          </div>
+        </Card>
+      </section>
+
+      {/* ── Weapon Loadout Row: 4 Selectable Weapons + Live 3D Inspector ── */}
+      <section aria-label="Weapon Loadout">
+        <Card
+          title="WEAPON LOADOUT"
+          subtitle="First-person viewmodel equipped in arena &mdash; purely visual, hit accuracy & mode selection stay unrestricted"
+          icon={<Target className="w-4 h-4" />}
+          className="bg-[#090c11]/95 border-[#444a56]/85 backdrop-blur-md"
+          headerAction={
+            <span className="px-2.5 py-1 rounded bg-[#181C22]/90 border border-[#35383E] text-[10px] font-mono text-[#BEC7D7] uppercase tracking-wider">
+              {getWeaponDefinition(config.weapon).shortName}
+            </span>
+          }
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Live Interactive 3D Weapon Stage */}
+            <div className="lg:col-span-4 flex flex-col">
+              <WeaponPreview
+                weaponId={config.weapon}
+                className="w-full h-56 lg:h-full min-h-[220px]"
+              />
+            </div>
+
+            {/* 4 Selectable Weapon Cards */}
+            <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {WEAPON_LIST.map((w) => {
+                const selected = getWeaponDefinition(config.weapon).id === w.id;
+                const isRecommended = w.recommendedModes.includes(config.mode);
+
+                return (
+                  <button
+                    key={w.id}
+                    type="button"
+                    onClick={() => onUpdateConfig({ weapon: w.id })}
+                    aria-pressed={selected}
+                    className={`text-left p-3.5 rounded-md border flex flex-col justify-between gap-2.5 transition-colors duration-150 cursor-pointer ${
+                      selected
+                        ? 'bg-[#1a1f29]/95 border-[#BEC7D7] shadow-[0_0_18px_rgba(190,199,215,0.08)]'
+                        : 'bg-[#0b0e14]/95 border-[#35383E]/85 hover:bg-[#141821]/95 hover:border-[#8F9196]/75'
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-[10px] font-mono uppercase tracking-widest text-[#9FA4AE]">
+                            {w.category}
+                          </div>
+                          <div
+                            className={`font-display font-bold text-sm uppercase tracking-wide ${
+                              selected ? 'text-[#E4E2E3]' : 'text-[#C5C6CC]'
+                            }`}
+                          >
+                            {w.name}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isRecommended && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#181C22] border border-[#35383E] text-[9px] font-mono uppercase text-[#BEC7D7]">
+                              SYNERGY
+                            </span>
+                          )}
+                          {selected && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-[#BEC7D7] text-[#181C22] font-mono font-bold text-[9px] uppercase">
+                              EQUIPPED
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="h-12 rounded bg-[#121722] border border-[#3d4554]/75 shadow-inner flex items-center justify-center">
+                        <WeaponSilhouette weaponId={w.id} active={selected} />
+                      </div>
+
+                      <p className="text-[11px] leading-relaxed text-[#9FA4AE]">
+                        {w.description}
+                      </p>
+                    </div>
+
+                    <div className="pt-2 border-t border-[#35383E]/55 flex items-center justify-between gap-2 text-[10px] font-mono">
+                      <span className="text-[#8F9196] uppercase">REC: {w.recommendedLabel}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </Card>
       </section>

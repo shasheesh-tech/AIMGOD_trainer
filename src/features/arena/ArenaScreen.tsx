@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Canvas } from '@react-three/fiber';
 import {
   SessionConfig,
@@ -7,9 +7,17 @@ import {
   SIZE_PRESETS,
   CUSTOM_SIZE_DEFAULT_MM,
 } from '../../types';
-import { ArenaScene, ActiveTarget, DyingTarget } from './ArenaScene';
+import { ArenaScene } from './ArenaScene';
 import { ArenaHUD } from './ArenaHUD';
 import { getCrosshairCursorCss } from '../../utils/crosshair';
+import {
+  AimSimulation,
+  EngineTarget,
+  DyingTarget,
+  SimulationHudSnapshot,
+} from '../../engine/simulation';
+import { getModeDefinition } from '../../engine/modes';
+import type { WeaponShotEvent } from './WeaponEffects';
 
 interface ArenaScreenProps {
   config: SessionConfig;
@@ -23,7 +31,7 @@ const CANVAS_DPR: [number, number] = [1, 2];
 const HIT_TRANSITION_MS = 105;
 
 /** Convert SessionConfig size settings to a Three.js scene radius */
-function configToRadius(config: SessionConfig): number {
+function configToBaseRadius(config: SessionConfig): number {
   const diameterMm =
     config.targetSize === 'custom'
       ? (config.customSizeMm ?? CUSTOM_SIZE_DEFAULT_MM)
@@ -36,221 +44,189 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
   onFinishSession,
   onExit,
 }) => {
-  const targetRadius = configToRadius(config);
+  const baseRadius = configToBaseRadius(config);
+  const modeDef = useMemo(() => getModeDefinition(config.mode), [config.mode]);
+  const effectiveRadius = baseRadius * modeDef.radiusScale;
 
-  // Gameplay State
+  // HUD State
   const [countdown, setCountdown] = useState<number | null>(3);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [timeLeft, setTimeLeft] = useState<number>(config.duration);
-  const [score, setScore] = useState<number>(0);
-  const [hits, setHits] = useState<number>(0);
-  const [misses, setMisses] = useState<number>(0);
-  const [reactionTimes, setReactionTimes] = useState<number[]>([]);
-  const [lastFeedback, setLastFeedback] = useState<{ type: 'hit' | 'miss'; time: number } | null>(null);
+  const [hud, setHud] = useState<SimulationHudSnapshot>({
+    score: 0,
+    hits: 0,
+    misses: 0,
+    accuracy: 100,
+    avgReactionMs: 0,
+  });
+  const [lastFeedback, setLastFeedback] = useState<{
+    type: 'hit' | 'miss' | 'wrong';
+    time: number;
+  } | null>(null);
 
-  // 3 active targets + transient hit-disappear visuals
-  const [targets, setTargets] = useState<ActiveTarget[]>([]);
+  // Active & transient dying targets
+  const [targets, setTargets] = useState<EngineTarget[]>([]);
   const [dyingTargets, setDyingTargets] = useState<DyingTarget[]>([]);
-  const targetsRef = useRef<ActiveTarget[]>([]);
+
+  const simulationRef = useRef<AimSimulation | null>(null);
+  const isPlayingRef = useRef(false);
+  const sessionStartMsRef = useRef(0);
+  const hasEndedRef = useRef(false);
   const dyingTimeoutsRef = useRef<Set<number>>(new Set());
+  const shotEventRef = useRef<WeaponShotEvent | null>(null);
+  const shotCounterRef = useRef(0);
 
-  // Minimum scene-space gap between target centres (scale with radius)
-  const minDistance = Math.max(1.0, targetRadius * 8);
+  isPlayingRef.current = isPlaying;
 
-  const generateNewPosition = useCallback(
-    (existingPositions: [number, number, number][]): [number, number, number] => {
-      for (let i = 0; i < 60; i++) {
-        const x = Number((Math.random() * 7.4 - 3.7).toFixed(2));
-        const y = Number((Math.random() * 3.8 - 1.9).toFixed(2));
-        const collision = existingPositions.some(
-          ([ex, ey]) => Math.hypot(ex - x, ey - y) < minDistance
-        );
-        if (!collision) return [x, y, 0];
-      }
-      // Fallback: place anywhere if 60 attempts fail
-      return [
-        Number((Math.random() * 7.4 - 3.7).toFixed(2)),
-        Number((Math.random() * 3.8 - 1.9).toFixed(2)),
-        0,
-      ];
-    },
-    [minDistance]
-  );
-
-  const initializeTargets = useCallback(() => {
-    const initial: ActiveTarget[] = [];
-    const now = performance.now();
-    for (let i = 0; i < 3; i++) {
-      const pos = generateNewPosition(initial.map((t) => t.position));
-      initial.push({
-        id: `tgt_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
-        position: pos,
-        spawnTime: now,
-      });
-    }
-    targetsRef.current = initial;
-    setTargets(initial);
-  }, [generateNewPosition]);
-
-  // Clear pending hit-transition cleanup timers on unmount
+  // Initialize reusable simulation engine for this session
   useEffect(() => {
     const timeouts = dyingTimeoutsRef.current;
+    hasEndedRef.current = false;
+
+    const sim = new AimSimulation(config, baseRadius, {
+      onTargetsChanged: (nextTargets) => {
+        setTargets(nextTargets);
+      },
+      onTargetKilled: (dying) => {
+        setDyingTargets((prev) => [...prev, dying]);
+        const tid = window.setTimeout(() => {
+          setDyingTargets((prev) => prev.filter((d) => d.id !== dying.id));
+          timeouts.delete(tid);
+        }, HIT_TRANSITION_MS);
+        timeouts.add(tid);
+      },
+      onFeedback: (type, timeMs) => {
+        setLastFeedback({ type, time: timeMs });
+      },
+    });
+
+    simulationRef.current = sim;
+    sim.init(performance.now());
+    setHud(sim.getHudSnapshot());
+
     return () => {
       timeouts.forEach((tid) => window.clearTimeout(tid));
       timeouts.clear();
+      simulationRef.current = null;
     };
-  }, []);
+  }, [config, baseRadius]);
 
-  // Pre-match countdown then start playing
+  // Pre-match countdown
   useEffect(() => {
-    initializeTargets();
-    const id = setInterval(() => {
+    const id = window.setInterval(() => {
       setCountdown((prev) => {
         if (prev === null) return null;
         if (prev > 1) return prev - 1;
-        clearInterval(id);
+        window.clearInterval(id);
+        const now = performance.now();
+        sessionStartMsRef.current = now;
+        // Reset initial target spawnTime to actual match start so countdown doesn't inflate reaction time
+        if (simulationRef.current) {
+          for (const t of simulationRef.current.targets) {
+            t.spawnTime = now;
+            if (t.ttlMs !== undefined) {
+              t.expiresAt = now + t.ttlMs;
+            }
+          }
+        }
         setIsPlaying(true);
         return null;
       });
     }, 1000);
-    return () => clearInterval(id);
-  }, [initializeTargets]);
+    return () => window.clearInterval(id);
+  }, []);
 
-  // Stable refs so timer callback always reads latest values
-  const isPlayingRef = useRef(isPlaying);
-  isPlayingRef.current = isPlaying;
-  const hitsRef = useRef(hits);
-  hitsRef.current = hits;
-  const missesRef = useRef(misses);
-  missesRef.current = misses;
-  const scoreRef = useRef(score);
-  scoreRef.current = score;
-  const reactionTimesRef = useRef(reactionTimes);
-  reactionTimesRef.current = reactionTimes;
-  const hasEndedRef = useRef(false);
-
-  // Main precision game-loop timer (50ms tick)
+  // Main precision session timer & throttled HUD snapshot sync (50ms)
   useEffect(() => {
     if (!isPlaying) return;
 
-    const startTime = performance.now();
+    const startTime = sessionStartMsRef.current || performance.now();
     const durationMs = config.duration * 1000;
 
-    const id = setInterval(() => {
-      const elapsed = performance.now() - startTime;
+    const id = window.setInterval(() => {
+      const now = performance.now();
+      const elapsed = now - startTime;
       const remaining = Math.max(0, (durationMs - elapsed) / 1000);
       setTimeLeft(remaining);
 
+      if (simulationRef.current) {
+        setHud(simulationRef.current.getHudSnapshot());
+      }
+
       if (remaining <= 0 && !hasEndedRef.current) {
         hasEndedRef.current = true;
-        clearInterval(id);
+        window.clearInterval(id);
         setIsPlaying(false);
 
-        const finalHits = hitsRef.current;
-        const finalMisses = missesRef.current;
-        const totalShots = finalHits + finalMisses;
-        const accuracy = totalShots > 0 ? Number(((finalHits / totalShots) * 100).toFixed(1)) : 0;
-        const reactions = reactionTimesRef.current;
-        const avgReaction =
-          reactions.length > 0
-            ? Math.round(reactions.reduce((a, b) => a + b, 0) / reactions.length)
-            : 0;
-
-        const result: SessionResult = {
-          id: 'drill_' + Date.now().toString(36),
-          createdAt: new Date().toISOString(),
-          config,
-          score: scoreRef.current,
-          accuracy,
-          hits: finalHits,
-          misses: finalMisses,
-          totalShots,
-          avgReactionTimeMs: avgReaction,
-        };
+        const result = simulationRef.current
+          ? simulationRef.current.buildResult()
+          : {
+              id: 'drill_' + Date.now().toString(36),
+              createdAt: new Date().toISOString(),
+              config,
+              category: modeDef.category,
+              score: 0,
+              accuracy: 0,
+              hits: 0,
+              misses: 0,
+              totalShots: 0,
+              avgReactionTimeMs: 0,
+            };
         onFinishSession(result);
       }
     }, 50);
 
-    return () => clearInterval(id);
-  }, [isPlaying, config, onFinishSession]);
+    return () => window.clearInterval(id);
+  }, [isPlaying, config, modeDef.category, onFinishSession]);
 
-  const handleTargetHit = useCallback(
-    (hitId: string) => {
-      if (!isPlayingRef.current || hasEndedRef.current) return;
-
-      const currentTargets = targetsRef.current;
-      const hitTarget = currentTargets.find((t) => t.id === hitId);
-      if (!hitTarget) return;
-
-      const now = performance.now();
-      const reactionMs = Math.round(now - hitTarget.spawnTime);
-      const speedBonus = Math.max(0, Math.min(150, Math.round((600 - reactionMs) * 0.4)));
-
-      const remaining = currentTargets.filter((t) => t.id !== hitId);
-      // Also avoid the hit target's position so replacement doesn't overlap the disappear transition
-      const newPos = generateNewPosition([
-        ...remaining.map((t) => t.position),
-        hitTarget.position,
-      ]);
-      const replacement: ActiveTarget = {
-        id: `tgt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        position: newPos,
-        spawnTime: now,
-      };
-
-      const nextTargets = [...remaining, replacement];
-      targetsRef.current = nextTargets;
-      setTargets(nextTargets);
-
-      // Brief, non-blocking disappear transition at the hit location
-      const dyingId = `${hitTarget.id}_hit_${Math.random().toString(36).slice(2, 6)}`;
-      setDyingTargets((prev) => [
-        ...prev,
-        { id: dyingId, position: hitTarget.position, hitTime: now },
-      ]);
-      const tid = window.setTimeout(() => {
-        setDyingTargets((prev) => prev.filter((d) => d.id !== dyingId));
-        dyingTimeoutsRef.current.delete(tid);
-      }, HIT_TRANSITION_MS);
-      dyingTimeoutsRef.current.add(tid);
-
-      setReactionTimes((r) => [...r, reactionMs]);
-      setScore((s) => s + 100 + speedBonus);
-      setHits((h) => h + 1);
-      setLastFeedback({ type: 'hit', time: now });
-    },
-    [generateNewPosition]
-  );
+  const handleTargetHit = useCallback((hitId: string) => {
+    if (!isPlayingRef.current || hasEndedRef.current || !simulationRef.current) return;
+    const now = performance.now();
+    const hitPos = simulationRef.current.positions.get(hitId);
+    shotCounterRef.current += 1;
+    shotEventRef.current = {
+      id: shotCounterRef.current,
+      timeMs: now,
+      hit: true,
+      targetPoint: hitPos ? ([...hitPos] as [number, number, number]) : undefined,
+    };
+    simulationRef.current.handleHit(hitId, now);
+    setHud(simulationRef.current.getHudSnapshot());
+  }, []);
 
   const handleMissClick = useCallback(() => {
-    if (!isPlayingRef.current || hasEndedRef.current) return;
-    setMisses((m) => m + 1);
-    setLastFeedback({ type: 'miss', time: performance.now() });
+    if (!isPlayingRef.current || hasEndedRef.current || !simulationRef.current) return;
+    const now = performance.now();
+    shotCounterRef.current += 1;
+    shotEventRef.current = {
+      id: shotCounterRef.current,
+      timeMs: now,
+      hit: false,
+    };
+    simulationRef.current.handleMiss(now);
+    setHud(simulationRef.current.getHudSnapshot());
   }, []);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
   }, []);
 
-  const totalClicks = hits + misses;
-  const liveAccuracy = totalClicks > 0 ? (hits / totalClicks) * 100 : 100;
-  const liveAvgReaction =
-    reactionTimes.length > 0
-      ? Math.round(reactionTimes.reduce((a, b) => a + b, 0) / reactionTimes.length)
-      : 0;
-
   return (
     <div
-      className="relative w-full h-[calc(100vh-8.5rem)] rounded-2xl overflow-hidden bg-dark-950 border border-dark-750 shadow-2xl select-none"
+      className="relative w-full h-[calc(100vh-8.5rem)] rounded-2xl overflow-hidden bg-dark-950 border border-[#35383E] shadow-2xl select-none"
       onContextMenu={handleContextMenu}
     >
       <ArenaHUD
+        mode={config.mode}
+        weaponId={config.weapon}
         timeLeft={timeLeft}
-        score={score}
-        hits={hits}
-        misses={misses}
-        accuracy={liveAccuracy}
-        avgReactionTime={liveAvgReaction}
+        score={hud.score}
+        hits={hud.hits}
+        misses={hud.misses}
+        accuracy={hud.accuracy}
+        avgReactionTime={hud.avgReactionMs}
+        modeStatLabel={hud.modeStatLabel}
+        modeStatValue={hud.modeStatValue}
         countdown={countdown}
         lastFeedback={lastFeedback}
         onAbort={onExit}
@@ -268,10 +244,16 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
           <ArenaScene
             targets={targets}
             dyingTargets={dyingTargets}
+            simulationRef={simulationRef}
+            isPlayingRef={isPlayingRef}
+            sessionStartMsRef={sessionStartMsRef}
+            mode={config.mode}
             shape={config.targetShape}
-            targetRadius={targetRadius}
+            targetRadius={effectiveRadius}
             customUrl={config.customTargetUrl}
             theme={config.arenaTheme}
+            weaponId={config.weapon}
+            shotEventRef={shotEventRef}
             onTargetHit={handleTargetHit}
             onMissClick={handleMissClick}
           />

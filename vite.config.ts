@@ -8,7 +8,7 @@ export default defineConfig({
     port: 5173,
     host: true,
     watch: {
-      ignored: ['**/public/videos/**', '**/videos/**'],
+      ignored: ['**/public/videos/**', '**/videos/**', '**/public/reference/**', '**/public/models/**'],
     },
   },
 })

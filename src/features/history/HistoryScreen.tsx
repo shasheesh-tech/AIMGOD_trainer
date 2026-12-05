@@ -4,6 +4,7 @@ import { SessionResult } from '../../types';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { getModeDefinition, getCategoryDefinition } from '../../engine/modes';
 
 interface HistoryScreenProps {
   history: SessionResult[];
@@ -17,17 +18,17 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   return (
     <div className="space-y-6 animate-fade-in max-w-5xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-dark-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-[#35383E]/70">
         <div>
           <div className="flex items-center gap-2">
             <Badge variant="cyan">ARCHIVE</Badge>
-            <span className="text-xs font-mono text-slate-400">PRACTICE RECORD LOG</span>
+            <span className="text-xs font-mono text-[#9FA4AE]">PRACTICE RECORD LOG</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-display font-black text-slate-100 uppercase tracking-wide mt-1">
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-[#E4E2E3] uppercase tracking-wide mt-1">
             Session History
           </h1>
-          <p className="text-xs text-slate-400">
-            Real performance records from your completed 3D target training drills.
+          <p className="text-xs text-[#9FA4AE]">
+            Performance records across all 5 aim-training disciplines.
           </p>
         </div>
 
@@ -45,14 +46,14 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       {history.length === 0 ? (
         <Card className="text-center py-16 px-6">
           <div className="max-w-md mx-auto space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-dark-950 border border-dark-750 flex items-center justify-center mx-auto text-slate-600">
+            <div className="w-16 h-16 rounded-lg bg-[#050608]/70 border border-[#35383E] flex items-center justify-center mx-auto text-[#8F9196]">
               <Crosshair className="w-8 h-8" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-lg font-display font-bold uppercase text-slate-200">
+              <h3 className="text-lg font-display font-bold uppercase text-[#E4E2E3]">
                 No Practice Records Yet
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#9FA4AE]">
                 Complete a session in the 3D training arena to start logging your accuracy, reaction times, and scores.
               </p>
             </div>
@@ -72,19 +73,19 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           subtitle={`${history.length} completed session${history.length === 1 ? '' : 's'}`}
           icon={<History className="w-4 h-4" />}
         >
-          <div className="overflow-x-auto -mx-5 -my-2">
+          <div className="overflow-x-auto -mx-4 -my-2">
             <table className="w-full text-left text-xs font-mono">
-              <thead className="bg-dark-950/80 text-slate-400 uppercase tracking-wider border-b border-dark-800">
+              <thead className="bg-[#050608]/70 text-[#9FA4AE] uppercase tracking-wider border-b border-[#35383E]/70">
                 <tr>
-                  <th className="py-3 px-5">Date & Time</th>
-                  <th className="py-3 px-5">Mode & Duration</th>
-                  <th className="py-3 px-5 text-right">Score</th>
-                  <th className="py-3 px-5 text-right">Accuracy</th>
-                  <th className="py-3 px-5 text-center">Hits / Miss</th>
-                  <th className="py-3 px-5 text-right">Avg Reaction</th>
+                  <th className="py-3 px-4">Date & Time</th>
+                  <th className="py-3 px-4">Mode & Category</th>
+                  <th className="py-3 px-4 text-right">Score</th>
+                  <th className="py-3 px-4 text-right">Accuracy</th>
+                  <th className="py-3 px-4 text-center">Hits / Miss</th>
+                  <th className="py-3 px-4 text-right">Key Metric</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-dark-800/60 text-slate-200">
+              <tbody className="divide-y divide-[#35383E]/55 text-[#E4E2E3]">
                 {history.map((item) => {
                   const dateStr = new Date(item.createdAt).toLocaleString(undefined, {
                     month: 'short',
@@ -94,29 +95,44 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                     second: '2-digit',
                   });
 
+                  const modeDef = getModeDefinition(item.config?.mode ?? 'static_practice');
+                  const catDef = getCategoryDefinition(item.category ?? modeDef.category);
+                  const metrics = item.modeMetrics ?? {};
+
+                  let keyMetric = item.avgReactionTimeMs > 0 ? `${item.avgReactionTimeMs}ms` : '---';
+                  if (modeDef.isTracking && metrics.trackingTimeSec !== undefined) {
+                    keyMetric = `${metrics.trackingTimeSec}s on tgt`;
+                  } else if (catDef.id === 'survival' && metrics.targetsEscaped !== undefined) {
+                    keyMetric = `${metrics.targetsEscaped} escaped`;
+                  } else if (catDef.id === 'switching' && metrics.wrongSelections !== undefined) {
+                    keyMetric = `${metrics.wrongSelections} wrong`;
+                  } else if (catDef.id === 'reaction' && metrics.fastestReactionMs) {
+                    keyMetric = `${metrics.fastestReactionMs}ms best`;
+                  }
+
                   return (
-                    <tr key={item.id} className="hover:bg-dark-800/40 transition-colors">
-                      <td className="py-3.5 px-5 flex items-center gap-2 text-slate-400">
-                        <Calendar className="w-3.5 h-3.5 text-brand-cyan" />
+                    <tr key={item.id} className="hover:bg-[#1F2023]/40 transition-colors">
+                      <td className="py-3.5 px-4 flex items-center gap-2 text-[#9FA4AE]">
+                        <Calendar className="w-3.5 h-3.5 text-[#BEC7D7]" />
                         <span>{dateStr}</span>
                       </td>
-                      <td className="py-3.5 px-5">
-                        <div className="font-display font-semibold uppercase text-slate-200">
-                          {item.config.mode.replace('_', ' ')}
+                      <td className="py-3.5 px-4">
+                        <div className="font-display font-semibold uppercase text-[#E4E2E3]">
+                          {modeDef.name}
                         </div>
-                        <div className="text-[10px] text-slate-400">
-                          {item.config.duration}s &bull; {item.config.targetShape} ({item.config.targetSize})
+                        <div className="text-[10px] text-[#9FA4AE]">
+                          {catDef.shortLabel} &bull; {item.config.duration}s &bull; {item.config.targetShape} ({item.config.targetSize})
                         </div>
                       </td>
-                      <td className="py-3.5 px-5 text-right font-bold text-slate-100 text-sm">
+                      <td className="py-3.5 px-4 text-right font-bold text-[#E4E2E3] text-sm">
                         {item.score.toLocaleString()}
                       </td>
-                      <td className="py-3.5 px-5 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         <span
                           className={`font-bold ${
-                            item.accuracy >= 90
+                            item.accuracy >= 88
                               ? 'text-brand-emerald'
-                              : item.accuracy >= 75
+                              : item.accuracy >= 70
                               ? 'text-brand-amber'
                               : 'text-brand-rose'
                           }`}
@@ -124,12 +140,12 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                           {item.accuracy}%
                         </span>
                       </td>
-                      <td className="py-3.5 px-5 text-center">
+                      <td className="py-3.5 px-4 text-center">
                         <span className="text-brand-emerald">{item.hits}</span> /{' '}
                         <span className="text-brand-rose">{item.misses}</span>
                       </td>
-                      <td className="py-3.5 px-5 text-right text-brand-cyan font-bold">
-                        {item.avgReactionTimeMs > 0 ? `${item.avgReactionTimeMs}ms` : '---'}
+                      <td className="py-3.5 px-4 text-right text-[#BEC7D7] font-bold">
+                        {keyMetric}
                       </td>
                     </tr>
                   );

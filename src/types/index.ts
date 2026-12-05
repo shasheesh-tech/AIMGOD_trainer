@@ -1,6 +1,30 @@
 export type Screen = 'dashboard' | 'arena_ready' | 'arena' | 'results' | 'history' | 'auth';
 
-export type ShootingMode = 'static_practice';
+export type TrainingCategory =
+  | 'flick'
+  | 'tracking'
+  | 'switching'
+  | 'reaction'
+  | 'survival';
+
+export type ShootingMode =
+  | 'static_practice'
+  | 'gridshot'
+  | 'sixshot'
+  | 'spidershot'
+  | 'microshot'
+  | 'strafeshot'
+  | 'motionshot'
+  | 'reactive_tracking'
+  | 'sequential_switching'
+  | 'multi_target_switching'
+  | 'priority_switching'
+  | 'reactionshot'
+  | 'reflexshot'
+  | 'popup_reaction'
+  | 'survivalshot'
+  | 'falling_targets'
+  | 'incoming_targets';
 
 export type SessionDuration = 15 | 30 | 60 | 90 | 120 | 150 | 180;
 
@@ -14,6 +38,8 @@ export type TargetShape =
   | 'custom';
 
 export type TargetSize = 'small' | 'medium' | 'large' | 'custom';
+
+export type WeaponId = 'pistol' | 'assault_rifle' | 'sniper' | 'dmr';
 
 export type ArenaTheme =
   | 'cyber_dark'
@@ -64,18 +90,42 @@ export interface SessionConfig {
   customSizeMm: number;
   arenaTheme: ArenaTheme;
   crosshair: CrosshairStyle;
+  weapon: WeaponId;
+}
+
+export interface ModeMetrics {
+  /** Flick / Switching: average milliseconds between consecutive successful hits */
+  avgTimeBetweenHitsMs?: number;
+  /** Tracking: percentage of session time crosshair stayed aligned on target */
+  trackingAccuracy?: number;
+  /** Tracking: total seconds aligned on target */
+  trackingTimeSec?: number;
+  /** Switching: out-of-sequence or non-priority target clicks */
+  wrongSelections?: number;
+  /** Reaction: fastest single reaction time in ms */
+  fastestReactionMs?: number;
+  /** Reaction: targets that expired before being hit */
+  missedOpportunities?: number;
+  /** Survival: targets eliminated */
+  targetsEliminated?: number;
+  /** Survival: targets that breached the danger zone / fell out of bounds */
+  targetsEscaped?: number;
+  /** Survival: peak difficulty multiplier reached */
+  peakDifficulty?: number;
 }
 
 export interface SessionResult {
   id: string;
   createdAt: string;
   config: SessionConfig;
+  category?: TrainingCategory;
   score: number;
   accuracy: number; // percentage, e.g. 84.5
   hits: number;
   misses: number;
   totalShots: number;
   avgReactionTimeMs: number;
+  modeMetrics?: ModeMetrics;
 }
 
 export interface UserProfile {
