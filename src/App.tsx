@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Screen, SessionConfig, SessionResult, ShootingMode, UserProfile, CUSTOM_SIZE_DEFAULT_MM, DEFAULT_CROSSHAIR } from './types';
+import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react';
+import { Screen, SessionConfig, SessionResult, ShootingMode, ArenaTheme, UserProfile, CUSTOM_SIZE_DEFAULT_MM, DEFAULT_CROSSHAIR } from './types';
 import { Navbar } from './components/layout/Navbar';
 import { Shell } from './components/layout/Shell';
 import { IntroOverlay } from './components/intro/IntroOverlay';
@@ -11,10 +11,26 @@ import { HistoryScreen } from './features/history/HistoryScreen';
 import { AuthPlaceholderScreen } from './features/auth/AuthPlaceholderScreen';
 import { DEFAULT_WEAPON_ID } from './engine/weapons';
 
+const ArenaPreviewStage = lazy(() => import('./features/arena/ArenaPreviewStage'));
+
 const LOCAL_STORAGE_KEY = 'aimgod_trainer_sessions_v2';
 const INTRO_SEEN_SESSION_KEY = 'aimgod_intro_seen_v1';
 
 export const App: React.FC = () => {
+  const envPreviewParam = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    const raw = new URLSearchParams(window.location.search).get('envPreview');
+    return (raw as ArenaTheme | null) || null;
+  }, []);
+
+  if (envPreviewParam) {
+    return (
+      <Suspense fallback={<div className="w-screen h-screen bg-[#030406]" />}>
+        <ArenaPreviewStage theme={envPreviewParam} />
+      </Suspense>
+    );
+  }
+
   const [introActive, setIntroActive] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem(INTRO_SEEN_SESSION_KEY) !== 'true';

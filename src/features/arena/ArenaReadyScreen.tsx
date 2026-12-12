@@ -4,7 +4,6 @@ import {
   SessionConfig,
   SIZE_PRESETS,
   CUSTOM_SIZE_DEFAULT_MM,
-  ArenaTheme,
 } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -12,32 +11,13 @@ import { InteractiveParticleObject } from '../../components/three/InteractivePar
 import { CrosshairPreview, getCrosshairLabel } from '../../utils/crosshair';
 import { getModeDefinition, getCategoryDefinition } from '../../engine/modes';
 import { getWeaponDefinition } from '../../engine/weapons';
+import { getArenaThemeDefinition } from '../../engine/arenas';
 
 interface ArenaReadyScreenProps {
   config: SessionConfig;
   onStartSession: () => void;
   onBackToDashboard: () => void;
 }
-
-const THEME_LABELS: Record<ArenaTheme, string> = {
-  cyber_dark: 'Cyber Dark',
-  tactical_gray: 'Tactical Gray',
-  neon_grid: 'Neon Grid',
-  void_space: 'Void Space',
-  arctic_white: 'Arctic White',
-  ember_forge: 'Ember Forge',
-  deep_ocean: 'Deep Ocean',
-};
-
-const THEME_ACCENT: Record<ArenaTheme, string> = {
-  cyber_dark: 'text-[#BEC7D7]',
-  tactical_gray: 'text-[#E4E2E3]',
-  neon_grid: 'text-[#BEC7D7]',
-  void_space: 'text-[#E4E2E3]',
-  arctic_white: 'text-[#E4E2E3]',
-  ember_forge: 'text-[#DAC3A8]',
-  deep_ocean: 'text-[#BEC7D7]',
-};
 
 export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
   config,
@@ -46,6 +26,7 @@ export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
 }) => {
   const modeDef = getModeDefinition(config.mode);
   const categoryDef = getCategoryDefinition(modeDef.category);
+  const themeDef = getArenaThemeDefinition(config.arenaTheme);
   const weaponDef = getWeaponDefinition(config.weapon);
 
   const diameterMm =
@@ -65,8 +46,6 @@ export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
   const shapeLabel = config.targetShape === 'custom'
     ? 'Custom PNG'
     : config.targetShape.charAt(0).toUpperCase() + config.targetShape.slice(1);
-
-  const themeAccent = THEME_ACCENT[config.arenaTheme];
 
   return (
     <div className="max-w-2xl mx-auto py-8 animate-fade-in space-y-8">
@@ -157,12 +136,24 @@ export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
           </div>
 
           {/* Theme — spans half */}
-          <div className="col-span-2 p-4 space-y-1">
+          <div className="col-span-2 p-4 space-y-1.5">
             <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#9FA4AE] uppercase tracking-widest">
               <Palette className="w-3 h-3" /> Arena
             </div>
-            <div className={`text-xs font-display font-bold uppercase ${themeAccent}`}>
-              {THEME_LABELS[config.arenaTheme]}
+            <div className="flex items-center gap-2.5">
+              <img
+                src={themeDef.previewPng}
+                alt={themeDef.label}
+                className="w-12 h-7 rounded object-cover border border-[#4a5160]"
+              />
+              <div>
+                <div className="text-xs font-display font-bold uppercase text-[#E4E2E3]">
+                  {themeDef.label}
+                </div>
+                <div className="text-[10px] font-mono text-[#9FA4AE]">
+                  {themeDef.lightingProfile}
+                </div>
+              </div>
             </div>
           </div>
 

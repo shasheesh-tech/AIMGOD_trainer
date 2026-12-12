@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Play, FastForward, AlertTriangle } from 'lucide-react';
 
-export const INTRO_VIDEO_PATH = '/videos/aimgod-intro.mp4.mp4';
+export const INTRO_VIDEO_PATH = '/videos/aimgod-intro.mp4';
 
 type IntroPhase = 'ready' | 'playing' | 'fading' | 'error';
 

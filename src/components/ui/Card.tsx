@@ -7,6 +7,7 @@ export interface CardProps {
   badge?: React.ReactNode;
   icon?: React.ReactNode;
   glow?: boolean;
+  surface?: 'glass' | 'solid';
   className?: string;
   headerAction?: React.ReactNode;
 }
@@ -18,12 +19,18 @@ export const Card: React.FC<CardProps> = ({
   badge,
   icon,
   glow = false,
+  surface = 'glass',
   className = '',
   headerAction,
 }) => {
+  const surfaceClass =
+    surface === 'solid'
+      ? 'bg-[#090c12]/95 backdrop-blur-md'
+      : 'bg-[#0a0b0e]/60 backdrop-blur-[3px]';
+
   return (
     <div
-      className={`lab-panel relative rounded-lg bg-[#0a0b0e]/55 border transition-colors duration-150 backdrop-blur-[3px] flex flex-col ${
+      className={`lab-panel relative rounded-lg ${surfaceClass} border transition-colors duration-150 flex flex-col ${
         glow
           ? 'border-[#8F9196]/65'
           : 'border-[#35383E]/75 hover:border-[#8F9196]/55'

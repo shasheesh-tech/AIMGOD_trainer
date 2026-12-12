@@ -42,13 +42,16 @@ export type TargetSize = 'small' | 'medium' | 'large' | 'custom';
 export type WeaponId = 'pistol' | 'assault_rifle' | 'sniper' | 'dmr';
 
 export type ArenaTheme =
+  | 'graybox_pro'
   | 'cyber_dark'
   | 'tactical_gray'
   | 'neon_grid'
   | 'void_space'
   | 'arctic_white'
   | 'ember_forge'
-  | 'deep_ocean';
+  | 'deep_ocean'
+  | 'orbital_deck'
+  | 'solar_sandstone';
 
 export type CrosshairStyle =
   | 'dot'

@@ -1,0 +1,438 @@
+import { ArenaTheme } from '../types';
+
+export type ArenaArchetype =
+  | 'indoor_range'
+  | 'cosmic_chamber'
+  | 'futuristic_facility'
+  | 'industrial_complex'
+  | 'neon_combat'
+  | 'outdoor_facility';
+
+export interface ArenaThemeDefinition {
+  id: ArenaTheme;
+  label: string;
+  archetype: ArenaArchetype;
+  archetypeLabel: string;
+  tagline: string;
+  lightingProfile: string;
+  contrastRating: string;
+  previewPng: string;
+  isLightBackdrop?: boolean;
+  /** 3D Architectural Room PBR + Skybox + Lighting Parameters */
+  room: {
+    tileColorA: string;
+    tileColorB: string;
+    tileLineColor: string;
+    floorTileA: string;
+    floorTileB: string;
+    parapetColor: string;
+    steelColor: string;
+    trimGlowColor: string;
+    sunWashColor: string;
+    sunWashOpacity: number;
+    skylightColor: string;
+    accentColor: string;
+    secondaryAccent: string;
+    ambientColor: string;
+    ambientIntensity: number;
+    dirLightColor: string;
+    dirLightIntensity: number;
+    fogColor: string;
+    fogNear: number;
+    fogFar: number;
+    wallRoughness: number;
+    wallMetalness: number;
+    skyZenith: string;
+    skyHorizon: string;
+    skySunTint: string;
+  };
+}
+
+export const ARENA_THEMES: ArenaThemeDefinition[] = [
+  {
+    id: 'graybox_pro',
+    label: 'Tactical Indoor Range',
+    archetype: 'indoor_range',
+    archetypeLabel: 'Indoor Facility',
+    tagline:
+      'Architectural indoor firing range with acoustic baffles, overhead steel target gantries, weathered concrete deck, and PBR range gear.',
+    lightingProfile: 'Skylight Banks · Warm Sun Bounce',
+    contrastRating: 'Pro Esport Standard',
+    previewPng: '/images/arenas/graybox_pro.png',
+    room: {
+      tileColorA: '#4e5561',
+      tileColorB: '#424853',
+      tileLineColor: '#2d323b',
+      floorTileA: '#5b626e',
+      floorTileB: '#4f5560',
+      parapetColor: '#545b66',
+      steelColor: '#2c3440',
+      trimGlowColor: '#e2e8f0',
+      sunWashColor: '#f3ebd8',
+      sunWashOpacity: 0.35,
+      skylightColor: '#fff8ea',
+      accentColor: '#38bdf8',
+      secondaryAccent: '#f59e0b',
+      ambientColor: '#b8c0cc',
+      ambientIntensity: 0.85,
+      dirLightColor: '#fff6e6',
+      dirLightIntensity: 1.45,
+      fogColor: '#252a33',
+      fogNear: 14,
+      fogFar: 38,
+      wallRoughness: 0.86,
+      wallMetalness: 0.12,
+      skyZenith: '#1e242d',
+      skyHorizon: '#3a414d',
+      skySunTint: '#fff5e0',
+    },
+  },
+  {
+    id: 'void_space',
+    label: 'Cosmic Shooting Chamber',
+    archetype: 'cosmic_chamber',
+    archetypeLabel: 'Orbital Cosmos',
+    tagline:
+      'Elevated deep-space titanium firing deck overlooking a starfield nebula, framed by armored space gates and indigo horizon trim.',
+    lightingProfile: 'Starlight · Nebula Rim',
+    contrastRating: 'Peak Target Isolation',
+    previewPng: '/images/arenas/void_space.png',
+    room: {
+      tileColorA: '#0b1020',
+      tileColorB: '#070b17',
+      tileLineColor: '#4f46e5',
+      floorTileA: '#0c1120',
+      floorTileB: '#080b16',
+      parapetColor: '#12182b',
+      steelColor: '#1a2238',
+      trimGlowColor: '#818cf8',
+      sunWashColor: '#6366f1',
+      sunWashOpacity: 0.14,
+      skylightColor: '#c7d2fe',
+      accentColor: '#6366f1',
+      secondaryAccent: '#38bdf8',
+      ambientColor: '#313a6b',
+      ambientIntensity: 0.78,
+      dirLightColor: '#dbe6ff',
+      dirLightIntensity: 1.35,
+      fogColor: '#03040d',
+      fogNear: 18,
+      fogFar: 55,
+      wallRoughness: 0.58,
+      wallMetalness: 0.52,
+      skyZenith: '#02030a',
+      skyHorizon: '#161b3a',
+      skySunTint: '#a5b4fc',
+    },
+  },
+  {
+    id: 'orbital_deck',
+    label: 'Futuristic Training Facility',
+    archetype: 'futuristic_facility',
+    archetypeLabel: 'Sci-Fi Hangar',
+    tagline:
+      'Precision aerospace test bay engineered with modular sci-fi bulkheads, portal arches, brushed titanium flooring, and crisp overhead strips.',
+    lightingProfile: 'Clean Aerospace · Specular Deck',
+    contrastRating: 'High-Tech Crispness',
+    previewPng: '/images/arenas/orbital_deck.png',
+    room: {
+      tileColorA: '#2a3342',
+      tileColorB: '#222a38',
+      tileLineColor: '#94a3b8',
+      floorTileA: '#202735',
+      floorTileB: '#181e29',
+      parapetColor: '#323d4f',
+      steelColor: '#475569',
+      trimGlowColor: '#e2e8f0',
+      sunWashColor: '#cbd5e1',
+      sunWashOpacity: 0.22,
+      skylightColor: '#f8fafc',
+      accentColor: '#93c5fd',
+      secondaryAccent: '#e2e8f0',
+      ambientColor: '#96a6bd',
+      ambientIntensity: 0.85,
+      dirLightColor: '#f8fafc',
+      dirLightIntensity: 1.4,
+      fogColor: '#111622',
+      fogNear: 15,
+      fogFar: 42,
+      wallRoughness: 0.48,
+      wallMetalness: 0.58,
+      skyZenith: '#0d1320',
+      skyHorizon: '#283347',
+      skySunTint: '#e2e8f0',
+    },
+  },
+  {
+    id: 'ember_forge',
+    label: 'Industrial Training Complex',
+    archetype: 'industrial_complex',
+    archetypeLabel: 'Industrial Foundry',
+    tagline:
+      'Heavy steel warehouse bay with weathered girders, hazard-striped concrete deck, PBR steel barrels & containers, and warm overhead skylights.',
+    lightingProfile: 'Amber Foundry · Heavy Steel',
+    contrastRating: 'Warm Industrial Contrast',
+    previewPng: '/images/arenas/ember_forge.png',
+    room: {
+      tileColorA: '#291c16',
+      tileColorB: '#1e140f',
+      tileLineColor: '#f97316',
+      floorTileA: '#241a15',
+      floorTileB: '#1a120e',
+      parapetColor: '#36231a',
+      steelColor: '#3b2b23',
+      trimGlowColor: '#fb923c',
+      sunWashColor: '#fb923c',
+      sunWashOpacity: 0.2,
+      skylightColor: '#fed7aa',
+      accentColor: '#f97316',
+      secondaryAccent: '#fbbf24',
+      ambientColor: '#6b3e26',
+      ambientIntensity: 0.85,
+      dirLightColor: '#ffe4cc',
+      dirLightIntensity: 1.45,
+      fogColor: '#120804',
+      fogNear: 13,
+      fogFar: 38,
+      wallRoughness: 0.72,
+      wallMetalness: 0.44,
+      skyZenith: '#120804',
+      skyHorizon: '#3d1c0c',
+      skySunTint: '#fdba74',
+    },
+  },
+  {
+    id: 'neon_grid',
+    label: 'Neon Combat Arena',
+    archetype: 'neon_combat',
+    archetypeLabel: 'Stylized Arena',
+    tagline:
+      'High-contrast tactical arena with stepped geometric monoliths, illuminated magenta/cyan energy ribs, and synthwave twilight sky.',
+    lightingProfile: 'Synth Twilight · Dual-Tone Rim',
+    contrastRating: 'Vivid Stylized Edge',
+    previewPng: '/images/arenas/neon_grid.png',
+    room: {
+      tileColorA: '#170f2e',
+      tileColorB: '#110a24',
+      tileLineColor: '#e879f9',
+      floorTileA: '#120b24',
+      floorTileB: '#0b0618',
+      parapetColor: '#211542',
+      steelColor: '#2a1d54',
+      trimGlowColor: '#e879f9',
+      sunWashColor: '#d946ef',
+      sunWashOpacity: 0.18,
+      skylightColor: '#f5d0fe',
+      accentColor: '#d946ef',
+      secondaryAccent: '#00f0ff',
+      ambientColor: '#522975',
+      ambientIntensity: 0.85,
+      dirLightColor: '#fbe8ff',
+      dirLightIntensity: 1.4,
+      fogColor: '#090418',
+      fogNear: 16,
+      fogFar: 48,
+      wallRoughness: 0.5,
+      wallMetalness: 0.5,
+      skyZenith: '#09031c',
+      skyHorizon: '#3c1059',
+      skySunTint: '#f0abfc',
+    },
+  },
+  {
+    id: 'solar_sandstone',
+    label: 'Outdoor Shooting Facility',
+    archetype: 'outdoor_facility',
+    archetypeLabel: 'Open-Sky Proving Ground',
+    tagline:
+      'Open-air desert proving ground with volumetric cloud skybox, distant canyon ridge, steel target gantry, and sunlit tactical crates.',
+    lightingProfile: 'Golden Hour Sky · Natural Sun',
+    contrastRating: 'Warm Daylight Clarity',
+    previewPng: '/images/arenas/solar_sandstone.png',
+    isLightBackdrop: true,
+    room: {
+      tileColorA: '#b5a38a',
+      tileColorB: '#a39178',
+      tileLineColor: '#7c6d59',
+      floorTileA: '#bfa98d',
+      floorTileB: '#ae997e',
+      parapetColor: '#96846d',
+      steelColor: '#4a4f55',
+      trimGlowColor: '#fef3c7',
+      sunWashColor: '#fff2d6',
+      sunWashOpacity: 0.38,
+      skylightColor: '#fffbeb',
+      accentColor: '#f59e0b',
+      secondaryAccent: '#0284c7',
+      ambientColor: '#c9bba4',
+      ambientIntensity: 0.88,
+      dirLightColor: '#fff1d6',
+      dirLightIntensity: 1.6,
+      fogColor: '#cfb18e',
+      fogNear: 20,
+      fogFar: 70,
+      wallRoughness: 0.9,
+      wallMetalness: 0.06,
+      skyZenith: '#6585ab',
+      skyHorizon: '#d9b58f',
+      skySunTint: '#ffe3b3',
+    },
+  },
+  {
+    id: 'cyber_dark',
+    label: 'Cyber Void Range',
+    archetype: 'cosmic_chamber',
+    archetypeLabel: 'Orbital Cosmos',
+    tagline:
+      'Obsidian cyber-space platform with cyan energy framing, deep starfield backdrop, and clean low-glare target tracking contrast.',
+    lightingProfile: 'Obsidian Deck · Cyan Halo',
+    contrastRating: 'High Target Contrast',
+    previewPng: '/images/arenas/cyber_dark.png',
+    room: {
+      tileColorA: '#0f1622',
+      tileColorB: '#0a0f18',
+      tileLineColor: '#00f0ff',
+      floorTileA: '#0d131d',
+      floorTileB: '#080c14',
+      parapetColor: '#152030',
+      steelColor: '#1e2b3d',
+      trimGlowColor: '#00f0ff',
+      sunWashColor: '#00f0ff',
+      sunWashOpacity: 0.14,
+      skylightColor: '#a5f3fc',
+      accentColor: '#00f0ff',
+      secondaryAccent: '#38bdf8',
+      ambientColor: '#2d4863',
+      ambientIntensity: 0.84,
+      dirLightColor: '#e0f8ff',
+      dirLightIntensity: 1.4,
+      fogColor: '#040812',
+      fogNear: 18,
+      fogFar: 55,
+      wallRoughness: 0.55,
+      wallMetalness: 0.45,
+      skyZenith: '#02050c',
+      skyHorizon: '#0b2239',
+      skySunTint: '#67e8f9',
+    },
+  },
+  {
+    id: 'tactical_gray',
+    label: 'Slate Steel Armory',
+    archetype: 'industrial_complex',
+    archetypeLabel: 'Industrial Complex',
+    tagline:
+      'Neutral graphite steel testing facility combining brushed metal girders, concrete lanes, and industrial equipment props.',
+    lightingProfile: 'Cool Daylight · Graphite Steel',
+    contrastRating: 'Neutral Balanced Contrast',
+    previewPng: '/images/arenas/tactical_gray.png',
+    room: {
+      tileColorA: '#2d3544',
+      tileColorB: '#252c39',
+      tileLineColor: '#64748b',
+      floorTileA: '#262d3b',
+      floorTileB: '#1f2530',
+      parapetColor: '#353e4f',
+      steelColor: '#424d61',
+      trimGlowColor: '#cbd5e1',
+      sunWashColor: '#cbd5e1',
+      sunWashOpacity: 0.2,
+      skylightColor: '#f1f5f9',
+      accentColor: '#60a5fa',
+      secondaryAccent: '#94a3b8',
+      ambientColor: '#98a6ba',
+      ambientIntensity: 0.9,
+      dirLightColor: '#eff6ff',
+      dirLightIntensity: 1.35,
+      fogColor: '#141923',
+      fogNear: 15,
+      fogFar: 42,
+      wallRoughness: 0.68,
+      wallMetalness: 0.35,
+      skyZenith: '#141924',
+      skyHorizon: '#2a3345',
+      skySunTint: '#e2e8f0',
+    },
+  },
+  {
+    id: 'arctic_white',
+    label: 'Alpine Snow Outpost',
+    archetype: 'outdoor_facility',
+    archetypeLabel: 'Outdoor Alpine Facility',
+    tagline:
+      'High-altitude snowbound shooting outpost with crisp blue mountain peaks, volumetric clouds, and bright snow glare contrast.',
+    lightingProfile: 'Arctic Skybox · Crisp Daylight',
+    contrastRating: 'Bright Snow Contrast',
+    previewPng: '/images/arenas/arctic_white.png',
+    isLightBackdrop: true,
+    room: {
+      tileColorA: '#dce5f0',
+      tileColorB: '#cedae8',
+      tileLineColor: '#8ba4c2',
+      floorTileA: '#e4ecf5',
+      floorTileB: '#d6e2ef',
+      parapetColor: '#c2d0e0',
+      steelColor: '#64748b',
+      trimGlowColor: '#ffffff',
+      sunWashColor: '#ffffff',
+      sunWashOpacity: 0.42,
+      skylightColor: '#ffffff',
+      accentColor: '#38bdf8',
+      secondaryAccent: '#0284c7',
+      ambientColor: '#cad9ec',
+      ambientIntensity: 0.96,
+      dirLightColor: '#ffffff',
+      dirLightIntensity: 1.4,
+      fogColor: '#c9d9eb',
+      fogNear: 20,
+      fogFar: 72,
+      wallRoughness: 0.85,
+      wallMetalness: 0.08,
+      skyZenith: '#5b82b3',
+      skyHorizon: '#d9e6f5',
+      skySunTint: '#ffffff',
+    },
+  },
+  {
+    id: 'deep_ocean',
+    label: 'Abyssal Research Bay',
+    archetype: 'futuristic_facility',
+    archetypeLabel: 'Sci-Fi Marine Lab',
+    tagline:
+      'Submerged futuristic chamber with dark reflective flooring, illuminated space bulkheads, and cool deep-teal aqua reflections.',
+    lightingProfile: 'Deep Aqua · Specular Floor',
+    contrastRating: 'Cool Deep Contrast',
+    previewPng: '/images/arenas/deep_ocean.png',
+    room: {
+      tileColorA: '#081d2c',
+      tileColorB: '#051521',
+      tileLineColor: '#0ea5e9',
+      floorTileA: '#061724',
+      floorTileB: '#030e17',
+      parapetColor: '#0d2638',
+      steelColor: '#16354d',
+      trimGlowColor: '#38bdf8',
+      sunWashColor: '#38bdf8',
+      sunWashOpacity: 0.16,
+      skylightColor: '#bae6fd',
+      accentColor: '#0ea5e9',
+      secondaryAccent: '#22d3ee',
+      ambientColor: '#1d4d70',
+      ambientIntensity: 0.86,
+      dirLightColor: '#cff0ff',
+      dirLightIntensity: 1.38,
+      fogColor: '#020c14',
+      fogNear: 14,
+      fogFar: 40,
+      wallRoughness: 0.44,
+      wallMetalness: 0.56,
+      skyZenith: '#020b14',
+      skyHorizon: '#092c45',
+      skySunTint: '#7dd3fc',
+    },
+  },
+];
+
+export function getArenaThemeDefinition(id: ArenaTheme | undefined | null): ArenaThemeDefinition {
+  return ARENA_THEMES.find((t) => t.id === id) ?? ARENA_THEMES[0];
+}
