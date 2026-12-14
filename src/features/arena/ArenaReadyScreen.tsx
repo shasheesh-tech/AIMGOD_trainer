@@ -63,7 +63,7 @@ export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
           <Badge variant="cyan" size="md" pulse>
             {categoryDef.label} &bull; {modeDef.difficulty}
           </Badge>
-          <h1 className="mt-2 text-3xl sm:text-4xl font-display font-bold text-[#E4E2E3] uppercase tracking-wide">
+          <h1 className="mt-2 text-3xl sm:text-4xl font-display font-extrabold uppercase tracking-wide title-cyan-chrome">
             {modeDef.name}
           </h1>
           <p className="text-sm text-[#9FA4AE] mt-1 max-w-lg mx-auto">
@@ -76,8 +76,8 @@ export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
       <div className="lab-panel rounded-lg bg-[#0a0b0e]/55 border border-[#35383E]/75 backdrop-blur-[3px] overflow-hidden">
         {/* Card header */}
         <div className="px-6 py-3.5 border-b border-[#35383E]/60 flex items-center justify-between gap-3">
-          <span className="text-xs font-mono text-[#9FA4AE] uppercase tracking-widest">Mission Parameters</span>
-          <span className="text-[11px] font-mono text-[#BEC7D7] uppercase">{categoryDef.label}</span>
+          <span className="text-xs font-mono text-console-cyan/85 uppercase tracking-widest font-semibold">Mission Parameters</span>
+          <span className="text-[11px] font-mono text-console-bright uppercase title-chrome">{categoryDef.label}</span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y divide-[#35383E]/55">
@@ -199,8 +199,8 @@ export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
           },
           { label: 'Score', desc: modeDef.isTracking ? 'Time on target bonus' : 'Speed & accuracy bonus' },
         ].map((tip) => (
-          <div key={tip.label} className="p-3 rounded-lg bg-[#0a0b0e]/55 border border-[#35383E]/70 space-y-1">
-            <div className="text-xs font-display font-bold text-[#BEC7D7] uppercase tracking-wide">{tip.label}</div>
+          <div key={tip.label} className="interactive-tile p-3 rounded-lg bg-[#0a0b0e]/55 border border-[#35383E]/70 hover:border-console-muted space-y-1">
+            <div className="text-xs font-display font-bold uppercase tracking-wide title-chrome">{tip.label}</div>
             <div className="text-[11px] text-[#9FA4AE]">{tip.desc}</div>
           </div>
         ))}

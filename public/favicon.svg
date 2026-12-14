@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#070B0D"/>
+  <!-- Left specular metallic wing -->
+  <path d="M32 8L10 55H21.5L32 28.5V8Z" fill="#F8FAFC"/>
+  <!-- Right shadowed metallic wing -->
+  <path d="M32 8L54 55H42.5L32 28.5V8Z" fill="#64748B"/>
+  <!-- Inner cyan precision crossbar & focal core -->
+  <path d="M21 43L32 37.5L43 43L40 48L32 44.5L24 48L21 43Z" fill="#22D3EE"/>
+  <circle cx="32" cy="34" r="2.8" fill="#8AEBFF"/>
+</svg>

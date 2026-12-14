@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Check, Upload, RotateCcw, Sliders } from 'lucide-react';
 import {
@@ -30,6 +30,9 @@ interface ModalShellProps {
   children: React.ReactNode;
 }
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 const ConfigGalleryModal: React.FC<ModalShellProps> = ({
   open,
   onClose,
@@ -38,17 +41,60 @@ const ConfigGalleryModal: React.FC<ModalShellProps> = ({
   badgeText,
   children,
 }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     if (!open) return;
+
+    const prevFocused = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+
+    // Move focus inside dialog on open
+    const focusTimer = window.setTimeout(() => {
+      closeButtonRef.current?.focus();
+    }, 0);
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+        if (focusables.length === 0) return;
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+
+        if (e.shiftKey) {
+          if (document.activeElement === first || !dialogRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (
+          document.activeElement === last ||
+          !dialogRef.current.contains(document.activeElement)
+        ) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
+
     window.addEventListener('keydown', onKeyDown);
     return () => {
+      window.clearTimeout(focusTimer);
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
+      if (prevFocused && typeof prevFocused.focus === 'function') {
+        prevFocused.focus();
+      }
     };
   }, [open, onClose]);
 
@@ -59,38 +105,42 @@ const ConfigGalleryModal: React.FC<ModalShellProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 bg-[#020305]/85 backdrop-blur-md"
+      className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 bg-[#0B0B0B]/88 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="lab-panel w-full max-w-5xl max-h-[88vh] flex flex-col rounded-xl bg-[#090c12]/98 border border-[#4a5160]/90 shadow-2xl overflow-hidden animate-fade-in"
+        ref={dialogRef}
+        className="lab-panel console-panel w-full max-w-5xl max-h-[88vh] flex flex-col rounded-xl overflow-hidden animate-station-enter"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 sm:px-6 py-4 border-b border-[#35383E]/80 bg-[#0d1118]/95 flex items-start justify-between gap-4 shrink-0">
+        <div className="px-5 sm:px-6 py-4 border-b border-console-raised bg-[#121212] flex items-start justify-between gap-4 shrink-0">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
-              <span className="px-2 py-0.5 rounded bg-[#181C22] border border-[#35383E] text-[10px] font-mono uppercase tracking-widest text-[#BEC7D7]">
+              <span className="px-2 py-0.5 rounded bg-console-base border border-console-cyan/35 text-[10px] font-mono uppercase tracking-widest text-console-cyan">
                 {badgeText}
               </span>
             </div>
-            <h2 className="text-lg sm:text-xl font-display font-bold uppercase tracking-wide text-[#E4E2E3]">
+            <h2 className="text-lg sm:text-xl font-display font-extrabold uppercase tracking-wide title-cyan-chrome">
               {title}
             </h2>
-            <p className="text-xs text-[#9FA4AE]">{subtitle}</p>
+            <p className="text-xs text-console-text/85">{subtitle}</p>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Close selector"
-            className="p-2 rounded-md border border-[#35383E] bg-[#141821] text-[#9FA4AE] hover:text-[#E4E2E3] hover:border-[#8F9196] transition-colors cursor-pointer shrink-0"
+            className="p-2 rounded-md border border-console-raised bg-console-base text-console-text hover:text-console-bright hover:border-console-muted transition-colors cursor-pointer shrink-0 console-focus"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Scrollable Gallery Content */}
-        <div className="flex-1 min-h-0 p-5 sm:p-6 overflow-y-auto space-y-5">{children}</div>
+        <div className="flex-1 min-h-0 p-5 sm:p-6 overflow-y-auto space-y-5 bg-[#0F0F0F]">
+          {children}
+        </div>
       </div>
     </div>,
     document.body
@@ -113,7 +163,7 @@ export const ArenaThemeGalleryModal: React.FC<{
       onClose={onClose}
       badgeText={`ENVIRONMENT GALLERY // ${ARENA_THEMES.length} 3D RANGES`}
       title="Select Full-3D Arena Environment"
-      subtitle={`Preview real 3D architectural shooting bays with lighting, tiled depth, and live target contrast across all ${ARENA_THEMES.length} ranges.`}
+      subtitle={`Preview real 3D architectural shooting bays with lighting, surface texture, and live target contrast across all ${ARENA_THEMES.length} ranges.`}
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {ARENA_THEMES.map((spec) => {
@@ -127,10 +177,10 @@ export const ArenaThemeGalleryModal: React.FC<{
                 onClose();
               }}
               aria-pressed={isSelected}
-              className={`group text-left rounded-lg border p-3 transition-all duration-150 cursor-pointer flex flex-col gap-3 ${
+              className={`group interactive-tile text-left rounded-lg p-3 cursor-pointer flex flex-col gap-3 console-focus ${
                 isSelected
-                  ? 'bg-[#171c26]/95 border-[#BEC7D7] shadow-[0_0_24px_rgba(190,199,215,0.12)]'
-                  : 'bg-[#0b0e14]/90 border-[#35383E]/85 hover:bg-[#121620] hover:border-[#8F9196]'
+                  ? 'console-card-selected shadow-[0_0_20px_rgba(0,240,255,0.14)]'
+                  : 'console-card hover:border-console-muted'
               }`}
             >
               <ArenaViewportPreview
@@ -139,13 +189,12 @@ export const ArenaThemeGalleryModal: React.FC<{
                 customTargetUrl={config.customTargetUrl}
                 heightClass="h-36"
               >
-                {/* Show user's actual crosshair centered right over the live target preview */}
-                <div className="pointer-events-none -mt-4 absolute flex items-center justify-center">
-                  <CrosshairPreview style={config.crosshair} size={26} active />
+                <div className="pointer-events-none -mt-3 absolute flex items-center justify-center">
+                  <CrosshairPreview style={config.crosshair} size={26} active interactive={false} />
                 </div>
 
-                {/* Color swatches pill */}
-                <div className="absolute bottom-2 left-2.5 flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#050608]/80 border border-[#35383E]/80 backdrop-blur-sm">
+                {/* Swatches pill */}
+                <div className="absolute bottom-2 left-2.5 flex items-center gap-1.5 px-2 py-0.5 rounded bg-console-base/88 border border-console-raised backdrop-blur-sm">
                   <span
                     className="w-2.5 h-2.5 rounded-full border border-white/25"
                     style={{ backgroundColor: spec.room.tileColorA }}
@@ -154,13 +203,14 @@ export const ArenaThemeGalleryModal: React.FC<{
                     className="w-2.5 h-2.5 rounded-full border border-white/25"
                     style={{ backgroundColor: spec.room.tileLineColor }}
                   />
-                  <span className="text-[9px] font-mono uppercase text-[#C5C6CC]">
+                  <span className="text-[9px] font-mono uppercase text-console-text">
                     {spec.contrastRating}
                   </span>
                 </div>
 
                 {isSelected && (
-                  <div className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#BEC7D7] text-[#181C22] font-mono font-bold text-[9px] uppercase">
+                  <div className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-console-bright text-console-base font-mono font-bold text-[9px] uppercase">
+                    <span className="w-1.5 h-1.5 rounded-full bg-console-cyan" />
                     <Check className="w-2.5 h-2.5" /> ACTIVE
                   </div>
                 )}
@@ -168,17 +218,17 @@ export const ArenaThemeGalleryModal: React.FC<{
 
               <div className="space-y-1 px-0.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[9px] font-mono uppercase tracking-widest text-[#8F9196]">
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-console-text/75">
                     {spec.archetypeLabel}
                   </span>
-                  <span className="text-[10px] font-mono text-[#9FA4AE]">
+                  <span className="text-[10px] font-mono text-console-text/80">
                     {spec.lightingProfile}
                   </span>
                 </div>
-                <div className="font-display font-bold text-sm uppercase tracking-wide text-[#E4E2E3]">
+                <div className={`font-display font-bold text-sm uppercase tracking-wide ${isSelected ? 'title-cyan-chrome' : 'title-chrome'}`}>
                   {spec.label}
                 </div>
-                <p className="text-xs text-[#9FA4AE] leading-relaxed">{spec.tagline}</p>
+                <p className="text-xs text-console-text/85 leading-relaxed">{spec.tagline}</p>
               </div>
             </button>
           );
@@ -236,42 +286,44 @@ export const TargetShapeGalleryModal: React.FC<{
               type="button"
               onClick={() => onUpdateConfig({ targetShape: spec.id })}
               aria-pressed={isSelected}
-              className={`text-left p-3.5 rounded-lg border flex flex-col gap-3 transition-all duration-150 cursor-pointer ${
+              className={`group interactive-tile text-left rounded-lg p-3.5 cursor-pointer flex flex-col gap-3 console-focus ${
                 isSelected
-                  ? 'bg-[#171c26]/95 border-[#BEC7D7] shadow-[0_0_20px_rgba(190,199,215,0.10)]'
-                  : 'bg-[#0b0e14]/90 border-[#35383E]/85 hover:bg-[#121620] hover:border-[#8F9196]'
+                  ? 'console-card-selected shadow-[0_0_20px_rgba(0,240,255,0.14)]'
+                  : 'console-card hover:border-console-muted'
               }`}
             >
-              <div className="h-24 rounded-md bg-[#0d1118] border border-[#35383E]/80 flex items-center justify-center relative">
+              <div className="h-24 rounded-md console-well flex items-center justify-center relative">
                 <TargetShapePreviewGraphic
                   shape={spec.id}
                   sizePx={52}
                   customUrl={spec.id === 'custom' ? customFilePreview ?? undefined : undefined}
+                  active={isSelected}
                 />
                 {isSelected && (
-                  <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#BEC7D7] text-[#181C22] font-mono font-bold text-[9px] uppercase">
+                  <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-console-bright text-console-base font-mono font-bold text-[9px] uppercase">
+                    <span className="w-1.5 h-1.5 rounded-full bg-console-cyan animate-pulse" />
                     <Check className="w-2.5 h-2.5" /> ON
                   </span>
                 )}
               </div>
               <div className="space-y-0.5">
-                <div className="text-[9px] font-mono uppercase tracking-widest text-[#9FA4AE]">
+                <div className="text-[10px] font-mono uppercase tracking-widest text-console-text/75">
                   {spec.geometryType}
                 </div>
-                <div className="font-display font-bold text-sm uppercase text-[#E4E2E3]">
+                <div className={`font-display font-bold text-sm uppercase ${isSelected ? 'title-cyan-chrome' : 'title-chrome'}`}>
                   {spec.label}
                 </div>
-                <p className="text-[11px] text-[#9FA4AE] leading-snug">{spec.desc}</p>
+                <p className="text-[11px] text-console-text/85 leading-snug">{spec.desc}</p>
               </div>
             </button>
           );
         })}
       </div>
 
-      {/* Custom PNG uploader banner (shown cleanly whenever Custom PNG selected or ready to load) */}
-      <div className="p-4 rounded-lg border border-[#3d4554]/85 bg-[#0b0e14] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Custom PNG uploader banner */}
+      <div className="p-4 rounded-lg console-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-md bg-[#121722] border border-[#35383E] flex items-center justify-center overflow-hidden shrink-0">
+          <div className="w-12 h-12 rounded-md console-well flex items-center justify-center overflow-hidden shrink-0">
             <TargetShapePreviewGraphic
               shape="custom"
               sizePx={40}
@@ -279,10 +331,10 @@ export const TargetShapeGalleryModal: React.FC<{
             />
           </div>
           <div>
-            <div className="text-xs font-display font-bold uppercase text-[#E4E2E3]">
+            <div className="text-xs font-display font-bold uppercase text-console-bright">
               Custom Target PNG Texture
             </div>
-            <div className="text-[11px] text-[#9FA4AE] mt-0.5">
+            <div className="text-[11px] text-console-text/85 mt-0.5">
               {customFilePreview
                 ? 'Custom transparent PNG loaded and active when Custom PNG is selected.'
                 : 'Upload any transparent PNG image to replace the 3D target mesh in-game.'}
@@ -296,21 +348,21 @@ export const TargetShapeGalleryModal: React.FC<{
             onChange={onUploadCustomPng}
             className="hidden"
           />
-          <span className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#1a202c] hover:bg-[#252c3b] text-[#E4E2E3] text-xs font-display font-semibold uppercase tracking-wide border border-[#8F9196]/65 transition-colors">
+          <span className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-console-raised/60 hover:bg-console-raised text-console-bright text-xs font-display font-semibold uppercase tracking-wide border border-console-muted transition-colors">
             <Upload className="w-3.5 h-3.5" />
             {customFilePreview ? 'Replace PNG' : 'Upload PNG'}
           </span>
         </label>
       </div>
 
-      {/* Size Calibration Panel inside modal too */}
-      <div className="p-4 rounded-lg border border-[#3d4554]/85 bg-[#0b0e14] space-y-3">
+      {/* Size Calibration Panel inside modal */}
+      <div className="p-4 rounded-lg console-card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="text-xs font-display font-bold uppercase text-[#E4E2E3]">
+            <div className="text-xs font-display font-bold uppercase text-console-bright">
               Virtual Target Diameter Calibration
             </div>
-            <div className="text-[11px] font-mono text-[#9FA4AE]">
+            <div className="text-[11px] font-mono text-console-text/85">
               Active: {effectiveDiameterMm}mm ({((effectiveDiameterMm / 2) * MM_TO_SCENE).toFixed(4)} scene radius)
             </div>
           </div>
@@ -324,10 +376,10 @@ export const TargetShapeGalleryModal: React.FC<{
                   onClick={() =>
                     onUpdateConfig({ targetSize: p.id, customSizeMm: SIZE_PRESETS[p.id] })
                   }
-                  className={`px-3 py-1.5 rounded text-[11px] font-mono uppercase border transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 rounded text-[11px] font-mono uppercase border transition-colors cursor-pointer console-focus ${
                     sel
-                      ? 'bg-[#2A2B2F] border-[#BEC7D7] text-[#E4E2E3]'
-                      : 'bg-[#080a0f] border-[#35383E] text-[#9FA4AE] hover:text-[#E4E2E3]'
+                      ? 'bg-console-raised text-console-bright border-console-bright'
+                      : 'bg-console-base border-console-raised text-console-text hover:text-console-bright hover:border-console-muted'
                   }`}
                 >
                   {p.label} ({p.desc})
@@ -342,10 +394,10 @@ export const TargetShapeGalleryModal: React.FC<{
                   customSizeMm: config.customSizeMm ?? CUSTOM_SIZE_DEFAULT_MM,
                 })
               }
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded text-[11px] font-mono uppercase border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded text-[11px] font-mono uppercase border transition-colors cursor-pointer console-focus ${
                 config.targetSize === 'custom'
-                  ? 'bg-[#2A2B2F] border-[#BEC7D7] text-[#E4E2E3]'
-                  : 'bg-[#080a0f] border-[#35383E] text-[#9FA4AE] hover:text-[#E4E2E3]'
+                  ? 'bg-console-raised text-console-bright border-console-bright'
+                  : 'bg-console-base border-console-raised text-console-text hover:text-console-bright hover:border-console-muted'
               }`}
             >
               <Sliders className="w-3 h-3" /> Custom
@@ -354,7 +406,9 @@ export const TargetShapeGalleryModal: React.FC<{
         </div>
 
         <div className="flex items-center gap-4 pt-1">
-          <span className="text-[10px] font-mono text-[#8F9196] w-10">{CUSTOM_SIZE_MIN_MM}mm</span>
+          <span className="text-[10px] font-mono text-console-text/80 w-10">
+            {CUSTOM_SIZE_MIN_MM}mm
+          </span>
           <input
             type="range"
             min={CUSTOM_SIZE_MIN_MM}
@@ -364,22 +418,23 @@ export const TargetShapeGalleryModal: React.FC<{
             onChange={(e) =>
               onUpdateConfig({ targetSize: 'custom', customSizeMm: Number(e.target.value) })
             }
-            className="flex-1 h-1.5 rounded-full appearance-none cursor-pointer bg-[#2A2B2F] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#BEC7D7] [&::-webkit-slider-thumb]:cursor-pointer"
+            aria-label="Virtual target diameter"
+            className="flex-1 h-1.5 rounded-full appearance-none cursor-pointer bg-console-raised [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-console-bright [&::-webkit-slider-thumb]:cursor-pointer console-focus"
           />
-          <span className="text-[10px] font-mono text-[#8F9196] w-12 text-right">
+          <span className="text-[10px] font-mono text-console-text/80 w-12 text-right">
             {CUSTOM_SIZE_MAX_MM}mm
           </span>
         </div>
 
         <div className="flex items-center justify-between pt-1">
-          <div className="flex items-center gap-2 text-[10px] font-mono text-[#9FA4AE]">
+          <div className="flex items-center gap-2 text-[10px] font-mono text-console-text/80">
             <RotateCcw className="w-3 h-3" />
             <span>Scale presets reset custom override automatically.</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded bg-[#BEC7D7] text-[#181C22] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4E2E3] cursor-pointer"
+            className="px-4 py-1.5 rounded console-cta-primary font-display font-bold text-xs uppercase tracking-wider cursor-pointer console-focus"
           >
             Done
           </button>
@@ -421,10 +476,10 @@ export const CrosshairGalleryModal: React.FC<{
                 onClose();
               }}
               aria-pressed={isSelected}
-              className={`text-left rounded-lg border p-3.5 transition-all duration-150 cursor-pointer flex flex-col gap-3 ${
+              className={`group interactive-tile text-left rounded-lg p-3.5 cursor-pointer flex flex-col gap-3 console-focus ${
                 isSelected
-                  ? 'bg-[#171c26]/95 border-[#BEC7D7] shadow-[0_0_22px_rgba(190,199,215,0.12)]'
-                  : 'bg-[#0b0e14]/90 border-[#35383E]/85 hover:bg-[#121620] hover:border-[#8F9196]'
+                  ? 'console-card-selected shadow-[0_0_20px_rgba(0,240,255,0.14)]'
+                  : 'console-card hover:border-console-muted'
               }`}
             >
               <ArenaViewportPreview
@@ -433,22 +488,23 @@ export const CrosshairGalleryModal: React.FC<{
                 customTargetUrl={config.customTargetUrl}
                 heightClass="h-32"
               >
-                <div className="pointer-events-none -mt-4 absolute flex items-center justify-center">
-                  <CrosshairPreview style={opt.id} size={44} active />
+                <div className="pointer-events-none -mt-3 absolute flex items-center justify-center">
+                  <CrosshairPreview style={opt.id} size={44} active={isSelected || true} />
                 </div>
 
                 {isSelected && (
-                  <div className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#BEC7D7] text-[#181C22] font-mono font-bold text-[9px] uppercase">
+                  <div className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-console-bright text-console-base font-mono font-bold text-[9px] uppercase">
+                    <span className="w-1.5 h-1.5 rounded-full bg-console-cyan animate-pulse" />
                     <Check className="w-2.5 h-2.5" /> ACTIVE
                   </div>
                 )}
               </ArenaViewportPreview>
 
               <div className="space-y-0.5 px-0.5">
-                <div className="font-display font-bold text-sm uppercase tracking-wide text-[#E4E2E3]">
+                <div className={`font-display font-bold text-sm uppercase tracking-wide ${isSelected ? 'title-cyan-chrome' : 'title-chrome'}`}>
                   {opt.label}
                 </div>
-                <div className="text-xs font-mono text-[#9FA4AE]">{opt.desc}</div>
+                <div className="text-xs font-mono text-console-text/85">{opt.desc}</div>
               </div>
             </button>
           );

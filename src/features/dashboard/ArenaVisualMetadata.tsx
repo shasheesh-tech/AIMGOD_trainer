@@ -74,12 +74,19 @@ export const TargetShapePreviewGraphic: React.FC<{
   sizePx?: number;
   customUrl?: string;
   lightBg?: boolean;
-}> = ({ shape, sizePx = 44, customUrl, lightBg = false }) => {
+  active?: boolean;
+  interactive?: boolean;
+}> = ({ shape, sizePx = 44, customUrl, lightBg = false, active = false, interactive = true }) => {
   const rawId = useId().replace(/[^a-zA-Z0-9]/g, '');
   const gradId = `tgtGrad${lightBg ? 'L' : 'D'}${rawId}`;
-  const stroke = lightBg ? '#0f172a' : '#E4E2E3';
-  const fillLight = lightBg ? 'rgba(15, 23, 42, 0.25)' : 'rgba(190, 199, 215, 0.35)';
-  const fillMid = lightBg ? 'rgba(30, 41, 59, 0.45)' : 'rgba(143, 145, 150, 0.25)';
+  const stroke = active && !lightBg ? '#00F0FF' : lightBg ? '#0f172a' : '#E4E2E3';
+  const fillLight = lightBg ? 'rgba(15, 23, 42, 0.25)' : active ? 'rgba(0, 240, 255, 0.35)' : 'rgba(190, 199, 215, 0.35)';
+  const fillMid = lightBg ? 'rgba(30, 41, 59, 0.45)' : active ? 'rgba(56, 189, 248, 0.28)' : 'rgba(143, 145, 150, 0.25)';
+  const motionClass = interactive
+    ? active
+      ? 'symbol-shape-hover symbol-active-float'
+      : 'symbol-shape-hover'
+    : '';
 
   if (shape === 'custom' && customUrl) {
     return (
@@ -87,7 +94,7 @@ export const TargetShapePreviewGraphic: React.FC<{
         src={customUrl}
         alt="Custom target"
         style={{ width: sizePx, height: sizePx }}
-        className="object-contain drop-shadow"
+        className={`object-contain drop-shadow ${motionClass}`}
       />
     );
   }
@@ -98,7 +105,7 @@ export const TargetShapePreviewGraphic: React.FC<{
       height={sizePx}
       viewBox="0 0 48 48"
       aria-hidden="true"
-      className="shrink-0 drop-shadow-[0_4px_12px_rgba(0,0,0,0.45)]"
+      className={`shrink-0 drop-shadow-[0_4px_12px_rgba(0,0,0,0.45)] ${motionClass}`}
     >
       <defs>
         <radialGradient id={gradId} cx="35%" cy="32%" r="65%">
@@ -262,7 +269,7 @@ export const ArenaViewportPreview: React.FC<{
       <img
         src={spec.previewPng}
         alt={`${spec.label} 3D shooting bay`}
-        className="absolute inset-0 w-full h-full object-cover"
+        className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
         loading="lazy"
       />
 

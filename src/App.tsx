@@ -10,6 +10,7 @@ import { ResultsScreen } from './features/results/ResultsScreen';
 import { HistoryScreen } from './features/history/HistoryScreen';
 import { AuthPlaceholderScreen } from './features/auth/AuthPlaceholderScreen';
 import { DEFAULT_WEAPON_ID } from './engine/weapons';
+import { authService } from './services/authService';
 
 const ArenaPreviewStage = lazy(() => import('./features/arena/ArenaPreviewStage'));
 
@@ -102,13 +103,8 @@ export const App: React.FC = () => {
     }
   }, [sessionHistory]);
 
-  // User Profile (local mock)
-  const [user, setUser] = useState<UserProfile>({
-    id: 'usr_aimgod1',
-    email: 'pro_aimer@aimgod.lab',
-    username: 'PRO_AIMER',
-    isLoggedIn: true,
-  });
+  // User Profile — begins as explicit Guest Operative (no hardcoded credentials)
+  const [user, setUser] = useState<UserProfile>(() => authService.continueAsGuest());
 
   const handleUpdateConfig = (partial: Partial<SessionConfig>) => {
     setSessionConfig((prev) => ({ ...prev, ...partial }));
@@ -142,7 +138,11 @@ export const App: React.FC = () => {
   };
 
   const handleToggleAuth = () => {
-    setUser((prev) => ({ ...prev, isLoggedIn: !prev.isLoggedIn }));
+    if (user.isLoggedIn) {
+      setUser(authService.continueAsGuest());
+    } else {
+      setCurrentScreen('auth');
+    }
   };
 
   const handleLoginSuccess = (u: UserProfile) => {

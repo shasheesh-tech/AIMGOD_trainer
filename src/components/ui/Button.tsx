@@ -20,7 +20,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const baseStyles =
-    'inline-flex items-center justify-center font-display tracking-wider uppercase font-semibold transition-all duration-150 select-none relative overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#BEC7D7]/50 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none cursor-pointer';
+    'group sheen-sweep tactile-press inline-flex items-center justify-center font-display tracking-wider uppercase font-semibold select-none relative overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-console-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-console-base disabled:opacity-50 disabled:pointer-events-none cursor-pointer';
 
   const sizeStyles = {
     sm: 'text-xs px-3.5 py-1.5 rounded gap-1.5',
@@ -30,15 +30,15 @@ export const Button: React.FC<ButtonProps> = ({
 
   const variantStyles = {
     primary:
-      'bg-[#BEC7D7] text-[#181C22] hover:bg-[#E4E2E3] border border-[#E4E2E3]/40 shadow-lg shadow-black/50 active:brightness-95',
+      'console-cta-primary',
     secondary:
-      'bg-[#1F2023]/55 text-[#E4E2E3] hover:bg-[#2A2B2F]/75 border border-[#8F9196]/50 hover:border-[#BEC7D7]/70',
+      'bg-console-panel text-console-bright hover:bg-console-raised/80 border border-console-raised hover:border-console-muted',
     outline:
-      'bg-transparent text-[#BEC7D7] border border-[#8F9196]/60 hover:bg-[#2A2B2F]/45 hover:text-[#E4E2E3] hover:border-[#BEC7D7]',
+      'bg-transparent text-console-text border border-console-raised hover:bg-console-raised/45 hover:text-console-bright hover:border-console-muted',
     danger:
       'bg-brand-rose/90 text-white hover:bg-brand-rose border border-brand-rose/60',
     ghost:
-      'bg-transparent text-[#9FA4AE] hover:text-[#E4E2E3] hover:bg-[#1F2023]/45',
+      'bg-transparent text-console-text hover:text-console-bright hover:bg-console-raised/45',
   };
 
   return (

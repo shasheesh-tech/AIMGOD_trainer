@@ -25,11 +25,11 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
   if (!result) {
     return (
       <div className="max-w-md mx-auto text-center py-20 space-y-5 animate-fade-in">
-        <div className="w-16 h-16 rounded-lg bg-[#0a0b0e]/60 border border-[#35383E] flex items-center justify-center mx-auto text-[#BEC7D7]">
-          <Trophy className="w-8 h-8" />
+        <div className="w-16 h-16 rounded-lg bg-[#0a0b0e]/60 border border-[#35383E] flex items-center justify-center mx-auto text-console-cyan shadow-[0_0_20px_rgba(0,240,255,0.16)]">
+          <Trophy className="w-8 h-8 symbol-active-float" />
         </div>
         <div className="space-y-1">
-          <h2 className="text-xl font-display font-bold uppercase text-[#E4E2E3]">
+          <h2 className="text-xl font-display font-extrabold uppercase title-chrome">
             No Recent Performance Debrief
           </h2>
           <p className="text-xs text-[#9FA4AE]">
@@ -152,7 +152,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
             {categoryDef.label.toUpperCase()}
           </span>
         </div>
-        <h1 className="text-3xl sm:text-5xl font-display font-bold tracking-wider text-[#E4E2E3] uppercase">
+        <h1 className={`text-3xl sm:text-5xl font-display font-extrabold tracking-wider uppercase ${isPersonalBest ? 'title-emerald-chrome' : 'title-cyan-chrome'}`}>
           {modeDef.name} Debrief
         </h1>
         <p className="text-xs text-[#9FA4AE] font-mono">
@@ -164,10 +164,10 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
       <div className="lab-panel relative rounded-lg bg-[#0a0b0e]/55 border border-[#35383E]/75 backdrop-blur-[3px] p-6 sm:p-8 overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex-1 text-center md:text-left">
-            <div className="text-xs font-mono uppercase tracking-widest text-[#BEC7D7] flex items-center justify-center md:justify-start gap-1.5 mb-1">
-              <Trophy className="w-4 h-4" /> TOTAL SCORE
+            <div className="text-xs font-mono uppercase tracking-widest text-console-cyan/85 flex items-center justify-center md:justify-start gap-1.5 mb-1 font-semibold">
+              <Trophy className="w-4 h-4 symbol-active-float text-console-cyan" /> TOTAL SCORE
             </div>
-            <div className="text-5xl sm:text-7xl font-display font-bold text-[#E4E2E3] tracking-tight">
+            <div className="text-5xl sm:text-7xl font-display font-extrabold title-chrome tracking-tight">
               {result.score.toLocaleString()}
             </div>
             <div className="text-xs font-mono text-[#9FA4AE] mt-2">

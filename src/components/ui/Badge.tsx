@@ -21,19 +21,19 @@ export const Badge: React.FC<BadgeProps> = ({
   };
 
   const variantStyles = {
-    cyan: 'bg-[#2A2B2F]/50 text-[#BEC7D7] border border-[#8F9196]/55',
+    cyan: 'bg-console-panel text-console-text border border-console-raised',
     amber: 'bg-brand-amber/10 text-brand-amber border border-brand-amber/30',
     emerald: 'bg-brand-emerald/10 text-brand-emerald border border-brand-emerald/30',
     rose: 'bg-brand-rose/10 text-brand-rose border border-brand-rose/30',
-    neutral: 'bg-[#1F2023]/60 text-[#C5C6CC] border border-[#35383E]',
+    neutral: 'bg-console-base text-console-bright border border-console-raised',
   };
 
   const dotStyles = {
-    cyan: 'bg-[#BEC7D7]',
+    cyan: 'bg-console-cyan',
     amber: 'bg-brand-amber',
     emerald: 'bg-brand-emerald',
     rose: 'bg-brand-rose',
-    neutral: 'bg-[#9FA4AE]',
+    neutral: 'bg-console-text',
   };
 
   return (

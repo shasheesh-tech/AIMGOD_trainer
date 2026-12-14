@@ -1,8 +1,8 @@
 import React from 'react';
-import { Crosshair, LayoutDashboard, Target, Trophy, History, UserCheck, LogIn } from 'lucide-react';
+import { LayoutDashboard, Target, Trophy, History, UserCheck, LogIn } from 'lucide-react';
 import { Screen, UserProfile } from '../../types';
-import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { AimGodLogo } from '../brand/AimGodLogo';
 
 interface NavbarProps {
   currentScreen: Screen;
@@ -25,33 +25,22 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-[#35383E]/65 bg-[#030406]/60 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <header className="sticky top-0 z-50 w-full border-b border-console-raised bg-[#0B0B0B]/88 backdrop-blur-md">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         {/* Brand / Logo */}
-        <div 
+        <button
+          type="button"
           onClick={() => onNavigate('dashboard')}
-          className="flex items-center gap-3 cursor-pointer group select-none"
+          className="flex items-center cursor-pointer group select-none text-left console-focus rounded"
         >
-          <div className="relative flex items-center justify-center w-9 h-9 rounded border border-[#8F9196]/55 bg-[#1F2023]/40 group-hover:border-[#BEC7D7] transition-colors duration-200">
-            <Crosshair className="w-4 h-4 text-[#BEC7D7] transition-transform duration-300 group-hover:scale-110 group-hover:rotate-45" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-display font-bold text-base tracking-wider text-[#E4E2E3] uppercase">
-                Aim<span className="text-[#BEC7D7]">GOD</span>
-              </span>
-              <Badge variant="cyan" size="sm" pulse>
-                TRAINING LAB
-              </Badge>
-            </div>
-            <p className="text-[10px] font-mono text-[#9FA4AE] tracking-widest uppercase -mt-0.5">
-              3D PRECISION PLATFORM
-            </p>
-          </div>
-        </div>
+          <AimGodLogo size="sm" subtitle="3D PRECISION PLATFORM" />
+        </button>
 
         {/* Screen Switcher Navigation */}
-        <nav className="hidden md:flex items-center gap-1 bg-transparent p-1 rounded border border-[#35383E]/70">
+        <nav
+          aria-label="Primary navigation"
+          className="hidden md:flex items-center gap-1 bg-console-base/80 p-1 rounded border border-console-raised"
+        >
           {navItems.map((item) => {
             const isActive =
               currentScreen === item.screen ||
@@ -59,14 +48,20 @@ export const Navbar: React.FC<NavbarProps> = ({
             return (
               <button
                 key={item.screen}
+                type="button"
                 onClick={() => onNavigate(item.screen)}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-sm text-xs font-display tracking-wider font-semibold uppercase transition-colors duration-150 cursor-pointer border ${
+                className={`group tactile-press flex items-center gap-2 px-3.5 py-1.5 rounded-sm text-xs font-display tracking-wider font-semibold uppercase cursor-pointer border console-focus ${
                   isActive
-                    ? 'bg-[#2A2B2F]/55 text-[#E4E2E3] border-[#8F9196]'
-                    : 'text-[#9FA4AE] hover:text-[#E4E2E3] hover:bg-[#1F2023]/35 border-transparent'
+                    ? 'bg-console-panel text-console-bright border-console-bright shadow-[0_0_16px_rgba(0,240,255,0.12)]'
+                    : 'text-console-text hover:text-console-bright hover:bg-console-raised/45 border-transparent'
                 }`}
               >
-                {item.icon}
+                {isActive && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-console-cyan shrink-0 animate-pulse" />
+                )}
+                <span className={`symbol-interactive inline-flex ${isActive ? 'text-console-cyan symbol-active-spring' : ''}`}>
+                  {item.icon}
+                </span>
                 <span>{item.label}</span>
               </button>
             );
@@ -74,22 +69,30 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
 
         {/* User Auth Info & Screen Quick Links */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {user.isLoggedIn ? (
-            <div className="flex items-center gap-2.5 bg-transparent border border-[#35383E]/70 rounded py-1 px-3">
-              <div className="w-2 h-2 rounded-full bg-[#BEC7D7]" />
+            <div className="flex items-center gap-2.5 bg-console-panel/90 border border-console-raised rounded py-1 px-3">
+              <div className="w-2 h-2 rounded-full bg-console-cyan" />
               <div className="text-left hidden sm:block">
-                <span className="text-xs font-display font-semibold text-[#E4E2E3] block uppercase tracking-wide">
-                  {user.username}
-                </span>
-                <span className="text-[10px] font-mono text-[#9FA4AE] block -mt-0.5">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-display font-semibold text-console-bright uppercase tracking-wide">
+                    {user.username}
+                  </span>
+                  {user.authMode === 'demo' && (
+                    <span className="px-1 py-0.2 rounded bg-console-base border border-console-cyan/40 text-[8px] font-mono uppercase text-console-cyan">
+                      PREVIEW
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-mono text-console-text/80 block -mt-0.5">
                   ID: #{user.id.substring(0, 6)}
                 </span>
               </div>
               <button
+                type="button"
                 onClick={onToggleAuth}
-                title="Simulate Logout / Switch Account"
-                className="text-[11px] text-[#9FA4AE] hover:text-[#E4E2E3] font-mono underline underline-offset-4 ml-1 cursor-pointer"
+                title="Sign out to Guest mode"
+                className="text-[11px] text-console-text hover:text-console-bright font-mono underline underline-offset-4 ml-1 cursor-pointer console-focus rounded"
               >
                 Sign Out
               </button>
@@ -100,24 +103,25 @@ export const Navbar: React.FC<NavbarProps> = ({
               size="sm"
               icon={<LogIn className="w-3.5 h-3.5" />}
               onClick={() => onNavigate('auth')}
+              className="whitespace-nowrap shrink-0"
             >
               Sign In
             </Button>
           )}
 
-          {/* Direct Auth Toggle for testing in Stage 1 */}
           <button
-            onClick={onToggleAuth}
-            className="p-1.5 rounded bg-transparent hover:bg-[#1F2023]/50 border border-[#35383E]/70 hover:border-[#8F9196] text-[#9FA4AE] hover:text-[#E4E2E3] transition-colors cursor-pointer"
-            title={user.isLoggedIn ? "Switch to Logged Out mode" : "Switch to Logged In mode"}
+            type="button"
+            onClick={() => onNavigate('auth')}
+            className="p-1.5 rounded bg-console-panel hover:bg-console-raised/70 border border-console-raised hover:border-console-muted text-console-text hover:text-console-bright transition-colors cursor-pointer console-focus"
+            title="Open Operative Authentication Terminal"
           >
-            <UserCheck className={`w-4 h-4 ${user.isLoggedIn ? 'text-[#BEC7D7]' : 'text-[#6e737c]'}`} />
+            <UserCheck className={`w-4 h-4 ${user.isLoggedIn ? 'text-console-cyan' : 'text-console-muted'}`} />
           </button>
         </div>
       </div>
 
       {/* Mobile nav bar */}
-      <div className="md:hidden flex items-center justify-around py-2 border-t border-[#35383E]/60 bg-[#030406]/80 px-2 overflow-x-auto">
+      <div className="md:hidden flex items-center justify-around py-2 border-t border-console-raised bg-[#0B0B0B]/95 px-2 overflow-x-auto">
         {navItems.map((item) => {
           const isActive =
               currentScreen === item.screen ||
@@ -125,12 +129,15 @@ export const Navbar: React.FC<NavbarProps> = ({
           return (
             <button
               key={item.screen}
+              type="button"
               onClick={() => onNavigate(item.screen)}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded text-[11px] font-display uppercase tracking-wider ${
-                isActive ? 'text-[#E4E2E3] bg-[#2A2B2F]/55 border border-[#8F9196] font-bold' : 'text-[#9FA4AE]'
+              className={`group tactile-press flex items-center gap-1.5 px-3 py-1 rounded text-[11px] font-display uppercase tracking-wider console-focus ${
+                isActive ? 'text-console-bright bg-console-panel border border-console-bright font-bold shadow-[0_0_12px_rgba(0,240,255,0.14)]' : 'text-console-text'
               }`}
             >
-              {item.icon}
+              <span className={`symbol-interactive inline-flex ${isActive ? 'text-console-cyan' : ''}`}>
+                {item.icon}
+              </span>
               <span>{item.label}</span>
             </button>
           );

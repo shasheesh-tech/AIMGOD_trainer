@@ -123,12 +123,12 @@ export const WeaponPreview: React.FC<WeaponPreviewCanvasProps> = ({
 
   return (
     <div
-      className={`relative rounded-md border border-[#4a5260]/90 bg-[#0d1118] shadow-[inset_0_0_48px_rgba(148,163,184,0.12)] overflow-hidden select-none ${
+      className={`relative rounded-md border border-console-raised bg-console-base shadow-[inset_0_0_48px_rgba(255,255,255,0.04)] overflow-hidden select-none ${
         isDragging ? 'cursor-grabbing' : 'cursor-grab'
       } ${className}`}
       style={{
         backgroundImage:
-          'radial-gradient(circle at 50% 48%, rgba(44, 54, 72, 0.72) 0%, rgba(16, 21, 30, 0.96) 62%, #090c12 100%)',
+          'radial-gradient(circle at 50% 48%, rgba(44, 44, 44, 0.55) 0%, rgba(18, 18, 18, 0.96) 62%, #0B0B0B 100%)',
       }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -145,15 +145,15 @@ export const WeaponPreview: React.FC<WeaponPreviewCanvasProps> = ({
       </Canvas>
 
       <div className="absolute top-2.5 left-3 pointer-events-none flex items-center gap-2">
-        <span className="px-2 py-0.5 rounded bg-[#181C22]/90 border border-[#35383E] text-[9px] font-mono uppercase tracking-wider text-[#BEC7D7]">
+        <span className="px-2 py-0.5 rounded bg-console-panel/95 border border-console-raised text-[9px] font-mono uppercase tracking-wider text-console-bright">
           {weapon.assetStatus === 'glb' ? '3D GLB ASSET' : 'MODULAR 3D RIG'}
         </span>
-        <span className="text-[10px] font-mono uppercase tracking-wider text-[#9FA4AE]">
+        <span className="text-[10px] font-mono uppercase tracking-wider text-console-text/85">
           {weapon.shortName}
         </span>
       </div>
 
-      <div className="absolute bottom-2 right-3 pointer-events-none text-[9px] font-mono uppercase tracking-widest text-[#8F9196]">
+      <div className="absolute bottom-2 right-3 pointer-events-none text-[9px] font-mono uppercase tracking-widest text-console-text/75">
         DRAG TO INSPECT 3D
       </div>
     </div>
@@ -165,17 +165,20 @@ export const WeaponSilhouette: React.FC<{
   weaponId: WeaponId;
   active?: boolean;
 }> = ({ weaponId, active = false }) => {
-  const stroke = active ? '#F1F5F9' : '#B8C0CE';
-  const fill = active ? '#CBD5E1' : '#7C8594';
+  const stroke = active ? '#00F0FF' : '#C4CCD8';
+  const fill = active ? '#38BDF8' : '#7C8594';
+  const motionClass = active
+    ? 'symbol-weapon-hover symbol-active-spring drop-shadow-[0_0_8px_rgba(0,240,255,0.35)]'
+    : 'symbol-weapon-hover opacity-85 group-hover:opacity-100';
 
   switch (weaponId) {
     case 'pistol':
       return (
-        <svg viewBox="0 0 120 44" className="w-24 h-9" aria-hidden="true">
+        <svg viewBox="0 0 120 44" className={`w-24 h-9 ${motionClass}`} aria-hidden="true">
           <path
             d="M22 12 H96 V20 H54 L48 39 H32 L37 22 H22 Z"
             fill={fill}
-            fillOpacity="0.22"
+            fillOpacity={active ? '0.28' : '0.22'}
             stroke={stroke}
             strokeWidth="1.6"
             strokeLinejoin="round"
@@ -187,11 +190,11 @@ export const WeaponSilhouette: React.FC<{
       );
     case 'assault_rifle':
       return (
-        <svg viewBox="0 0 140 44" className="w-28 h-9" aria-hidden="true">
+        <svg viewBox="0 0 140 44" className={`w-28 h-9 ${motionClass}`} aria-hidden="true">
           <path
             d="M8 17 H30 L34 15 H78 L80 17 H126 V21 H92 L88 26 H70 L66 39 H57 L59 26 H47 L42 36 H34 L36 25 H22 L12 31 H8 Z"
             fill={fill}
-            fillOpacity="0.22"
+            fillOpacity={active ? '0.28' : '0.22'}
             stroke={stroke}
             strokeWidth="1.5"
             strokeLinejoin="round"
@@ -202,11 +205,11 @@ export const WeaponSilhouette: React.FC<{
       );
     case 'sniper':
       return (
-        <svg viewBox="0 0 156 44" className="w-32 h-9" aria-hidden="true">
+        <svg viewBox="0 0 156 44" className={`w-32 h-9 ${motionClass}`} aria-hidden="true">
           <path
             d="M6 19 H32 L38 17 H82 V22 H148 V24.5 H96 L84 26 H66 L64 35 H54 L53 26 H40 L34 36 H27 L29 25 H12 L6 29 Z"
             fill={fill}
-            fillOpacity="0.22"
+            fillOpacity={active ? '0.28' : '0.22'}
             stroke={stroke}
             strokeWidth="1.4"
             strokeLinejoin="round"
@@ -225,11 +228,11 @@ export const WeaponSilhouette: React.FC<{
     case 'dmr':
     default:
       return (
-        <svg viewBox="0 0 148 44" className="w-30 h-9" aria-hidden="true">
+        <svg viewBox="0 0 148 44" className={`w-30 h-9 ${motionClass}`} aria-hidden="true">
           <path
             d="M8 17 H32 L36 15 H96 V22 H138 V25 H96 L88 26 H72 L70 38 H58 L57 26 H44 L38 36 H30 L32 25 H16 L8 28 Z"
             fill={fill}
-            fillOpacity="0.22"
+            fillOpacity={active ? '0.28' : '0.22'}
             stroke={stroke}
             strokeWidth="1.5"
             strokeLinejoin="round"

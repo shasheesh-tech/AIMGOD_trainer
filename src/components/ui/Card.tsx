@@ -25,36 +25,36 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   const surfaceClass =
     surface === 'solid'
-      ? 'bg-[#090c12]/95 backdrop-blur-md'
-      : 'bg-[#0a0b0e]/60 backdrop-blur-[3px]';
+      ? 'console-panel backdrop-blur-md'
+      : 'bg-[#1A1A1A]/78 backdrop-blur-[3px]';
 
   return (
     <div
       className={`lab-panel relative rounded-lg ${surfaceClass} border transition-colors duration-150 flex flex-col ${
         glow
-          ? 'border-[#8F9196]/65'
-          : 'border-[#35383E]/75 hover:border-[#8F9196]/55'
+          ? 'border-console-muted'
+          : 'border-console-raised hover:border-console-muted/80'
       } ${className}`}
     >
       {(title || subtitle || badge || icon || headerAction) && (
-        <div className="flex items-center justify-between px-4 py-3.5 border-b border-[#35383E]/55">
+        <div className="group flex items-center justify-between px-5 py-3.5 border-b border-console-raised">
           <div className="flex items-center gap-2.5">
             {icon && (
-              <div className="w-8 h-8 rounded border border-[#8F9196]/40 bg-[#1F2023]/40 flex items-center justify-center text-[#BEC7D7] shrink-0">
-                {icon}
+              <div className="w-8 h-8 rounded border border-console-raised bg-console-base flex items-center justify-center text-console-cyan/90 shrink-0 group-hover:border-console-cyan/50 transition-colors">
+                <span className="symbol-interactive inline-flex">{icon}</span>
               </div>
             )}
             <div>
               <div className="flex items-center gap-2">
                 {title && (
-                  <h3 className="font-display font-semibold text-xs tracking-wider text-[#E4E2E3] uppercase">
+                  <h3 className="font-display font-bold text-xs tracking-wider uppercase title-chrome">
                     {title}
                   </h3>
                 )}
                 {badge}
               </div>
               {subtitle && (
-                <p className="text-[11px] text-[#9FA4AE] mt-0.5">{subtitle}</p>
+                <p className="text-[11px] text-console-text/80 mt-0.5">{subtitle}</p>
               )}
             </div>
           </div>

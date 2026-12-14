@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Play, FastForward, AlertTriangle } from 'lucide-react';
+import { InteractiveAimGodLogo } from '../brand/InteractiveAimGodLogo';
 
 export const INTRO_VIDEO_PATH = '/videos/aimgod-intro.mp4';
 
@@ -116,12 +117,13 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({
       {phase === 'ready' && (
         <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center bg-black/55 backdrop-blur-[2px]">
           <div className="space-y-6 max-w-md animate-fade-in">
-            <div className="space-y-2">
-              <p className="text-[11px] font-mono uppercase tracking-[0.35em] text-[#9FA4AE]">
+            <div className="space-y-3">
+              <InteractiveAimGodLogo className="mx-auto" />
+              <p className="text-[11px] font-mono uppercase tracking-[0.35em] text-console-cyan/85">
                 PRECISION 3D TRAINING PLATFORM
               </p>
-              <h1 className="text-3xl sm:text-5xl font-display font-bold tracking-wider text-[#E4E2E3] uppercase">
-                Aim<span className="text-[#BEC7D7]">GOD</span>LabX
+              <h1 className="text-3xl sm:text-5xl font-display font-extrabold tracking-wider uppercase title-cyan-chrome">
+                AimGODLabX
               </h1>
             </div>
 

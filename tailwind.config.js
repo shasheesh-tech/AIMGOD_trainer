@@ -7,6 +7,15 @@ export default {
   theme: {
     extend: {
       colors: {
+        console: {
+          base: 'var(--console-base)',
+          panel: 'var(--console-panel)',
+          raised: 'var(--console-raised)',
+          muted: 'var(--console-muted)',
+          text: 'var(--console-text)',
+          bright: 'var(--console-bright)',
+          cyan: 'var(--console-cyan)',
+        },
         dark: {
           950: '#06070a',
           900: '#0b0e14',

@@ -24,7 +24,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
             <Badge variant="cyan">ARCHIVE</Badge>
             <span className="text-xs font-mono text-[#9FA4AE]">PRACTICE RECORD LOG</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold text-[#E4E2E3] uppercase tracking-wide mt-1">
+          <h1 className="text-2xl sm:text-3xl font-display font-extrabold uppercase tracking-wide mt-1 title-cyan-chrome">
             Session History
           </h1>
           <p className="text-xs text-[#9FA4AE]">
@@ -46,11 +46,11 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       {history.length === 0 ? (
         <Card className="text-center py-16 px-6">
           <div className="max-w-md mx-auto space-y-4">
-            <div className="w-16 h-16 rounded-lg bg-[#050608]/70 border border-[#35383E] flex items-center justify-center mx-auto text-[#8F9196]">
-              <Crosshair className="w-8 h-8" />
+            <div className="w-16 h-16 rounded-lg bg-[#050608]/70 border border-[#35383E] flex items-center justify-center mx-auto text-console-cyan shadow-[0_0_20px_rgba(0,240,255,0.14)]">
+              <Crosshair className="w-8 h-8 symbol-active-float" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-lg font-display font-bold uppercase text-[#E4E2E3]">
+              <h3 className="text-lg font-display font-extrabold uppercase title-chrome">
                 No Practice Records Yet
               </h3>
               <p className="text-xs text-[#9FA4AE]">

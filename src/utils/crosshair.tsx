@@ -96,14 +96,21 @@ interface CrosshairPreviewProps {
   style: CrosshairStyle;
   size?: number;
   active?: boolean;
+  interactive?: boolean;
 }
 
 export const CrosshairPreview: React.FC<CrosshairPreviewProps> = ({
   style,
   size = 32,
   active = false,
+  interactive = true,
 }) => {
-  const color = active ? '#e4e2e3' : '#9fa4ae';
+  const color = active ? '#00F0FF' : '#CBD5E1';
+  const motionClass = interactive
+    ? active
+      ? 'symbol-spin-hover symbol-reticle-live'
+      : 'symbol-spin-hover opacity-85 group-hover:opacity-100'
+    : '';
 
   return (
     <svg
@@ -111,7 +118,7 @@ export const CrosshairPreview: React.FC<CrosshairPreviewProps> = ({
       height={size}
       viewBox="0 0 32 32"
       aria-hidden="true"
-      className="shrink-0"
+      className={`shrink-0 ${motionClass}`}
       dangerouslySetInnerHTML={{ __html: buildCrosshairSvgInner(style, color) }}
     />
   );
