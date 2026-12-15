@@ -83,9 +83,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                       PREVIEW
                     </span>
                   )}
+                  {user.authMode === 'supabase' && (
+                    <span className="px-1 py-0.2 rounded bg-console-base border border-console-cyan/50 text-[8px] font-mono uppercase text-console-cyan">
+                      CLOUD
+                    </span>
+                  )}
                 </div>
                 <span className="text-[10px] font-mono text-console-text/80 block -mt-0.5">
-                  ID: #{user.id.substring(0, 6)}
+                  {user.authMode === 'supabase' ? `CLOUD // #${user.id.substring(0, 6)}` : `ID: #${user.id.substring(0, 6)}`}
                 </span>
               </div>
               <button

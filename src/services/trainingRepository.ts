@@ -1,0 +1,481 @@
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import {
+  ArenaTheme,
+  CrosshairStyle,
+  ModeMetrics,
+  SessionConfig,
+  SessionDuration,
+  SessionResult,
+  ShootingMode,
+  SIZE_PRESETS,
+  TargetShape,
+  TargetSize,
+  TrainingCategory,
+  TrainingSummary,
+  UserProfile,
+  WeaponId,
+} from '../types';
+
+export interface RepositoryActionResult<T> {
+  ok: boolean;
+  data?: T;
+  error?: string;
+}
+
+export interface HistoryPageResult {
+  items: SessionResult[];
+  totalCount: number;
+  hasMore: boolean;
+}
+
+interface DbSessionMetricsRow {
+  average_reaction_time_ms: number | null;
+  fastest_reaction_ms: number | null;
+  average_hit_interval_ms: number | null;
+  target_acquisition_speed: number | null;
+  tracking_accuracy: number | null;
+  tracking_time_sec: number | null;
+  wrong_selections: number | null;
+  missed_opportunities: number | null;
+  targets_eliminated: number | null;
+  targets_escaped: number | null;
+  peak_difficulty: number | null;
+}
+
+interface DbTrainingSessionRow {
+  id: string;
+  client_submission_id: string | null;
+  training_mode: string;
+  training_category: string;
+  weapon_type: string;
+  arena_environment: string;
+  target_shape: string;
+  target_size: string;
+  target_diameter_mm: number;
+  crosshair_style: string;
+  session_duration: number;
+  total_score: number;
+  accuracy: number | string;
+  targets_hit: number;
+  targets_missed: number;
+  total_shots: number;
+  completed_at: string;
+  session_metrics: DbSessionMetricsRow | DbSessionMetricsRow[] | null;
+}
+
+interface DbUserSettingsRow {
+  preferred_mode: string;
+  preferred_weapon: string;
+  preferred_environment: string;
+  preferred_crosshair: string;
+  preferred_target_shape: string;
+  preferred_target_size: string;
+  preferred_custom_size_mm: number;
+  preferred_duration: number;
+}
+
+function resolveDiameterMm(config: SessionConfig): number {
+  if (config.targetSize === 'custom') {
+    return Math.min(400, Math.max(30, Math.round(config.customSizeMm)));
+  }
+  return SIZE_PRESETS[config.targetSize];
+}
+
+function normalizeMetricsRow(
+  raw: DbTrainingSessionRow['session_metrics']
+): DbSessionMetricsRow | null {
+  if (!raw) return null;
+  return Array.isArray(raw) ? (raw[0] ?? null) : raw;
+}
+
+function mapDbRowToSessionResult(row: DbTrainingSessionRow): SessionResult {
+  const m = normalizeMetricsRow(row.session_metrics);
+  const modeMetrics: ModeMetrics = {};
+
+  if (m) {
+    if (m.average_hit_interval_ms !== null) {
+      modeMetrics.avgTimeBetweenHitsMs = m.average_hit_interval_ms;
+    }
+    if (m.tracking_accuracy !== null) {
+      modeMetrics.trackingAccuracy = Number(m.tracking_accuracy);
+    }
+    if (m.tracking_time_sec !== null) {
+      modeMetrics.trackingTimeSec = Number(m.tracking_time_sec);
+    }
+    if (m.wrong_selections !== null) {
+      modeMetrics.wrongSelections = m.wrong_selections;
+    }
+    if (m.fastest_reaction_ms !== null) {
+      modeMetrics.fastestReactionMs = m.fastest_reaction_ms;
+    }
+    if (m.missed_opportunities !== null) {
+      modeMetrics.missedOpportunities = m.missed_opportunities;
+    }
+    if (m.targets_eliminated !== null) {
+      modeMetrics.targetsEliminated = m.targets_eliminated;
+    }
+    if (m.targets_escaped !== null) {
+      modeMetrics.targetsEscaped = m.targets_escaped;
+    }
+    if (m.peak_difficulty !== null) {
+      modeMetrics.peakDifficulty = Number(m.peak_difficulty);
+    }
+  }
+
+  return {
+    id: row.id,
+    clientSubmissionId: row.client_submission_id ?? undefined,
+    createdAt: row.completed_at,
+    category: row.training_category as TrainingCategory,
+    config: {
+      mode: row.training_mode as ShootingMode,
+      duration: row.session_duration as SessionDuration,
+      targetShape: row.target_shape as TargetShape,
+      targetSize: row.target_size as TargetSize,
+      customSizeMm: row.target_diameter_mm,
+      arenaTheme: row.arena_environment as ArenaTheme,
+      crosshair: row.crosshair_style as CrosshairStyle,
+      weapon: row.weapon_type as WeaponId,
+    },
+    score: row.total_score,
+    accuracy: Number(row.accuracy),
+    hits: row.targets_hit,
+    misses: row.targets_missed,
+    totalShots: row.total_shots,
+    avgReactionTimeMs: m?.average_reaction_time_ms ?? 0,
+    modeMetrics: Object.keys(modeMetrics).length > 0 ? modeMetrics : undefined,
+    syncStatus: 'synced',
+  };
+}
+
+/**
+ * Generates an RFC4122 UUID v4 for idempotent session submissions.
+ */
+export function createSubmissionUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+/**
+ * Persist a completed training session atomically via the database RPC
+ * `submit_training_session(...)`. Skips persistence for Guest/offline sessions.
+ */
+export async function submitTrainingSession(
+  user: UserProfile,
+  result: SessionResult
+): Promise<RepositoryActionResult<{ sessionId: string; duplicate: boolean }>> {
+  if (!user.isLoggedIn || user.authMode !== 'supabase') {
+    return { ok: false, error: 'Guest sessions are stored locally and not synced to cloud.' };
+  }
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, error: 'Supabase client is not configured.' };
+  }
+
+  const clientSubmissionId = result.clientSubmissionId ?? createSubmissionUuid();
+  const diameterMm = resolveDiameterMm(result.config);
+  const m = result.modeMetrics ?? {};
+
+  const clampedAvgReaction =
+    result.avgReactionTimeMs > 0
+      ? Math.min(30000, Math.max(0, Math.round(result.avgReactionTimeMs)))
+      : null;
+
+  let clampedFastest =
+    m.fastestReactionMs !== undefined
+      ? Math.min(30000, Math.max(0, Math.round(m.fastestReactionMs)))
+      : null;
+
+  if (
+    clampedFastest !== null &&
+    clampedAvgReaction !== null &&
+    clampedAvgReaction > 0 &&
+    clampedFastest > clampedAvgReaction
+  ) {
+    clampedFastest = clampedAvgReaction;
+  }
+
+  const hits = Math.max(0, Math.round(result.hits));
+  const misses = Math.max(0, Math.round(result.misses));
+  const totalShots = hits + misses;
+
+  const { data, error } = await supabase.rpc('submit_training_session', {
+    p_client_submission_id: clientSubmissionId,
+    p_training_mode: result.config.mode,
+    p_weapon_type: result.config.weapon,
+    p_arena_environment: result.config.arenaTheme,
+    p_target_shape: result.config.targetShape,
+    p_target_size: result.config.targetSize,
+    p_target_diameter_mm: diameterMm,
+    p_crosshair_style: result.config.crosshair,
+    p_session_duration: result.config.duration,
+    p_total_score: Math.max(0, Math.round(result.score)),
+    p_accuracy: Math.min(100, Math.max(0, Number(result.accuracy.toFixed(2)))),
+    p_targets_hit: hits,
+    p_targets_missed: misses,
+    p_total_shots: totalShots,
+    p_completed_at: result.createdAt,
+    p_average_reaction_time_ms: clampedAvgReaction,
+    p_fastest_reaction_ms: clampedFastest,
+    p_average_hit_interval_ms:
+      m.avgTimeBetweenHitsMs !== undefined
+        ? Math.min(30000, Math.max(0, Math.round(m.avgTimeBetweenHitsMs)))
+        : null,
+    p_tracking_accuracy:
+      m.trackingAccuracy !== undefined
+        ? Math.min(100, Math.max(0, Number(m.trackingAccuracy.toFixed(2))))
+        : null,
+    p_tracking_time_sec:
+      m.trackingTimeSec !== undefined
+        ? Math.min(result.config.duration, Math.max(0, Number(m.trackingTimeSec.toFixed(2))))
+        : null,
+    p_wrong_selections:
+      m.wrongSelections !== undefined ? Math.max(0, Math.round(m.wrongSelections)) : null,
+    p_missed_opportunities:
+      m.missedOpportunities !== undefined
+        ? Math.max(0, Math.round(m.missedOpportunities))
+        : null,
+    p_targets_eliminated:
+      m.targetsEliminated !== undefined ? Math.max(0, Math.round(m.targetsEliminated)) : null,
+    p_targets_escaped:
+      m.targetsEscaped !== undefined ? Math.max(0, Math.round(m.targetsEscaped)) : null,
+    p_peak_difficulty:
+      m.peakDifficulty !== undefined
+        ? Math.min(10, Math.max(1, Number(m.peakDifficulty.toFixed(2))))
+        : null,
+    p_extra_metrics: {},
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  const payload = (data ?? {}) as { session_id?: string; duplicate?: boolean };
+  return {
+    ok: true,
+    data: {
+      sessionId: payload.session_id ?? result.id,
+      duplicate: Boolean(payload.duplicate),
+    },
+  };
+}
+
+/**
+ * Fetch paginated training history joined with mode-specific metrics.
+ * RLS restricts rows exclusively to the active authenticated user.
+ */
+export async function fetchTrainingHistoryPage(options?: {
+  page?: number;
+  pageSize?: number;
+  categoryFilter?: TrainingCategory | 'all';
+  modeFilter?: ShootingMode | 'all';
+}): Promise<RepositoryActionResult<HistoryPageResult>> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, error: 'Supabase client is not configured.' };
+  }
+
+  const page = Math.max(0, options?.page ?? 0);
+  const pageSize = Math.min(50, Math.max(5, options?.pageSize ?? 15));
+  const from = page * pageSize;
+  const to = from + pageSize - 1;
+
+  let query = supabase
+    .from('training_sessions')
+    .select(
+      `
+        id,
+        client_submission_id,
+        training_mode,
+        training_category,
+        weapon_type,
+        arena_environment,
+        target_shape,
+        target_size,
+        target_diameter_mm,
+        crosshair_style,
+        session_duration,
+        total_score,
+        accuracy,
+        targets_hit,
+        targets_missed,
+        total_shots,
+        completed_at,
+        session_metrics (
+          average_reaction_time_ms,
+          fastest_reaction_ms,
+          average_hit_interval_ms,
+          target_acquisition_speed,
+          tracking_accuracy,
+          tracking_time_sec,
+          wrong_selections,
+          missed_opportunities,
+          targets_eliminated,
+          targets_escaped,
+          peak_difficulty
+        )
+      `,
+      { count: 'exact' }
+    )
+    .order('completed_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(from, to);
+
+  if (options?.categoryFilter && options.categoryFilter !== 'all') {
+    query = query.eq('training_category', options.categoryFilter);
+  }
+
+  if (options?.modeFilter && options.modeFilter !== 'all') {
+    query = query.eq('training_mode', options.modeFilter);
+  }
+
+  const { data, error, count } = await query;
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  const rows = (data ?? []) as unknown as DbTrainingSessionRow[];
+  const items = rows.map(mapDbRowToSessionResult);
+  const totalCount = count ?? items.length;
+
+  return {
+    ok: true,
+    data: {
+      items,
+      totalCount,
+      hasMore: from + items.length < totalCount,
+    },
+  };
+}
+
+/**
+ * Fetch aggregated analytics & mode personal bests via `get_user_training_summary`.
+ */
+export async function fetchTrainingSummary(
+  days = 90
+): Promise<RepositoryActionResult<TrainingSummary>> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, error: 'Supabase client is not configured.' };
+  }
+
+  const { data, error } = await supabase.rpc('get_user_training_summary', {
+    p_days: Math.min(365, Math.max(1, Math.round(days))),
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  return {
+    ok: true,
+    data: (data ?? {
+      window_days: days,
+      total_sessions: 0,
+      overall_avg_accuracy: null,
+      overall_avg_reaction_ms: null,
+      categories: [],
+      modes: [],
+    }) as TrainingSummary,
+  };
+}
+
+/**
+ * Delete a completed training session owned by the active authenticated user.
+ */
+export async function deleteTrainingSession(
+  sessionId: string
+): Promise<RepositoryActionResult<null>> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, error: 'Supabase client is not configured.' };
+  }
+
+  const { error } = await supabase
+    .from('training_sessions')
+    .delete()
+    .eq('id', sessionId);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  return { ok: true, data: null };
+}
+
+/**
+ * Load persistent dashboard/arena preferences for the authenticated user.
+ */
+export async function fetchUserSettings(
+  userId: string
+): Promise<RepositoryActionResult<Partial<SessionConfig>>> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, error: 'Supabase client is not configured.' };
+  }
+
+  const { data, error } = await supabase
+    .from('user_settings')
+    .select(
+      'preferred_mode, preferred_weapon, preferred_environment, preferred_crosshair, preferred_target_shape, preferred_target_size, preferred_custom_size_mm, preferred_duration'
+    )
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  if (!data) {
+    return { ok: true, data: {} };
+  }
+
+  const row = data as DbUserSettingsRow;
+  return {
+    ok: true,
+    data: {
+      mode: row.preferred_mode as ShootingMode,
+      weapon: row.preferred_weapon as WeaponId,
+      arenaTheme: row.preferred_environment as ArenaTheme,
+      crosshair: row.preferred_crosshair as CrosshairStyle,
+      targetShape: row.preferred_target_shape as TargetShape,
+      targetSize: row.preferred_target_size as TargetSize,
+      customSizeMm: row.preferred_custom_size_mm,
+      duration: row.preferred_duration as SessionDuration,
+    },
+  };
+}
+
+/**
+ * Persist dashboard/arena preferences to `public.user_settings`.
+ */
+export async function saveUserSettings(
+  userId: string,
+  config: SessionConfig
+): Promise<RepositoryActionResult<null>> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, error: 'Supabase client is not configured.' };
+  }
+
+  const { error } = await supabase.from('user_settings').upsert(
+    {
+      user_id: userId,
+      preferred_mode: config.mode,
+      preferred_weapon: config.weapon,
+      preferred_environment: config.arenaTheme,
+      preferred_crosshair: config.crosshair,
+      preferred_target_shape: config.targetShape,
+      preferred_target_size: config.targetSize,
+      preferred_custom_size_mm: Math.min(400, Math.max(30, Math.round(config.customSizeMm))),
+      preferred_duration: config.duration,
+    },
+    { onConflict: 'user_id' }
+  );
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  return { ok: true, data: null };
+}

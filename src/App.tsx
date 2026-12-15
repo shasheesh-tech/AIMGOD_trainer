@@ -1,8 +1,20 @@
-import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react';
-import { Screen, SessionConfig, SessionResult, ShootingMode, ArenaTheme, UserProfile, CUSTOM_SIZE_DEFAULT_MM, DEFAULT_CROSSHAIR } from './types';
+import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
+import {
+  Screen,
+  SessionConfig,
+  SessionResult,
+  ShootingMode,
+  TrainingCategory,
+  ArenaTheme,
+  UserProfile,
+  TrainingSummary,
+  CUSTOM_SIZE_DEFAULT_MM,
+  DEFAULT_CROSSHAIR,
+} from './types';
 import { Navbar } from './components/layout/Navbar';
 import { Shell } from './components/layout/Shell';
 import { IntroOverlay } from './components/intro/IntroOverlay';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { DashboardScreen } from './features/dashboard/DashboardScreen';
 import { ArenaReadyScreen } from './features/arena/ArenaReadyScreen';
 import { ArenaScreen } from './features/arena/ArenaScreen';
@@ -10,12 +22,40 @@ import { ResultsScreen } from './features/results/ResultsScreen';
 import { HistoryScreen } from './features/history/HistoryScreen';
 import { AuthPlaceholderScreen } from './features/auth/AuthPlaceholderScreen';
 import { DEFAULT_WEAPON_ID } from './engine/weapons';
-import { authService } from './services/authService';
+import { authService, AuthViewMode } from './services/authService';
+import {
+  createSubmissionUuid,
+  deleteTrainingSession,
+  fetchTrainingHistoryPage,
+  fetchTrainingSummary,
+  fetchUserSettings,
+  saveUserSettings,
+  submitTrainingSession,
+} from './services/trainingRepository';
 
 const ArenaPreviewStage = lazy(() => import('./features/arena/ArenaPreviewStage'));
 
-const LOCAL_STORAGE_KEY = 'aimgod_trainer_sessions_v2';
+const GUEST_STORAGE_KEY = 'aimgod_trainer_guest_sessions_v2';
 const INTRO_SEEN_SESSION_KEY = 'aimgod_intro_seen_v1';
+const HISTORY_PAGE_SIZE = 15;
+
+function loadGuestHistory(): SessionResult[] {
+  try {
+    const saved = localStorage.getItem(GUEST_STORAGE_KEY);
+    if (saved) return JSON.parse(saved) as SessionResult[];
+  } catch {
+    // ignore parse errors
+  }
+  return [];
+}
+
+function saveGuestHistory(items: SessionResult[]): void {
+  try {
+    localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // ignore write errors
+  }
+}
 
 export const App: React.FC = () => {
   const envPreviewParam = useMemo(() => {
@@ -83,31 +123,162 @@ export const App: React.FC = () => {
   });
 
   const [lastResult, setLastResult] = useState<SessionResult | null>(null);
+  const [authInitialView, setAuthInitialView] = useState<AuthViewMode>('login');
+  const [isAuthInitializing, setIsAuthInitializing] = useState<boolean>(true);
 
-  // History with localStorage persistence
-  const [sessionHistory, setSessionHistory] = useState<SessionResult[]>(() => {
-    try {
-      const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (saved) return JSON.parse(saved) as SessionResult[];
-    } catch {
-      // ignore parse errors
-    }
-    return [];
-  });
+  // Separate Guest local history from authenticated Supabase cloud history
+  const [guestHistory, setGuestHistory] = useState<SessionResult[]>(() => loadGuestHistory());
+  const [cloudHistory, setCloudHistory] = useState<SessionResult[]>([]);
+  const [cloudTotalCount, setCloudTotalCount] = useState<number>(0);
+  const [cloudHasMore, setCloudHasMore] = useState<boolean>(false);
+  const [cloudPage, setCloudPage] = useState<number>(0);
+  const [isLoadingCloudHistory, setIsLoadingCloudHistory] = useState<boolean>(false);
+  const [isLoadingMoreHistory, setIsLoadingMoreHistory] = useState<boolean>(false);
+  const [trainingSummary, setTrainingSummary] = useState<TrainingSummary | null>(null);
+  const [historyCategoryFilter, setHistoryCategoryFilter] = useState<TrainingCategory | 'all'>('all');
+  const [historyModeFilter, setHistoryModeFilter] = useState<ShootingMode | 'all'>('all');
+
+  const [isSyncingResult, setIsSyncingResult] = useState<boolean>(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  // User Profile — restored from Supabase session if active, otherwise Guest Operative
+  const [user, setUser] = useState<UserProfile>(() => authService.continueAsGuest());
+  const isCloudAuthenticated = user.isLoggedIn && user.authMode === 'supabase';
+  const activeHistory = isCloudAuthenticated ? cloudHistory : guestHistory;
+
+  const settingsSaveTimerRef = useRef<number | null>(null);
+  const activeUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(sessionHistory));
-    } catch {
-      // ignore write errors
-    }
-  }, [sessionHistory]);
+    saveGuestHistory(guestHistory);
+  }, [guestHistory]);
 
-  // User Profile — begins as explicit Guest Operative (no hardcoded credentials)
-  const [user, setUser] = useState<UserProfile>(() => authService.continueAsGuest());
+  const loadAuthenticatedAccountData = useCallback(async (profile: UserProfile) => {
+    activeUserIdRef.current = profile.id;
+    setIsLoadingCloudHistory(true);
+    try {
+      const [settingsRes, historyRes, summaryRes] = await Promise.all([
+        fetchUserSettings(profile.id),
+        fetchTrainingHistoryPage({ page: 0, pageSize: HISTORY_PAGE_SIZE }),
+        fetchTrainingSummary(365),
+      ]);
+
+      // Abort state update if user signed out/switched while request was in flight
+      if (activeUserIdRef.current !== profile.id) return;
+
+      if (settingsRes.ok && settingsRes.data) {
+        setSessionConfig((prev) => ({ ...prev, ...settingsRes.data }));
+      }
+      if (historyRes.ok && historyRes.data) {
+        setCloudHistory(historyRes.data.items);
+        setCloudTotalCount(historyRes.data.totalCount);
+        setCloudHasMore(historyRes.data.hasMore);
+        setCloudPage(0);
+      }
+      if (summaryRes.ok && summaryRes.data) {
+        setTrainingSummary(summaryRes.data);
+      }
+    } finally {
+      if (activeUserIdRef.current === profile.id) {
+        setIsLoadingCloudHistory(false);
+      }
+    }
+  }, []);
+
+  const loadHistoryWithFilters = useCallback(
+    async (
+      catFilter: TrainingCategory | 'all',
+      mFilter: ShootingMode | 'all',
+      targetUserId: string
+    ) => {
+      setIsLoadingCloudHistory(true);
+      const historyRes = await fetchTrainingHistoryPage({
+        page: 0,
+        pageSize: HISTORY_PAGE_SIZE,
+        categoryFilter: catFilter,
+        modeFilter: mFilter,
+      });
+      if (activeUserIdRef.current !== targetUserId) return;
+      setIsLoadingCloudHistory(false);
+      if (historyRes.ok && historyRes.data) {
+        setCloudHistory(historyRes.data.items);
+        setCloudTotalCount(historyRes.data.totalCount);
+        setCloudHasMore(historyRes.data.hasMore);
+        setCloudPage(0);
+      }
+    },
+    []
+  );
+
+  const clearAuthenticatedAccountData = useCallback(() => {
+    activeUserIdRef.current = null;
+    setCloudHistory([]);
+    setCloudTotalCount(0);
+    setCloudHasMore(false);
+    setCloudPage(0);
+    setTrainingSummary(null);
+    setHistoryCategoryFilter('all');
+    setHistoryModeFilter('all');
+    setSyncError(null);
+    setIsSyncingResult(false);
+  }, []);
+
+  // Restore Supabase session on initial mount & subscribe to auth state events
+  useEffect(() => {
+    let mounted = true;
+
+    void authService.restoreSession().then(({ profile, isRecovery }) => {
+      if (!mounted) return;
+      if (isRecovery) {
+        setAuthInitialView('update_password');
+        setCurrentScreen('auth');
+      }
+      if (profile) {
+        setUser(profile);
+        void loadAuthenticatedAccountData(profile);
+      }
+      setIsAuthInitializing(false);
+    });
+
+    const unsubscribe = authService.subscribeAuthState((event, profile) => {
+      if (!mounted) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        if (profile) setUser(profile);
+        setAuthInitialView('update_password');
+        setCurrentScreen('auth');
+        return;
+      }
+      if (event === 'SIGNED_OUT') {
+        setUser(authService.continueAsGuest());
+        clearAuthenticatedAccountData();
+        return;
+      }
+      if ((event === 'SIGNED_IN' || event === 'USER_UPDATED') && profile) {
+        setUser(profile);
+        void loadAuthenticatedAccountData(profile);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, [loadAuthenticatedAccountData, clearAuthenticatedAccountData]);
 
   const handleUpdateConfig = (partial: Partial<SessionConfig>) => {
-    setSessionConfig((prev) => ({ ...prev, ...partial }));
+    setSessionConfig((prev) => {
+      const next = { ...prev, ...partial };
+      if (user.isLoggedIn && user.authMode === 'supabase') {
+        if (settingsSaveTimerRef.current !== null) {
+          window.clearTimeout(settingsSaveTimerRef.current);
+        }
+        const targetUserId = user.id;
+        settingsSaveTimerRef.current = window.setTimeout(() => {
+          void saveUserSettings(targetUserId, next);
+        }, 600);
+      }
+      return next;
+    });
   };
 
   /** Dashboard "Enter Arena" → go to the ready screen */
@@ -121,10 +292,75 @@ export const App: React.FC = () => {
     setCurrentScreen('arena');
   };
 
+  const syncSessionToCloud = useCallback(
+    async (targetUser: UserProfile, sessionRecord: SessionResult) => {
+      setIsSyncingResult(true);
+      setSyncError(null);
+      const res = await submitTrainingSession(targetUser, sessionRecord);
+      setIsSyncingResult(false);
+
+      if (res.ok && res.data) {
+        const syncedRecord: SessionResult = {
+          ...sessionRecord,
+          id: res.data.sessionId,
+          syncStatus: 'synced',
+        };
+        setLastResult((curr) =>
+          curr && curr.clientSubmissionId === sessionRecord.clientSubmissionId ? syncedRecord : curr
+        );
+        setCloudHistory((prev) => {
+          const exists = prev.some(
+            (r) =>
+              r.id === syncedRecord.id ||
+              (syncedRecord.clientSubmissionId &&
+                r.clientSubmissionId === syncedRecord.clientSubmissionId)
+          );
+          if (exists) {
+            return prev.map((r) =>
+              r.clientSubmissionId === syncedRecord.clientSubmissionId ? syncedRecord : r
+            );
+          }
+          setCloudTotalCount((c) => c + 1);
+          return [syncedRecord, ...prev];
+        });
+        void fetchTrainingSummary(365).then((summaryRes) => {
+          if (summaryRes.ok && summaryRes.data) {
+            setTrainingSummary(summaryRes.data);
+          }
+        });
+      } else {
+        setSyncError(res.error ?? 'Failed to save session to cloud.');
+        setLastResult((curr) =>
+          curr && curr.clientSubmissionId === sessionRecord.clientSubmissionId
+            ? { ...curr, syncStatus: 'pending_retry' }
+            : curr
+        );
+      }
+    },
+    []
+  );
+
   const handleFinishSession = (result: SessionResult) => {
-    setLastResult(result);
-    setSessionHistory((prev) => [result, ...prev]);
-    setCurrentScreen('results');
+    const clientSubmissionId = result.clientSubmissionId ?? createSubmissionUuid();
+    if (user.isLoggedIn && user.authMode === 'supabase') {
+      const pendingRecord: SessionResult = {
+        ...result,
+        clientSubmissionId,
+        syncStatus: 'synced',
+      };
+      setLastResult(pendingRecord);
+      setCurrentScreen('results');
+      void syncSessionToCloud(user, pendingRecord);
+    } else {
+      const guestRecord: SessionResult = {
+        ...result,
+        clientSubmissionId,
+        syncStatus: 'guest_local',
+      };
+      setLastResult(guestRecord);
+      setGuestHistory((prev) => [guestRecord, ...prev]);
+      setCurrentScreen('results');
+    }
   };
 
   /** Results "Retry" → remount arena fresh */
@@ -137,17 +373,75 @@ export const App: React.FC = () => {
     setCurrentScreen('dashboard');
   };
 
-  const handleToggleAuth = () => {
+  const handleToggleAuth = async () => {
     if (user.isLoggedIn) {
-      setUser(authService.continueAsGuest());
+      const guest = await authService.signOut();
+      setUser(guest);
+      clearAuthenticatedAccountData();
+      setLastResult(null);
+      setAuthInitialView('login');
+      setCurrentScreen('auth');
     } else {
+      setAuthInitialView('login');
       setCurrentScreen('auth');
     }
   };
 
   const handleLoginSuccess = (u: UserProfile) => {
     setUser(u);
+    setAuthInitialView('login');
     setCurrentScreen('dashboard');
+    if (u.authMode === 'supabase') {
+      void loadAuthenticatedAccountData(u);
+    }
+  };
+
+  const handleChangeHistoryCategoryFilter = (nextCat: TrainingCategory | 'all') => {
+    setHistoryCategoryFilter(nextCat);
+    setHistoryModeFilter('all');
+    if (isCloudAuthenticated) {
+      void loadHistoryWithFilters(nextCat, 'all', user.id);
+    }
+  };
+
+  const handleChangeHistoryModeFilter = (nextMode: ShootingMode | 'all') => {
+    setHistoryModeFilter(nextMode);
+    if (isCloudAuthenticated) {
+      void loadHistoryWithFilters(historyCategoryFilter, nextMode, user.id);
+    }
+  };
+
+  const handleLoadMoreHistory = async () => {
+    if (!isCloudAuthenticated || isLoadingMoreHistory || !cloudHasMore) return;
+    setIsLoadingMoreHistory(true);
+    const nextPage = cloudPage + 1;
+    const res = await fetchTrainingHistoryPage({
+      page: nextPage,
+      pageSize: HISTORY_PAGE_SIZE,
+      categoryFilter: historyCategoryFilter,
+      modeFilter: historyModeFilter,
+    });
+    setIsLoadingMoreHistory(false);
+    if (res.ok && res.data) {
+      setCloudHistory((prev) => [...prev, ...res.data!.items]);
+      setCloudTotalCount(res.data.totalCount);
+      setCloudHasMore(res.data.hasMore);
+      setCloudPage(nextPage);
+    }
+  };
+
+  const handleDeleteCloudSession = async (sessionId: string) => {
+    if (!isCloudAuthenticated) return;
+    const res = await deleteTrainingSession(sessionId);
+    if (res.ok) {
+      setCloudHistory((prev) => prev.filter((item) => item.id !== sessionId));
+      setCloudTotalCount((c) => Math.max(0, c - 1));
+      void fetchTrainingSummary(365).then((summaryRes) => {
+        if (summaryRes.ok && summaryRes.data) {
+          setTrainingSummary(summaryRes.data);
+        }
+      });
+    }
   };
 
   /**
@@ -166,14 +460,19 @@ export const App: React.FC = () => {
 
   const bestScoresByMode = useMemo(() => {
     const map: Partial<Record<ShootingMode, number>> = {};
-    for (const r of sessionHistory) {
+    if (isCloudAuthenticated && trainingSummary?.modes) {
+      for (const m of trainingSummary.modes) {
+        map[m.training_mode] = m.personal_best;
+      }
+    }
+    for (const r of activeHistory) {
       const m = r.config?.mode;
       if (!m) continue;
       const prev = map[m] ?? -1;
       if (r.score > prev) map[m] = r.score;
     }
     return map;
-  }, [sessionHistory]);
+  }, [isCloudAuthenticated, trainingSummary, activeHistory]);
 
   return (
     <>
@@ -233,6 +532,13 @@ export const App: React.FC = () => {
             <ResultsScreen
               result={lastResult}
               bestScoreForMode={lastResult ? (bestScoresByMode[lastResult.config.mode] ?? lastResult.score) : 0}
+              isSyncing={isSyncingResult}
+              syncError={syncError}
+              onRetrySync={
+                lastResult && isCloudAuthenticated
+                  ? () => void syncSessionToCloud(user, lastResult)
+                  : undefined
+              }
               onRetry={handleRetrySession}
               onReturnDashboard={handleReturnDashboard}
               onViewHistory={() => setCurrentScreen('history')}
@@ -240,15 +546,42 @@ export const App: React.FC = () => {
           )}
 
           {currentScreen === 'history' && (
-            <HistoryScreen
-              history={sessionHistory}
-              onStartNewSession={handleReturnDashboard}
-            />
+            <ProtectedRoute
+              user={user}
+              isAuthInitializing={isAuthInitializing}
+              hasLocalGuestSessions={guestHistory.length > 0}
+              onRequestAuth={() => {
+                setAuthInitialView('login');
+                setCurrentScreen('auth');
+              }}
+              onReturnDashboard={handleReturnDashboard}
+            >
+              <HistoryScreen
+                history={activeHistory}
+                totalCount={isCloudAuthenticated ? cloudTotalCount : guestHistory.length}
+                hasMore={isCloudAuthenticated ? cloudHasMore : false}
+                isLoading={isCloudAuthenticated && isLoadingCloudHistory}
+                isLoadingMore={isLoadingMoreHistory}
+                isCloudUser={isCloudAuthenticated}
+                summary={isCloudAuthenticated ? trainingSummary : null}
+                categoryFilter={historyCategoryFilter}
+                modeFilter={historyModeFilter}
+                onChangeCategoryFilter={handleChangeHistoryCategoryFilter}
+                onChangeModeFilter={handleChangeHistoryModeFilter}
+                onLoadMore={handleLoadMoreHistory}
+                onDeleteSession={handleDeleteCloudSession}
+                onStartNewSession={handleReturnDashboard}
+              />
+            </ProtectedRoute>
           )}
 
           {currentScreen === 'auth' && (
             <AuthPlaceholderScreen
+              initialView={authInitialView}
+              currentUser={user}
               onLoginSuccess={handleLoginSuccess}
+              onProfileUpdated={(updated) => setUser(updated)}
+              onSignOut={handleToggleAuth}
               onContinueGuest={handleReturnDashboard}
             />
           )}

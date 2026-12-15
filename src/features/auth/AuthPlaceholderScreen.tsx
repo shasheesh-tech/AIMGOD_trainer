@@ -32,17 +32,28 @@ import {
 } from '../../services/authService';
 
 interface AuthPlaceholderScreenProps {
+  initialView?: AuthViewMode;
+  currentUser?: UserProfile;
   onLoginSuccess: (user: UserProfile) => void;
+  onProfileUpdated?: (user: UserProfile) => void;
+  onSignOut?: () => void | Promise<void>;
   onContinueGuest: () => void;
 }
 
 const REMEMBER_PREF_KEY = 'aimgod_auth_remember_pref_v1';
 
 export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
+  initialView = 'login',
+  currentUser,
   onLoginSuccess,
+  onProfileUpdated,
+  onSignOut,
   onContinueGuest,
 }) => {
-  const [view, setView] = useState<AuthViewMode>('login');
+  const [view, setView] = useState<AuthViewMode>(initialView);
+  const [pendingEmail, setPendingEmail] = useState('');
+  const [canResendFromLogin, setCanResendFromLogin] = useState(false);
+  const [profileCallsign, setProfileCallsign] = useState(currentUser?.username ?? '');
 
   // Form states — intentionally empty (no hardcoded credentials or defaults)
   const [username, setUsername] = useState('');
@@ -81,6 +92,16 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
     }
   }, [rememberMe]);
 
+  useEffect(() => {
+    setView(initialView);
+  }, [initialView]);
+
+  useEffect(() => {
+    if (currentUser?.isLoggedIn && currentUser.authMode === 'supabase') {
+      setProfileCallsign(currentUser.username);
+    }
+  }, [currentUser?.id, currentUser?.isLoggedIn, currentUser?.authMode, currentUser?.username]);
+
   const strength = useMemo(() => evaluatePasswordStrength(password), [password]);
 
   const switchView = (nextView: AuthViewMode) => {
@@ -89,6 +110,7 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
     setStatusNotice(null);
     setFieldErrors({});
     setResetSentTo(null);
+    setCanResendFromLogin(false);
     setShowPassword(false);
     setShowConfirmPassword(false);
     setCapsLockOn(false);
@@ -117,19 +139,25 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
     setBannerError(null);
     setStatusNotice(null);
     setFieldErrors({});
+    setCanResendFromLogin(false);
     setIsSubmitting(true);
 
     try {
       const res = await authService.signIn({ email, password, rememberMe });
       if (!res.ok || !res.data) {
         setFieldErrors(res.fieldErrors ?? {});
-        setBannerError(res.error ?? 'Authentication could not be completed.');
+        const errMsg = res.error ?? 'Authentication could not be completed.';
+        setBannerError(errMsg);
+        if (errMsg.toLowerCase().includes('not confirmed')) {
+          setPendingEmail(email.trim());
+          setCanResendFromLogin(true);
+        }
         return;
       }
 
       setAuthenticatedUser({
         profile: res.data,
-        message: res.message ?? 'Preview operative terminal activated.',
+        message: res.message ?? 'Operative terminal authenticated.',
       });
     } finally {
       setIsSubmitting(false);
@@ -141,6 +169,7 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
     setBannerError(null);
     setStatusNotice(null);
     setFieldErrors({});
+    setCanResendFromLogin(false);
     setIsSubmitting(true);
 
     try {
@@ -150,20 +179,102 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
         password,
         confirmPassword,
       });
-      if (!res.ok || !res.data) {
+      if (!res.ok) {
         setFieldErrors(res.fieldErrors ?? {});
         setBannerError(res.error ?? 'Registration could not be completed.');
         return;
       }
 
+      if (res.pendingConfirmation || !res.data) {
+        const targetEmail = res.unconfirmedEmail ?? email.trim();
+        setPendingEmail(targetEmail);
+        setPassword('');
+        setConfirmPassword('');
+        setView('pending_confirmation');
+        setStatusNotice(
+          res.message ??
+            `Verification link sent to ${targetEmail}. Confirm your email before signing in.`
+        );
+        return;
+      }
+
       setAuthenticatedUser({
         profile: res.data,
-        message: res.message ?? 'Preview operative profile created.',
+        message: res.message ?? 'Operative cloud profile initialized.',
       });
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const handleResendConfirmation = async () => {
+    const targetEmail = (pendingEmail || email).trim();
+    if (!targetEmail) return;
+    setBannerError(null);
+    setStatusNotice(null);
+    setIsSubmitting(true);
+    try {
+      const res = await authService.resendConfirmation(targetEmail);
+      if (!res.ok) {
+        setBannerError(res.error ?? 'Could not resend confirmation email.');
+        return;
+      }
+      setStatusNotice(res.message ?? `Verification email re-dispatched to ${targetEmail}.`);
+      setCanResendFromLogin(false);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleUpdatePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBannerError(null);
+    setStatusNotice(null);
+    setFieldErrors({});
+    setIsSubmitting(true);
+    try {
+      const res = await authService.updatePassword(password, confirmPassword);
+      if (!res.ok || !res.data) {
+        setFieldErrors(res.fieldErrors ?? {});
+        setBannerError(res.error ?? 'Could not update password.');
+        return;
+      }
+      setPassword('');
+      setConfirmPassword('');
+      setAuthenticatedUser({
+        profile: res.data,
+        message: res.message ?? 'Password updated and session secured.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSaveProfileCallsign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser?.isLoggedIn || currentUser.authMode !== 'supabase') return;
+    setBannerError(null);
+    setStatusNotice(null);
+    setFieldErrors({});
+    setIsSubmitting(true);
+    try {
+      const res = await authService.updateProfile(currentUser.id, profileCallsign);
+      if (!res.ok || !res.data) {
+        setFieldErrors(res.fieldErrors ?? {});
+        setBannerError(res.error ?? 'Could not update callsign.');
+        return;
+      }
+      onProfileUpdated?.(res.data);
+      setStatusNotice(res.message ?? 'Operative callsign updated.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const isActiveCloudSession =
+    Boolean(currentUser?.isLoggedIn && currentUser.authMode === 'supabase') &&
+    !authenticatedUser &&
+    view !== 'update_password';
 
   const handleMagicLinkSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -211,7 +322,11 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
     setIsSubmitting(true);
     try {
       const res = await authService.signInWithPasskey();
-      setStatusNotice(res.message ?? 'Awaiting FIDO2 Passkey verification...');
+      if (!res.ok) {
+        setBannerError(res.error ?? 'Passkey authentication is unavailable.');
+      } else {
+        setStatusNotice(res.message ?? 'Awaiting FIDO2 Passkey verification...');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -223,7 +338,11 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
     setIsSubmitting(true);
     try {
       const res = await authService.signInWithOAuth(provider);
-      setStatusNotice(res.message ?? 'OAuth handshake ready.');
+      if (!res.ok) {
+        setBannerError(res.error ?? `${provider} OAuth could not start.`);
+      } else {
+        setStatusNotice(res.message ?? 'OAuth handshake initiated...');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -270,7 +389,7 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
                 TERMINAL ACCESS // V2.4
               </span>
               <span className="px-2 py-0.5 rounded bg-console-base border border-console-raised text-[9px] font-mono uppercase tracking-wider text-console-text/80">
-                STAGE 1 PREVIEW
+                {authService.isBackendConnected ? 'SUPABASE AUTH' : 'ENV MISSING'}
               </span>
             </div>
 
@@ -326,7 +445,7 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
             {[
               { icon: Crosshair, label: '17 DRILLS', sub: '5 Disciplines' },
               { icon: Layers, label: '10 RANGES', sub: '3D Arenas' },
-              { icon: Cpu, label: 'SUPABASE', sub: 'Adapter Ready' },
+              { icon: Cpu, label: 'SUPABASE', sub: authService.isBackendConnected ? 'Cloud RLS Active' : 'Env Required' },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -366,12 +485,133 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
           <div className="lg:hidden pb-4 mb-4 border-b border-console-raised flex items-center justify-between gap-3">
             <AimGodLogo size="sm" animated subtitle="TERMINAL ACCESS" />
             <span className="px-2 py-0.5 rounded bg-console-base border border-console-raised text-[9px] font-mono uppercase tracking-wider text-console-text/80 shrink-0">
-              PREVIEW
+              {authService.isBackendConnected ? 'SUPABASE' : 'OFFLINE'}
             </span>
           </div>
 
-          {authenticatedUser ? (
-            /* ── AUTHENTICATED PREVIEW SUCCESS VIEW ── */
+          {isActiveCloudSession && currentUser ? (
+            /* ── ACTIVE CLOUD PROFILE & SECURITY CONSOLE ── */
+            <div className="my-auto py-4 space-y-5 animate-auth-panel">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="inline-flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.22em] text-console-cyan font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-console-cyan animate-pulse" />
+                    ACTIVE CLOUD ACCOUNT
+                  </div>
+                  <h2 className="text-2xl font-display font-extrabold uppercase tracking-wide title-cyan-chrome mt-0.5">
+                    {currentUser.username}
+                  </h2>
+                </div>
+                <span className="px-2.5 py-1 rounded bg-console-base border border-console-cyan/40 text-[10px] font-mono uppercase text-console-cyan">
+                  RLS SYNCED
+                </span>
+              </div>
+
+              {bannerError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-md bg-brand-rose/10 border border-brand-rose/50 text-brand-rose text-xs font-mono flex items-start gap-2.5"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{bannerError}</span>
+                </div>
+              )}
+
+              {statusNotice && !bannerError && (
+                <div
+                  role="status"
+                  className="p-3 rounded-md bg-console-cyan/10 border border-console-cyan/40 text-console-bright text-xs font-mono flex items-start gap-2.5"
+                >
+                  <ShieldCheck className="w-4 h-4 text-console-cyan shrink-0 mt-0.5" />
+                  <span>{statusNotice}</span>
+                </div>
+              )}
+
+              <div className="p-4 rounded-md console-well space-y-2 text-xs font-mono">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-console-text/70 uppercase">EMAIL</span>
+                  <span className="text-console-bright truncate">{currentUser.email}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-console-text/70 uppercase">OPERATIVE ID</span>
+                  <span className="text-console-cyan">#{currentUser.id.substring(0, 12)}</span>
+                </div>
+              </div>
+
+              <form onSubmit={handleSaveProfileCallsign} className="space-y-2.5">
+                <label
+                  htmlFor="auth-profile-callsign"
+                  className="flex items-center justify-between text-[11px] font-mono text-console-text uppercase tracking-wider"
+                >
+                  <span>Update Callsign</span>
+                  {fieldErrors.username && (
+                    <span className="text-[10px] text-brand-rose">{fieldErrors.username}</span>
+                  )}
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <User className="w-4 h-4 text-console-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="auth-profile-callsign"
+                      type="text"
+                      value={profileCallsign}
+                      onChange={(e) => {
+                        setProfileCallsign(e.target.value);
+                        clearFieldError('username');
+                      }}
+                      placeholder="CALLSIGN"
+                      disabled={isSubmitting}
+                      className="w-full bg-console-base border border-console-raised focus:border-console-cyan rounded-md pl-10 pr-4 py-2.5 text-xs text-console-bright placeholder:text-console-muted outline-none font-mono console-focus uppercase"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    size="md"
+                    disabled={isSubmitting || profileCallsign.trim().toUpperCase() === currentUser.username}
+                    className="whitespace-nowrap shrink-0"
+                  >
+                    {isSubmitting ? 'Saving...' : 'Save Callsign'}
+                  </Button>
+                </div>
+              </form>
+
+              <div className="pt-2 border-t border-console-raised flex flex-col sm:flex-row items-center gap-2.5">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  fullWidth
+                  icon={<ArrowRight className="w-4 h-4" />}
+                  iconPosition="right"
+                  onClick={onContinueGuest}
+                >
+                  Return to Dashboard
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  onClick={() => switchView('update_password')}
+                  className="w-full sm:w-auto whitespace-nowrap shrink-0"
+                >
+                  Change Password
+                </Button>
+                {onSignOut && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    onClick={() => void onSignOut()}
+                    className="w-full sm:w-auto whitespace-nowrap shrink-0"
+                  >
+                    Sign Out
+                  </Button>
+                )}
+              </div>
+            </div>
+          ) : authenticatedUser ? (
+            /* ── AUTHENTICATED SUCCESS VIEW ── */
             <div className="my-auto py-8 space-y-6 animate-auth-panel">
               <div className="w-14 h-14 rounded-lg bg-console-base border border-console-cyan/60 flex items-center justify-center text-console-cyan shadow-[0_0_24px_rgba(0,240,255,0.22)]">
                 <CheckCircle2 className="w-7 h-7 symbol-active-spring" />
@@ -380,7 +620,9 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
               <div className="space-y-2">
                 <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-console-base border border-console-cyan/40 text-[10px] font-mono uppercase tracking-widest text-console-cyan">
                   <span className="w-1.5 h-1.5 rounded-full bg-console-cyan animate-pulse" />
-                  FRONTEND PREVIEW SESSION ACTIVE
+                  {authenticatedUser.profile.authMode === 'supabase'
+                    ? 'CLOUD SESSION ACTIVE'
+                    : 'LOCAL SESSION ACTIVE'}
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-display font-extrabold uppercase tracking-wide title-cyan-chrome">
                   Welcome, {authenticatedUser.profile.username}
@@ -405,7 +647,11 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-console-text/70 uppercase">SESSION TYPE</span>
-                  <span className="text-console-cyan uppercase">Local Preview (Demo)</span>
+                  <span className="text-console-cyan uppercase">
+                    {authenticatedUser.profile.authMode === 'supabase'
+                      ? 'Supabase Authenticated'
+                      : 'Local Preview'}
+                  </span>
                 </div>
               </div>
 
@@ -440,9 +686,11 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-console-cyan/85 font-semibold">
-                      {view === 'forgot_password'
+                      {view === 'forgot_password' || view === 'update_password'
                         ? 'CREDENTIAL RECOVERY'
-                        : 'OPERATIVE AUTHENTICATION'}
+                        : view === 'pending_confirmation'
+                          ? 'EMAIL VERIFICATION REQUIRED'
+                          : 'OPERATIVE AUTHENTICATION'}
                     </div>
                     <h2 className="text-xl sm:text-2xl font-display font-extrabold uppercase tracking-wide title-cyan-chrome mt-0.5">
                       {view === 'login'
@@ -451,24 +699,30 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
                           ? 'Create Operative Account'
                           : view === 'magic_link'
                             ? 'Encrypted Magic Link'
-                            : 'Reset Access Key'}
+                            : view === 'pending_confirmation'
+                              ? 'Confirm Your Email'
+                              : view === 'update_password'
+                                ? 'Set New Password'
+                                : 'Reset Access Key'}
                     </h2>
                   </div>
 
-                  {view === 'forgot_password' && (
+                  {(view === 'forgot_password' || view === 'pending_confirmation' || view === 'update_password') && (
                     <button
                       type="button"
                       onClick={() => switchView('login')}
                       className="tactile-press inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-console-base border border-console-raised hover:border-console-muted text-[11px] font-mono uppercase text-console-text hover:text-console-bright cursor-pointer console-focus"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
-                      Back to Sign In
+                      {currentUser?.isLoggedIn && currentUser.authMode === 'supabase'
+                        ? 'Back to Profile'
+                        : 'Back to Sign In'}
                     </button>
                   )}
                 </div>
 
                 {/* 3-Tab Segmented Switcher: Sign In | Create Account | Magic Link */}
-                {view !== 'forgot_password' && (
+                {view !== 'forgot_password' && view !== 'pending_confirmation' && view !== 'update_password' && (
                   <div
                     role="tablist"
                     aria-label="Authentication mode"
@@ -503,7 +757,7 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
                 )}
 
                 {/* Modern Passwordless Passkey & OAuth Grid */}
-                {view !== 'forgot_password' && (
+                {view !== 'forgot_password' && view !== 'pending_confirmation' && view !== 'update_password' && (
                   <div className="space-y-2.5">
                     <button
                       type="button"
@@ -571,10 +825,24 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
                 {bannerError && (
                   <div
                     role="alert"
-                    className="p-3 rounded-md bg-brand-rose/10 border border-brand-rose/50 text-brand-rose text-xs font-mono flex items-start gap-2.5 animate-auth-panel"
+                    className="p-3 rounded-md bg-brand-rose/10 border border-brand-rose/50 text-brand-rose text-xs font-mono space-y-2 animate-auth-panel"
                   >
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>{bannerError}</span>
+                    <div className="flex items-start gap-2.5">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{bannerError}</span>
+                    </div>
+                    {canResendFromLogin && (
+                      <div className="pl-6">
+                        <button
+                          type="button"
+                          onClick={handleResendConfirmation}
+                          disabled={isSubmitting}
+                          className="text-[11px] font-mono uppercase tracking-wider text-console-cyan underline underline-offset-4 hover:text-console-bright cursor-pointer"
+                        >
+                          Resend Confirmation Email
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -959,8 +1227,8 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
                     <div className="p-3.5 rounded-md console-well text-xs text-console-text/85 leading-relaxed flex items-start gap-2.5">
                       <Sparkles className="w-4 h-4 text-console-cyan shrink-0 mt-0.5" />
                       <span>
-                        We will dispatch a single-use encrypted sign-in link to your inbox once
-                        Supabase Auth connects in Stage 2.
+                        We will dispatch a single-use encrypted sign-in link directly to your
+                        inbox via Supabase Auth.
                       </span>
                     </div>
 
@@ -1019,13 +1287,12 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
                           <CheckCircle2 className="w-5 h-5 text-console-cyan shrink-0 mt-0.5" />
                           <div className="space-y-1">
                             <h3 className="text-sm font-display font-bold uppercase tracking-wide title-cyan-chrome">
-                              Recovery Dispatch Simulated
+                              Recovery Link Dispatched
                             </h3>
                             <p className="text-xs text-console-text/85 leading-relaxed">
-                              Preview confirmation generated for{' '}
-                              <span className="font-mono text-console-bright">{resetSentTo}</span>.
-                              Once Supabase Auth connects in Stage 2, a verification reset link will
-                              be sent automatically.
+                              If an account exists for{' '}
+                              <span className="font-mono text-console-bright">{resetSentTo}</span>,
+                              Supabase Auth has sent a secure password reset link to your inbox.
                             </p>
                           </div>
                         </div>
@@ -1054,8 +1321,8 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
                         <div className="p-3.5 rounded-md console-well text-xs text-console-text/85 leading-relaxed flex items-start gap-2.5">
                           <KeyRound className="w-4 h-4 text-console-cyan shrink-0 mt-0.5" />
                           <span>
-                            Enter the email tied to your AimGODLabX account. In Stage 2, Supabase
-                            Auth will send a secure one-time recovery token to your inbox.
+                            Enter the email tied to your AimGODLabX account. Supabase Auth will
+                            send a secure one-time password recovery link to your inbox.
                           </span>
                         </div>
 
@@ -1106,13 +1373,178 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
                     )}
                   </div>
                 )}
+                {/* ── VIEW 5: PENDING EMAIL CONFIRMATION ── */}
+                {view === 'pending_confirmation' && (
+                  <div key="view-pending-confirm" className="pt-1 space-y-4 animate-auth-panel">
+                    <div className="p-5 rounded-md console-well border border-console-cyan/40 space-y-3">
+                      <div className="flex items-start gap-3">
+                        <Mail className="w-5 h-5 text-console-cyan shrink-0 mt-0.5" />
+                        <div className="space-y-1.5">
+                          <h3 className="text-sm font-display font-bold uppercase tracking-wide title-cyan-chrome">
+                            Verify Your Email Address
+                          </h3>
+                          <p className="text-xs text-console-text/85 leading-relaxed">
+                            Your AimGODLabX account has been created, and a confirmation email was
+                            sent to{' '}
+                            <span className="font-mono text-console-bright">
+                              {pendingEmail || email}
+                            </span>
+                            . Open the link in your inbox before signing in.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="md"
+                          disabled={isSubmitting}
+                          onClick={handleResendConfirmation}
+                        >
+                          {isSubmitting ? 'Sending...' : 'Resend Confirmation Email'}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="md"
+                          onClick={() => switchView('login')}
+                        >
+                          Go to Sign In
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ── VIEW 6: PASSWORD RECOVERY / SET NEW PASSWORD ── */}
+                {view === 'update_password' && (
+                  <form
+                    key="view-update-password"
+                    onSubmit={handleUpdatePasswordSubmit}
+                    noValidate
+                    className="space-y-3.5 animate-auth-panel"
+                  >
+                    <div className="p-3.5 rounded-md console-well text-xs text-console-text/85 leading-relaxed flex items-start gap-2.5">
+                      <KeyRound className="w-4 h-4 text-console-cyan shrink-0 mt-0.5" />
+                      <span>
+                        Recovery token verified. Choose a strong new password for your AimGODLabX
+                        account.
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="auth-new-password"
+                          className="text-[11px] font-mono text-console-text uppercase tracking-wider"
+                        >
+                          New Password
+                        </label>
+                        {fieldErrors.password && (
+                          <span className="text-[10px] font-mono text-brand-rose">
+                            {fieldErrors.password}
+                          </span>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-console-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="auth-new-password"
+                          type={showPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          value={password}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            clearFieldError('password');
+                          }}
+                          onKeyUp={handleCapsCheck}
+                          placeholder="Minimum 8 characters"
+                          disabled={isSubmitting}
+                          className="w-full bg-console-base border border-console-raised focus:border-console-cyan rounded-md pl-10 pr-10 py-2.5 text-xs text-console-bright placeholder:text-console-muted outline-none font-mono console-focus"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((s) => !s)}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-console-muted hover:text-console-bright cursor-pointer"
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5 pt-1">
+                        {[0, 1, 2, 3].map((idx) => (
+                          <div
+                            key={idx}
+                            className={`h-1 rounded-full transition-colors duration-200 ${strengthColor(idx)}`}
+                          />
+                        ))}
+                      </div>
+                      <div className={`text-[10px] font-mono ${strengthLabelColor}`}>
+                        Strength: {strength.label}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="auth-new-confirm-password"
+                        className="flex items-center justify-between text-[11px] font-mono text-console-text uppercase tracking-wider"
+                      >
+                        <span>Confirm New Password</span>
+                        {fieldErrors.confirmPassword && (
+                          <span className="text-[10px] text-brand-rose">
+                            {fieldErrors.confirmPassword}
+                          </span>
+                        )}
+                      </label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-console-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="auth-new-confirm-password"
+                          type={showConfirmPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          value={confirmPassword}
+                          onChange={(e) => {
+                            setConfirmPassword(e.target.value);
+                            clearFieldError('confirmPassword');
+                          }}
+                          placeholder="Repeat new password"
+                          disabled={isSubmitting}
+                          className="w-full bg-console-base border border-console-raised focus:border-console-cyan rounded-md pl-10 pr-10 py-2.5 text-xs text-console-bright placeholder:text-console-muted outline-none font-mono console-focus"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmPassword((s) => !s)}
+                          aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-console-muted hover:text-console-bright cursor-pointer"
+                        >
+                          {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      fullWidth
+                      size="lg"
+                      disabled={isSubmitting}
+                      icon={<KeyRound className="w-4 h-4" />}
+                    >
+                      {isSubmitting ? 'Updating Password...' : 'Save New Password'}
+                    </Button>
+                  </form>
+                )}
               </div>
 
-              {/* Footer: Clear Frontend Preview Distinction + Guest Access */}
+              {/* Footer: Backend Status + Guest Access */}
               <div className="mt-5 pt-4 border-t border-console-raised flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-[11px] font-mono text-console-text/80">
                   <ShieldCheck className="w-4 h-4 text-console-cyan shrink-0" />
-                  <span>Frontend Preview Auth &bull; Supabase Ready</span>
+                  <span>
+                    {authService.isBackendConnected
+                      ? 'Supabase Auth Connected • RLS Protected'
+                      : 'Supabase Not Configured • Guest Mode Only'}
+                  </span>
                 </div>
 
                 <button

@@ -119,6 +119,7 @@ export interface ModeMetrics {
 
 export interface SessionResult {
   id: string;
+  clientSubmissionId?: string;
   createdAt: string;
   config: SessionConfig;
   category?: TrainingCategory;
@@ -129,12 +130,39 @@ export interface SessionResult {
   totalShots: number;
   avgReactionTimeMs: number;
   modeMetrics?: ModeMetrics;
+  syncStatus?: 'synced' | 'guest_local' | 'pending_retry';
 }
 
 export interface UserProfile {
   id: string;
   email: string;
   username: string;
+  displayName?: string;
   isLoggedIn: boolean;
   authMode?: 'demo' | 'guest' | 'supabase';
+}
+
+export interface TrainingSummaryCategory {
+  training_category: TrainingCategory;
+  sessions: number;
+  avg_score: number;
+  best_score: number;
+  avg_accuracy: number;
+  avg_reaction_ms: number | null;
+}
+
+export interface TrainingSummaryMode {
+  training_mode: ShootingMode;
+  personal_best: number;
+  sessions: number;
+  avg_accuracy: number;
+}
+
+export interface TrainingSummary {
+  window_days: number;
+  total_sessions: number;
+  overall_avg_accuracy: number | null;
+  overall_avg_reaction_ms: number | null;
+  categories: TrainingSummaryCategory[];
+  modes: TrainingSummaryMode[];
 }

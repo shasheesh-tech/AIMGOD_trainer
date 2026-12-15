@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, LayoutDashboard, Target, Zap, Clock, Trophy, Flame, Play, Activity } from 'lucide-react';
+import { RotateCcw, LayoutDashboard, Target, Zap, Clock, Trophy, Flame, Play, Activity, Cloud, HardDrive, RefreshCw } from 'lucide-react';
 import { SessionResult } from '../../types';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -10,6 +10,9 @@ import { getModeDefinition, getCategoryDefinition } from '../../engine/modes';
 interface ResultsScreenProps {
   result: SessionResult | null;
   bestScoreForMode?: number;
+  isSyncing?: boolean;
+  syncError?: string | null;
+  onRetrySync?: () => void;
   onRetry: () => void;
   onReturnDashboard: () => void;
   onViewHistory: () => void;
@@ -18,6 +21,9 @@ interface ResultsScreenProps {
 export const ResultsScreen: React.FC<ResultsScreenProps> = ({
   result,
   bestScoreForMode = 0,
+  isSyncing = false,
+  syncError = null,
+  onRetrySync,
   onRetry,
   onReturnDashboard,
   onViewHistory,
@@ -158,6 +164,39 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
         <p className="text-xs text-[#9FA4AE] font-mono">
           Session #{result.id.substring(0, 10)} &bull; {result.config.duration}s Drill &bull; {result.config.targetShape.toUpperCase()} ({result.config.targetSize})
         </p>
+
+        {/* Cloud / Guest Storage Status Pill */}
+        <div className="flex items-center justify-center gap-2 flex-wrap pt-0.5">
+          {isSyncing ? (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-console-base border border-console-cyan/40 text-[10px] font-mono uppercase tracking-wider text-console-cyan">
+              <RefreshCw className="w-3 h-3 animate-spin" />
+              Syncing to Supabase...
+            </span>
+          ) : result.syncStatus === 'synced' ? (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-console-base border border-brand-emerald/40 text-[10px] font-mono uppercase tracking-wider text-brand-emerald">
+              <Cloud className="w-3 h-3" />
+              Cloud Saved
+            </span>
+          ) : result.syncStatus === 'pending_retry' ? (
+            <span className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded bg-brand-rose/10 border border-brand-rose/50 text-[10px] font-mono uppercase tracking-wider text-brand-rose">
+              <span>{syncError ?? 'Cloud sync failed'}</span>
+              {onRetrySync && (
+                <button
+                  type="button"
+                  onClick={onRetrySync}
+                  className="text-console-cyan underline underline-offset-2 hover:text-console-bright cursor-pointer"
+                >
+                  Retry
+                </button>
+              )}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-console-base border border-console-raised text-[10px] font-mono uppercase tracking-wider text-console-text/80">
+              <HardDrive className="w-3 h-3 text-console-muted" />
+              Guest Local Run (Not Cloud Synced)
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Primary Score Highlight */}
