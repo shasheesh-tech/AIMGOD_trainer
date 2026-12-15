@@ -40,6 +40,7 @@ interface DbSessionMetricsRow {
   targets_eliminated: number | null;
   targets_escaped: number | null;
   peak_difficulty: number | null;
+  extra_metrics?: Record<string, unknown> | null;
 }
 
 interface DbTrainingSessionRow {
@@ -47,6 +48,9 @@ interface DbTrainingSessionRow {
   client_submission_id: string | null;
   training_mode: string;
   training_category: string;
+  difficulty_preset?: string | null;
+  is_benchmark?: boolean | null;
+  seed?: number | null;
   weapon_type: string;
   arena_environment: string;
   target_shape: string;
@@ -90,6 +94,7 @@ function normalizeMetricsRow(
 
 function mapDbRowToSessionResult(row: DbTrainingSessionRow): SessionResult {
   const m = normalizeMetricsRow(row.session_metrics);
+  const extra = (m?.extra_metrics ?? {}) as Record<string, unknown>;
   const modeMetrics: ModeMetrics = {};
 
   if (m) {
@@ -122,11 +127,32 @@ function mapDbRowToSessionResult(row: DbTrainingSessionRow): SessionResult {
     }
   }
 
+  if (typeof extra.decoyHits === 'number') modeMetrics.decoyHits = extra.decoyHits;
+  if (typeof extra.peakStreak === 'number') modeMetrics.peakStreak = extra.peakStreak;
+  if (typeof extra.maxComboMultiplier === 'number') modeMetrics.maxComboMultiplier = extra.maxComboMultiplier;
+  if (typeof extra.meanErrorUnits === 'number') modeMetrics.meanErrorUnits = extra.meanErrorUnits;
+  if (typeof extra.overflickRatio === 'number') modeMetrics.overflickRatio = extra.overflickRatio;
+  if (typeof extra.trackingMeanDeviation === 'number') modeMetrics.trackingDeviation = extra.trackingMeanDeviation;
+  if (typeof extra.trackingBreaks === 'number') modeMetrics.trackingBreaks = extra.trackingBreaks;
+
+  const resolvedDifficulty = (row.difficulty_preset ??
+    (typeof extra.difficultyPreset === 'string' ? extra.difficultyPreset : 'standard')) as
+    | 'easy'
+    | 'standard'
+    | 'hard';
+  const resolvedSeed =
+    row.seed ?? (typeof extra.seedUsed === 'number' ? extra.seedUsed : undefined);
+  const resolvedBenchmark =
+    row.is_benchmark ?? (typeof extra.isBenchmark === 'boolean' ? extra.isBenchmark : false);
+
   return {
     id: row.id,
     clientSubmissionId: row.client_submission_id ?? undefined,
     createdAt: row.completed_at,
     category: row.training_category as TrainingCategory,
+    difficulty: resolvedDifficulty,
+    seed: resolvedSeed,
+    isBenchmark: resolvedBenchmark,
     config: {
       mode: row.training_mode as ShootingMode,
       duration: row.session_duration as SessionDuration,
@@ -136,6 +162,9 @@ function mapDbRowToSessionResult(row: DbTrainingSessionRow): SessionResult {
       arenaTheme: row.arena_environment as ArenaTheme,
       crosshair: row.crosshair_style as CrosshairStyle,
       weapon: row.weapon_type as WeaponId,
+      difficulty: resolvedDifficulty,
+      seed: resolvedSeed,
+      isBenchmark: resolvedBenchmark,
     },
     score: row.total_score,
     accuracy: Number(row.accuracy),
@@ -204,7 +233,14 @@ export async function submitTrainingSession(
   const misses = Math.max(0, Math.round(result.misses));
   const totalShots = hits + misses;
 
-  const { data, error } = await supabase.rpc('submit_training_session', {
+  const extraMetricsPayload: Record<string, unknown> = {
+    difficultyPreset: result.difficulty ?? result.config.difficulty ?? 'standard',
+    isBenchmark: Boolean(result.isBenchmark ?? result.config.isBenchmark),
+    ...(result.seed !== undefined ? { seedUsed: result.seed } : {}),
+    ...(result.telemetrySummary ?? {}),
+  };
+
+  const baseRpcArgs = {
     p_client_submission_id: clientSubmissionId,
     p_training_mode: result.config.mode,
     p_weapon_type: result.config.weapon,
@@ -248,8 +284,22 @@ export async function submitTrainingSession(
       m.peakDifficulty !== undefined
         ? Math.min(10, Math.max(1, Number(m.peakDifficulty.toFixed(2))))
         : null,
-    p_extra_metrics: {},
+    p_extra_metrics: extraMetricsPayload,
+  };
+
+  let { data, error } = await supabase.rpc('submit_training_session', {
+    ...baseRpcArgs,
+    p_difficulty_preset: result.difficulty ?? result.config.difficulty ?? 'standard',
+    p_is_benchmark: Boolean(result.isBenchmark ?? result.config.isBenchmark),
+    p_seed: result.seed ?? result.config.seed ?? null,
   });
+
+  // Fallback for DBs where migration 002_scenario_engine.sql hasn't been executed yet
+  if (error && /submit_training_session/i.test(error.message)) {
+    const retry = await supabase.rpc('submit_training_session', baseRpcArgs);
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error) {
     return { ok: false, error: error.message };
@@ -316,7 +366,8 @@ export async function fetchTrainingHistoryPage(options?: {
           missed_opportunities,
           targets_eliminated,
           targets_escaped,
-          peak_difficulty
+          peak_difficulty,
+          extra_metrics
         )
       `,
       { count: 'exact' }

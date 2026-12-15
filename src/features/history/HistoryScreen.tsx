@@ -289,8 +289,20 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                         <span>{dateStr}</span>
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="font-display font-semibold uppercase text-[#E4E2E3]">
-                          {modeDef.name}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-display font-semibold uppercase text-[#E4E2E3]">
+                            {modeDef.name}
+                          </span>
+                          {item.difficulty && item.difficulty !== 'standard' && (
+                            <span className="px-1 py-0.2 rounded bg-console-base border border-console-cyan/40 text-[9px] font-mono uppercase text-console-cyan">
+                              {item.difficulty}
+                            </span>
+                          )}
+                          {item.isBenchmark && (
+                            <span className="px-1 py-0.2 rounded bg-console-base border border-brand-amber/40 text-[9px] font-mono uppercase text-brand-amber">
+                              BENCH
+                            </span>
+                          )}
                         </div>
                         <div className="text-[10px] text-[#9FA4AE]">
                           {catDef.shortLabel} &bull; {item.config.duration}s &bull; {item.config.targetShape} ({item.config.targetSize})

@@ -22,6 +22,8 @@ import { ResultsScreen } from './features/results/ResultsScreen';
 import { HistoryScreen } from './features/history/HistoryScreen';
 import { AuthPlaceholderScreen } from './features/auth/AuthPlaceholderScreen';
 import { DEFAULT_WEAPON_ID } from './engine/weapons';
+import { getModeDefinition } from './engine/modes';
+import type { PlaylistStep, TrainingPlaylist } from './engine/playlists';
 import { authService, AuthViewMode } from './services/authService';
 import {
   createSubmissionUuid,
@@ -120,7 +122,14 @@ export const App: React.FC = () => {
     arenaTheme: 'cyber_dark',
     crosshair: DEFAULT_CROSSHAIR,
     weapon: DEFAULT_WEAPON_ID,
+    difficulty: 'standard',
   });
+
+  const [activePlaylist, setActivePlaylist] = useState<{
+    playlist: TrainingPlaylist;
+    queue: PlaylistStep[];
+    stepIndex: number;
+  } | null>(null);
 
   const [lastResult, setLastResult] = useState<SessionResult | null>(null);
   const [authInitialView, setAuthInitialView] = useState<AuthViewMode>('login');
@@ -283,6 +292,56 @@ export const App: React.FC = () => {
 
   /** Dashboard "Enter Arena" → go to the ready screen */
   const handleEnterArena = () => {
+    setActivePlaylist(null);
+    setCurrentScreen('arena_ready');
+  };
+
+  const handleStartBenchmark = (mode: ShootingMode) => {
+    setActivePlaylist(null);
+    handleUpdateConfig({
+      mode,
+      duration: 60,
+      difficulty: 'standard',
+      isBenchmark: true,
+      playlistId: undefined,
+      seed: undefined,
+    });
+    setCurrentScreen('arena_ready');
+  };
+
+  const handleStartPlaylist = (playlist: TrainingPlaylist, queue: PlaylistStep[]) => {
+    if (queue.length === 0) return;
+    const first = queue[0];
+    setActivePlaylist({ playlist, queue, stepIndex: 0 });
+    handleUpdateConfig({
+      mode: first.mode,
+      duration: first.duration,
+      difficulty: first.difficulty,
+      isBenchmark: false,
+      playlistId: playlist.id,
+      seed: undefined,
+    });
+    setCurrentScreen('arena_ready');
+  };
+
+  const handleNextPlaylistStep = () => {
+    if (!activePlaylist) return;
+    const nextIdx = activePlaylist.stepIndex + 1;
+    if (nextIdx >= activePlaylist.queue.length) {
+      setActivePlaylist(null);
+      setCurrentScreen('dashboard');
+      return;
+    }
+    const nextStep = activePlaylist.queue[nextIdx];
+    setActivePlaylist({ ...activePlaylist, stepIndex: nextIdx });
+    handleUpdateConfig({
+      mode: nextStep.mode,
+      duration: nextStep.duration,
+      difficulty: nextStep.difficulty,
+      isBenchmark: false,
+      playlistId: activePlaylist.playlist.id,
+    });
+    setArenaSessionKey((k) => k + 1);
     setCurrentScreen('arena_ready');
   };
 
@@ -370,6 +429,7 @@ export const App: React.FC = () => {
   };
 
   const handleReturnDashboard = () => {
+    setActivePlaylist(null);
     setCurrentScreen('dashboard');
   };
 
@@ -507,6 +567,8 @@ export const App: React.FC = () => {
               bestScoresByMode={bestScoresByMode}
               onUpdateConfig={handleUpdateConfig}
               onStartTraining={handleEnterArena}
+              onStartBenchmark={handleStartBenchmark}
+              onStartPlaylist={handleStartPlaylist}
               onViewHistory={() => setCurrentScreen('history')}
             />
           )}
@@ -514,6 +576,15 @@ export const App: React.FC = () => {
           {currentScreen === 'arena_ready' && (
             <ArenaReadyScreen
               config={sessionConfig}
+              playlistStatus={
+                activePlaylist
+                  ? {
+                      name: activePlaylist.playlist.name,
+                      stepIndex: activePlaylist.stepIndex,
+                      totalSteps: activePlaylist.queue.length,
+                    }
+                  : null
+              }
               onStartSession={handleStartSession}
               onBackToDashboard={handleReturnDashboard}
             />
@@ -534,6 +605,22 @@ export const App: React.FC = () => {
               bestScoreForMode={lastResult ? (bestScoresByMode[lastResult.config.mode] ?? lastResult.score) : 0}
               isSyncing={isSyncingResult}
               syncError={syncError}
+              playlistProgress={
+                activePlaylist
+                  ? {
+                      playlistName: activePlaylist.playlist.name,
+                      currentStep: activePlaylist.stepIndex + 1,
+                      totalSteps: activePlaylist.queue.length,
+                      nextModeName:
+                        activePlaylist.stepIndex + 1 < activePlaylist.queue.length
+                          ? getModeDefinition(
+                              activePlaylist.queue[activePlaylist.stepIndex + 1].mode
+                            ).name
+                          : undefined,
+                    }
+                  : null
+              }
+              onNextPlaylistStep={handleNextPlaylistStep}
               onRetrySync={
                 lastResult && isCloudAuthenticated
                   ? () => void syncSessionToCloud(user, lastResult)

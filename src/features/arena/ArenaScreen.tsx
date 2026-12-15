@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Canvas } from '@react-three/fiber';
+import * as THREE from 'three';
 import {
   SessionConfig,
   SessionResult,
-  MM_TO_SCENE,
   SIZE_PRESETS,
+  MM_TO_SCENE,
   CUSTOM_SIZE_DEFAULT_MM,
 } from '../../types';
 import { ArenaScene } from './ArenaScene';
@@ -26,15 +27,14 @@ interface ArenaScreenProps {
 }
 
 const CANVAS_CAMERA = { position: [0, 0, 7.5] as [number, number, number], fov: 50 };
-const CANVAS_GL = { antialias: true, alpha: false, powerPreference: 'high-performance' as const };
+const CANVAS_GL = { antialias: true, toneMapping: THREE.ACESFilmicToneMapping };
 const CANVAS_DPR: [number, number] = [1, 2];
 const HIT_TRANSITION_MS = 105;
 
-/** Convert SessionConfig size settings to a Three.js scene radius */
 function configToBaseRadius(config: SessionConfig): number {
   const diameterMm =
     config.targetSize === 'custom'
-      ? (config.customSizeMm ?? CUSTOM_SIZE_DEFAULT_MM)
+      ? config.customSizeMm ?? CUSTOM_SIZE_DEFAULT_MM
       : SIZE_PRESETS[config.targetSize];
   return (diameterMm / 2) * MM_TO_SCENE;
 }
@@ -46,11 +46,12 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
 }) => {
   const baseRadius = configToBaseRadius(config);
   const modeDef = useMemo(() => getModeDefinition(config.mode), [config.mode]);
-  const effectiveRadius = baseRadius * modeDef.radiusScale;
 
-  // HUD State
+  // HUD & Pause State
   const [countdown, setCountdown] = useState<number | null>(3);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [isPaused, setIsPaused] = useState<boolean>(false);
+  const [restartNonce, setRestartNonce] = useState<number>(0);
   const [timeLeft, setTimeLeft] = useState<number>(config.duration);
   const [hud, setHud] = useState<SimulationHudSnapshot>({
     score: 0,
@@ -67,21 +68,30 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
   // Active & transient dying targets
   const [targets, setTargets] = useState<EngineTarget[]>([]);
   const [dyingTargets, setDyingTargets] = useState<DyingTarget[]>([]);
+  const [effectiveRadius, setEffectiveRadius] = useState<number>(
+    baseRadius * modeDef.radiusScale
+  );
 
   const simulationRef = useRef<AimSimulation | null>(null);
   const isPlayingRef = useRef(false);
-  const sessionStartMsRef = useRef(0);
+  const isPausedRef = useRef(false);
   const hasEndedRef = useRef(false);
   const dyingTimeoutsRef = useRef<Set<number>>(new Set());
   const shotEventRef = useRef<WeaponShotEvent | null>(null);
   const shotCounterRef = useRef(0);
 
   isPlayingRef.current = isPlaying;
+  isPausedRef.current = isPaused;
 
-  // Initialize reusable simulation engine for this session
+  // Initialize reusable simulation engine for this session (or restart)
   useEffect(() => {
     const timeouts = dyingTimeoutsRef.current;
     hasEndedRef.current = false;
+    setIsPaused(false);
+    setIsPlaying(false);
+    setCountdown(3);
+    setTimeLeft(config.duration);
+    setDyingTargets([]);
 
     const sim = new AimSimulation(config, baseRadius, {
       onTargetsChanged: (nextTargets) => {
@@ -101,7 +111,8 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
     });
 
     simulationRef.current = sim;
-    sim.init(performance.now());
+    setEffectiveRadius(sim.getEffectiveRadius());
+    sim.init();
     setHud(sim.getHudSnapshot());
 
     return () => {
@@ -109,7 +120,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
       timeouts.clear();
       simulationRef.current = null;
     };
-  }, [config, baseRadius]);
+  }, [config, baseRadius, restartNonce]);
 
   // Pre-match countdown
   useEffect(() => {
@@ -118,39 +129,56 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
         if (prev === null) return null;
         if (prev > 1) return prev - 1;
         window.clearInterval(id);
-        const now = performance.now();
-        sessionStartMsRef.current = now;
-        // Reset initial target spawnTime to actual match start so countdown doesn't inflate reaction time
-        if (simulationRef.current) {
-          for (const t of simulationRef.current.targets) {
-            t.spawnTime = now;
-            if (t.ttlMs !== undefined) {
-              t.expiresAt = now + t.ttlMs;
-            }
-          }
-        }
+        simulationRef.current?.resetInitialSpawnTimers();
         setIsPlaying(true);
         return null;
       });
     }, 1000);
     return () => window.clearInterval(id);
+  }, [restartNonce]);
+
+  // Escape & Tab-Blur / Visibility Pause Guard (prevents timer & reaction drift)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isPlayingRef.current && !hasEndedRef.current) {
+        setIsPaused((prev) => !prev);
+      }
+    };
+    const handleVisibility = () => {
+      if (document.hidden && isPlayingRef.current && !hasEndedRef.current) {
+        setIsPaused(true);
+      }
+    };
+    const handleBlur = () => {
+      if (isPlayingRef.current && !hasEndedRef.current) {
+        setIsPaused(true);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('blur', handleBlur);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('blur', handleBlur);
+    };
   }, []);
 
-  // Main precision session timer & throttled HUD snapshot sync (50ms)
+  // Pause-safe countdown synced strictly to simulation's activeTimeMs
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || isPaused) return;
 
-    const startTime = sessionStartMsRef.current || performance.now();
     const durationMs = config.duration * 1000;
 
     const id = window.setInterval(() => {
-      const now = performance.now();
-      const elapsed = now - startTime;
+      const sim = simulationRef.current;
+      const elapsed = sim ? sim.activeTimeMs : 0;
       const remaining = Math.max(0, (durationMs - elapsed) / 1000);
       setTimeLeft(remaining);
 
-      if (simulationRef.current) {
-        setHud(simulationRef.current.getHudSnapshot());
+      if (sim) {
+        setHud(sim.getHudSnapshot());
       }
 
       if (remaining <= 0 && !hasEndedRef.current) {
@@ -158,13 +186,14 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
         window.clearInterval(id);
         setIsPlaying(false);
 
-        const result = simulationRef.current
-          ? simulationRef.current.buildResult()
+        const result = sim
+          ? sim.buildResult()
           : {
               id: 'drill_' + Date.now().toString(36),
               createdAt: new Date().toISOString(),
               config,
               category: modeDef.category,
+              difficulty: config.difficulty ?? 'standard',
               score: 0,
               accuracy: 0,
               hits: 0,
@@ -177,38 +206,66 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
     }, 50);
 
     return () => window.clearInterval(id);
-  }, [isPlaying, config, modeDef.category, onFinishSession]);
+  }, [isPlaying, isPaused, config, modeDef.category, onFinishSession]);
 
-  const handleTargetHit = useCallback((hitId: string) => {
-    if (!isPlayingRef.current || hasEndedRef.current || !simulationRef.current) return;
-    const now = performance.now();
-    const hitPos = simulationRef.current.positions.get(hitId);
-    shotCounterRef.current += 1;
-    shotEventRef.current = {
-      id: shotCounterRef.current,
-      timeMs: now,
-      hit: true,
-      targetPoint: hitPos ? ([...hitPos] as [number, number, number]) : undefined,
-    };
-    simulationRef.current.handleHit(hitId, now);
-    setHud(simulationRef.current.getHudSnapshot());
-  }, []);
+  const handleTargetHit = useCallback(
+    (
+      hitId: string,
+      pointerNdc?: [number, number],
+      targetNdc?: [number, number]
+    ) => {
+      if (
+        !isPlayingRef.current ||
+        isPausedRef.current ||
+        hasEndedRef.current ||
+        !simulationRef.current
+      ) {
+        return;
+      }
+      const now = performance.now();
+      const hitPos = simulationRef.current.positions.get(hitId);
+      shotCounterRef.current += 1;
+      shotEventRef.current = {
+        id: shotCounterRef.current,
+        timeMs: now,
+        hit: true,
+        targetPoint: hitPos ? ([...hitPos] as [number, number, number]) : undefined,
+      };
+      simulationRef.current.handleHit(hitId, undefined, pointerNdc, targetNdc);
+      setHud(simulationRef.current.getHudSnapshot());
+    },
+    []
+  );
 
-  const handleMissClick = useCallback(() => {
-    if (!isPlayingRef.current || hasEndedRef.current || !simulationRef.current) return;
-    const now = performance.now();
-    shotCounterRef.current += 1;
-    shotEventRef.current = {
-      id: shotCounterRef.current,
-      timeMs: now,
-      hit: false,
-    };
-    simulationRef.current.handleMiss(now);
-    setHud(simulationRef.current.getHudSnapshot());
-  }, []);
+  const handleMissClick = useCallback(
+    (pointerNdc?: [number, number], nearestTargetNdc?: [number, number]) => {
+      if (
+        !isPlayingRef.current ||
+        isPausedRef.current ||
+        hasEndedRef.current ||
+        !simulationRef.current
+      ) {
+        return;
+      }
+      const now = performance.now();
+      shotCounterRef.current += 1;
+      shotEventRef.current = {
+        id: shotCounterRef.current,
+        timeMs: now,
+        hit: false,
+      };
+      simulationRef.current.handleMiss(undefined, pointerNdc, nearestTargetNdc);
+      setHud(simulationRef.current.getHudSnapshot());
+    },
+    []
+  );
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
+  }, []);
+
+  const handleRestart = useCallback(() => {
+    setRestartNonce((n) => n + 1);
   }, []);
 
   return (
@@ -218,6 +275,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
     >
       <ArenaHUD
         mode={config.mode}
+        difficulty={config.difficulty ?? 'standard'}
         weaponId={config.weapon}
         timeLeft={timeLeft}
         score={hud.score}
@@ -228,25 +286,25 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
         modeStatLabel={hud.modeStatLabel}
         modeStatValue={hud.modeStatValue}
         countdown={countdown}
+        isPaused={isPaused}
         lastFeedback={lastFeedback}
+        onPause={() => setIsPaused(true)}
+        onResume={() => setIsPaused(false)}
+        onRestart={handleRestart}
         onAbort={onExit}
       />
 
       <div
         className="w-full h-full"
-        style={{ cursor: getCrosshairCursorCss(config.crosshair) }}
+        style={{ cursor: isPaused ? 'default' : getCrosshairCursorCss(config.crosshair) }}
       >
-        <Canvas
-          camera={CANVAS_CAMERA}
-          gl={CANVAS_GL}
-          dpr={CANVAS_DPR}
-        >
+        <Canvas camera={CANVAS_CAMERA} gl={CANVAS_GL} dpr={CANVAS_DPR}>
           <ArenaScene
             targets={targets}
             dyingTargets={dyingTargets}
             simulationRef={simulationRef}
             isPlayingRef={isPlayingRef}
-            sessionStartMsRef={sessionStartMsRef}
+            isPausedRef={isPausedRef}
             mode={config.mode}
             shape={config.targetShape}
             targetRadius={effectiveRadius}

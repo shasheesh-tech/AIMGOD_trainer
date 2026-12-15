@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   ArrowDown,
+  Award,
+  Code2,
   Crosshair,
   Flame,
   GitBranch,
@@ -12,14 +14,25 @@ import {
   Target,
   Zap,
 } from 'lucide-react';
-import { SessionConfig, ShootingMode, TrainingCategory } from '../../../types';
+import {
+  DifficultyPreset,
+  SessionConfig,
+  ShootingMode,
+  TrainingCategory,
+} from '../../../types';
 import {
   DifficultyTier,
   getCategoryDefinition,
   getModeDefinition,
   getModesByCategory,
   TRAINING_CATEGORIES,
+  TRAINING_MODES,
 } from '../../../engine/modes';
+import {
+  SCENARIO_SUBCATEGORIES,
+  ScenarioSubcategory,
+} from '../../../engine/scenarios/types';
+import { getScenarioDefinition, getScenarioModifiers } from '../../../engine/scenarios/registry';
 import { InteractiveParticleObject } from '../../../components/three/InteractiveParticleObject';
 import { StationHeader } from './StationHeader';
 
@@ -28,6 +41,9 @@ interface StationDrillProps {
   selectedCategory: TrainingCategory;
   onSelectCategory: (cat: TrainingCategory) => void;
   onSelectMode: (mode: ShootingMode) => void;
+  onSelectDifficulty?: (difficulty: DifficultyPreset) => void;
+  onOpenBenchmarks?: () => void;
+  onOpenInspector?: () => void;
   bestScoresByMode: Partial<Record<ShootingMode, number>>;
   effectiveScaledMm: number;
 }
@@ -115,12 +131,34 @@ export const StationDrill: React.FC<StationDrillProps> = ({
   selectedCategory,
   onSelectCategory,
   onSelectMode,
+  onSelectDifficulty,
+  onOpenBenchmarks,
+  onOpenInspector,
   bestScoresByMode,
   effectiveScaledMm,
 }) => {
+  const [selectedSubcategory, setSelectedSubcategory] = useState<ScenarioSubcategory | 'all'>('all');
+
+  useEffect(() => {
+    setSelectedSubcategory('all');
+  }, [selectedCategory]);
+
   const activeModeDef = getModeDefinition(config.mode);
+  const activeScenario = getScenarioDefinition(config.mode);
+  const activeDifficulty = config.difficulty ?? 'standard';
+  const activeMods = getScenarioModifiers(activeScenario, activeDifficulty);
+  const effectiveWithPresetMm = Math.round(effectiveScaledMm * activeMods.sizeMult);
   const categoryDef = getCategoryDefinition(selectedCategory);
-  const categoryModes = getModesByCategory(selectedCategory);
+  const allCategoryModes = getModesByCategory(selectedCategory);
+  const categorySubcats = SCENARIO_SUBCATEGORIES.filter(
+    (sub) =>
+      sub.parentCategory === selectedCategory &&
+      allCategoryModes.some((m) => m.subcategory === sub.id)
+  );
+  const categoryModes =
+    selectedSubcategory === 'all'
+      ? allCategoryModes
+      : allCategoryModes.filter((m) => m.subcategory === selectedSubcategory);
 
   return (
     <div className="lab-panel console-panel rounded-lg overflow-hidden">
@@ -128,9 +166,9 @@ export const StationDrill: React.FC<StationDrillProps> = ({
         eyebrow="01 / DRILL SELECTION"
         title="Training Mode Library"
         titleClassName={categoryTitleClass(selectedCategory)}
-        description="Browse 5 training disciplines and 17 real-time 3D shooting scenarios."
+        description={`Browse 5 training disciplines and ${TRAINING_MODES.length} real-time 3D shooting scenarios.`}
         statusLabel="ACTIVE DRILL"
-        statusValue={activeModeDef.name}
+        statusValue={`${activeModeDef.name}${activeDifficulty !== 'standard' ? ` • ${activeDifficulty.toUpperCase()}` : ''}`}
       />
 
       <div className="p-5 space-y-5">
@@ -188,6 +226,91 @@ export const StationDrill: React.FC<StationDrillProps> = ({
               </button>
             );
           })}
+        </div>
+
+        {/* Compact Subcategory Filter + Difficulty Preset + Benchmarks/Playlists Toolbar */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 p-2.5 rounded-md console-well">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setSelectedSubcategory('all')}
+              className={`px-2.5 py-1 rounded text-[10px] font-mono uppercase cursor-pointer border transition-colors ${
+                selectedSubcategory === 'all'
+                  ? 'bg-console-panel border-console-cyan/60 text-console-cyan font-semibold'
+                  : 'bg-console-base border-console-raised text-console-text/80 hover:text-console-bright'
+              }`}
+            >
+              All ({allCategoryModes.length})
+            </button>
+            {categorySubcats.map((sub) => {
+              const active = selectedSubcategory === sub.id;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setSelectedSubcategory(sub.id)}
+                  className={`px-2.5 py-1 rounded text-[10px] font-mono uppercase cursor-pointer border transition-colors ${
+                    active
+                      ? 'bg-console-panel border-console-cyan/60 text-console-cyan font-semibold'
+                      : 'bg-console-base border-console-raised text-console-text/80 hover:text-console-bright'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onSelectDifficulty && (
+              <div
+                role="group"
+                aria-label="Scenario difficulty preset"
+                className="inline-flex items-center p-0.5 rounded bg-console-base border border-console-raised"
+              >
+                {(['easy', 'standard', 'hard'] as DifficultyPreset[]).map((preset) => {
+                  const active = activeDifficulty === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => onSelectDifficulty(preset)}
+                      className={`px-2 py-1 rounded-sm text-[10px] font-mono uppercase cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-console-panel text-console-cyan border border-console-cyan/50 font-bold'
+                          : 'text-console-text/80 hover:text-console-bright border border-transparent'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {onOpenBenchmarks && (
+              <button
+                type="button"
+                onClick={onOpenBenchmarks}
+                className="tactile-press inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-console-panel hover:bg-console-raised/70 border border-console-cyan/45 hover:border-console-cyan text-[10px] font-mono uppercase text-console-cyan font-semibold cursor-pointer"
+              >
+                <Award className="w-3.5 h-3.5" />
+                <span>Benchmarks &amp; Playlists</span>
+              </button>
+            )}
+
+            {import.meta.env.DEV && onOpenInspector && (
+              <button
+                type="button"
+                onClick={onOpenInspector}
+                title="Dev Scenario Inspector"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded bg-console-base border border-console-raised hover:border-console-cyan/50 text-[10px] font-mono uppercase text-console-text/80 hover:text-console-cyan cursor-pointer"
+              >
+                <Code2 className="w-3.5 h-3.5" />
+                <span>Inspector</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Content Grid + Fixed-Aspect Selected Scenario Panel */}
@@ -300,8 +423,25 @@ export const StationDrill: React.FC<StationDrillProps> = ({
                 <div className="p-2.5 rounded console-well">
                   <span className="text-console-text/70 block uppercase">EFFECTIVE SIZE</span>
                   <span className="text-console-bright mt-0.5 block">
-                    {effectiveScaledMm}mm ({activeModeDef.radiusScale}x)
+                    {effectiveWithPresetMm}mm ({activeModeDef.radiusScale}x{activeDifficulty !== 'standard' ? ` · ${activeDifficulty}` : ''})
                   </span>
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded console-well space-y-1.5 text-[10px] font-mono">
+                <span className="text-console-text/70 block uppercase">TRAINING FOCUS</span>
+                <span className="text-console-text/90 block leading-relaxed">
+                  {activeModeDef.goodFor}
+                </span>
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {activeModeDef.skillTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="px-1.5 py-0.5 rounded bg-console-base border border-console-raised text-[9px] uppercase text-console-cyan/90"
+                    >
+                      {tag.replace(/_/g, ' ')}
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>

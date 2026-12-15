@@ -8,23 +8,50 @@ export type TrainingCategory =
   | 'survival';
 
 export type ShootingMode =
+  // ── Category 01: Flick Training (5 existing + 6 new) ──
   | 'static_practice'
   | 'gridshot'
   | 'sixshot'
   | 'spidershot'
   | 'microshot'
+  | 'snap_tiles'
+  | 'reading_wall'
+  | 'wall_cluster'
+  | 'headshot_line'
+  | 'long_range_micro'
+  | 'wide_flick'
+  // ── Category 02: Tracking Training (3 existing + 5 new) ──
   | 'strafeshot'
   | 'motionshot'
   | 'reactive_tracking'
+  | 'strafe_track'
+  | 'circle_track'
+  | 'smooth_precision_track'
+  | 'air_track'
+  | 'healthbar_track'
+  // ── Category 03: Target Switching (3 existing + 3 new) ──
   | 'sequential_switching'
   | 'multi_target_switching'
   | 'priority_switching'
+  | 'speed_switch'
+  | 'evasive_switch'
+  | 'track_then_switch'
+  // ── Category 04: Reaction Training (3 existing + 3 new) ──
   | 'reactionshot'
   | 'reflexshot'
   | 'popup_reaction'
+  | 'decision_shot'
+  | 'peripheral_detection'
+  | 'flash_target'
+  // ── Category 05: Survival Challenges (3 existing + 3 new) ──
   | 'survivalshot'
   | 'falling_targets'
-  | 'incoming_targets';
+  | 'incoming_targets'
+  | 'shrinking_time'
+  | 'streak_mode'
+  | 'bot_peek';
+
+export type DifficultyPreset = 'easy' | 'standard' | 'hard';
 
 export type SessionDuration = 15 | 30 | 60 | 90 | 120 | 150 | 180;
 
@@ -94,6 +121,26 @@ export interface SessionConfig {
   arenaTheme: ArenaTheme;
   crosshair: CrosshairStyle;
   weapon: WeaponId;
+  /** Scenario Engine difficulty modifier preset (defaults to 'standard') */
+  difficulty?: DifficultyPreset;
+  /** Optional deterministic RNG seed for reproducible runs */
+  seed?: number;
+  /** Whether launched inside a ranked Benchmark assessment */
+  isBenchmark?: boolean;
+  /** Optional active routine playlist ID */
+  playlistId?: string;
+}
+
+export interface TelemetrySessionSummary {
+  meanErrorUnits: number;
+  overflickRatio: number;
+  underflickRatio: number;
+  trackingMeanDeviation?: number;
+  trackingBreaks?: number;
+  decoyHits: number;
+  peakStreak: number;
+  maxComboMultiplier: number;
+  seedUsed: number;
 }
 
 export interface ModeMetrics {
@@ -103,7 +150,7 @@ export interface ModeMetrics {
   trackingAccuracy?: number;
   /** Tracking: total seconds aligned on target */
   trackingTimeSec?: number;
-  /** Switching: out-of-sequence or non-priority target clicks */
+  /** Switching / Cognition: out-of-sequence, non-priority, or decoy clicks */
   wrongSelections?: number;
   /** Reaction: fastest single reaction time in ms */
   fastestReactionMs?: number;
@@ -115,6 +162,14 @@ export interface ModeMetrics {
   targetsEscaped?: number;
   /** Survival: peak difficulty multiplier reached */
   peakDifficulty?: number;
+  /** Extended Scenario Engine telemetry */
+  decoyHits?: number;
+  peakStreak?: number;
+  maxComboMultiplier?: number;
+  meanErrorUnits?: number;
+  overflickRatio?: number;
+  trackingDeviation?: number;
+  trackingBreaks?: number;
 }
 
 export interface SessionResult {
@@ -123,6 +178,9 @@ export interface SessionResult {
   createdAt: string;
   config: SessionConfig;
   category?: TrainingCategory;
+  difficulty?: DifficultyPreset;
+  seed?: number;
+  isBenchmark?: boolean;
   score: number;
   accuracy: number; // percentage, e.g. 84.5
   hits: number;
@@ -130,6 +188,7 @@ export interface SessionResult {
   totalShots: number;
   avgReactionTimeMs: number;
   modeMetrics?: ModeMetrics;
+  telemetrySummary?: TelemetrySessionSummary;
   syncStatus?: 'synced' | 'guest_local' | 'pending_retry';
 }
 

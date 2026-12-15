@@ -1,48 +1,23 @@
 import {
+  DifficultyPreset,
+  ModeMetrics,
   SessionConfig,
   SessionResult,
-  ModeMetrics,
 } from '../types';
-import { getModeDefinition } from './modes';
+import { getScenarioDefinition, getScenarioModifiers } from './scenarios/registry';
+import type { ScenarioDefinition } from './scenarios/types';
+import { SeededRng } from './scenarios/prng';
+import { TelemetryRecorder } from './scenarios/telemetry';
+import { EngineTarget, TargetPool } from './TargetPool';
 
-export interface EngineTarget {
-  id: string;
-  position: [number, number, number];
-  velocity: [number, number, number];
-  spawnTime: number;
-  /** Optional relative radius multiplier for the target mesh */
-  radiusScale: number;
-  /** Grid cell index for Gridshot */
-  cellIndex?: number;
-  /** Sequential Switching index (1..4) */
-  sequenceNumber?: number;
-  /** Priority Switching highlight */
-  isPriority?: boolean;
-  /** Visual dim state for non-active/non-priority targets */
-  isDimmed?: boolean;
-  /** Reaction/Reflex/Pop-up auto-expiration timestamp (ms, performance.now scale) */
-  expiresAt?: number;
-  /** Total lifetime window in ms for progress/shrink cue */
-  ttlMs?: number;
-  /** Tracking target HP & alignment state */
-  hp?: number;
-  maxHp?: number;
-  isTrackingAligned?: boolean;
-  /** Internal motion parameters */
-  motionPattern?: 'strafe' | 'lissajous' | 'juke' | 'drift' | 'approach_center' | 'fall' | 'incoming';
-  phaseSeed: number;
-  jukeTimer: number;
-  targetVel: [number, number, number];
-  baseSpeed: number;
-  /** Pop-up emergence starting Y offset */
-  popupOffsetY?: number;
-}
+export type { EngineTarget };
 
 export interface DyingTarget {
   id: string;
   position: [number, number, number];
   hitTime: number;
   radiusScale: number;
+  variant?: 'standard' | 'decoy';
 }
 
 export interface SimulationHudSnapshot {
@@ -56,6 +31,9 @@ export interface SimulationHudSnapshot {
   modeStatValue?: string;
   /** Sequential Switching next target number */
   nextSequence?: number;
+  /** Active hit streak / multiplier for Streak Mode & Speed Switch */
+  streak?: number;
+  multiplier?: number;
 }
 
 export interface SimulationCallbacks {
@@ -68,30 +46,34 @@ const ARENA_X_MAX = 3.9;
 const ARENA_Y_MIN = -2.15;
 const ARENA_Y_MAX = 1.85;
 const DANGER_ZONE_RADIUS = 0.55;
-
-function makeId(prefix = 'tgt'): string {
-  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-}
+const GRAVITY_ARC = 7.4;
 
 function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
 }
 
-function randRange(min: number, max: number): number {
-  return min + Math.random() * (max - min);
-}
-
 /**
- * Reusable frame-rate-independent simulation engine supporting all 5 training
- * categories and 17 shooting modes on top of AimGODLabX's 3D raycast arena.
+ * Reusable, data-driven, pause-safe 3D simulation engine supporting all 37
+ * AimGODLabX scenarios across 5 training categories with seeded determinism,
+ * pooled targets, Go/No-Go decoys, and structured AI-Coach telemetry hooks.
  */
 export class AimSimulation {
   private config: SessionConfig;
+  private scenario: ScenarioDefinition;
+  private preset: DifficultyPreset;
+  private modifiers: ReturnType<typeof getScenarioModifiers>;
   private effectiveRadius: number;
   private callbacks: SimulationCallbacks;
+  private rng: SeededRng;
+  private pool: TargetPool;
+  private telemetry: TelemetryRecorder;
 
   public targets: EngineTarget[] = [];
   public positions = new Map<string, [number, number, number]>();
+  public hpRatios = new Map<string, number>();
+
+  /** Pause-safe active simulation clock (ms). Advances strictly in tick(). */
+  public activeTimeMs = 0;
 
   public score = 0;
   public hits = 0;
@@ -99,25 +81,29 @@ export class AimSimulation {
   public reactionTimes: number[] = [];
   public hitIntervals: number[] = [];
   public wrongSelections = 0;
+  public decoyHits = 0;
   public targetsEscaped = 0;
   public missedOpportunities = 0;
   public trackingAlignedSec = 0;
   public trackingTotalSec = 0;
   public peakDifficulty = 1;
+  public currentStreak = 0;
+  public peakStreak = 0;
+  public maxComboMultiplier = 1;
 
+  private targetIdCounter = 0;
   private lastHitTimeMs: number | null = null;
-  private spidershotAtCenter = true;
   private lastKillPos: [number, number, number] | null = null;
+  private prevTargetNdc: [number, number] | null = null;
+  private activeAnchorNdc: [number, number] | null = null;
+
+  // Mode-specific internal cursors
+  private spidershotAtCenter = true;
+  private wideFlickSide: -1 | 1 = -1;
   private gridCells: [number, number, number][] = [];
-
-  // Sequential / Priority state
   private nextSequenceNum = 1;
-
-  // Reaction / Pop-up state
   private reactionWaitTimer = 0;
   private adaptiveReflexWindowMs = 950;
-
-  // Survival spawner state
   private survivalSpawnTimer = 0;
   private elapsedSec = 0;
   private trackingScoreAccum = 0;
@@ -128,73 +114,140 @@ export class AimSimulation {
     callbacks: SimulationCallbacks
   ) {
     this.config = config;
-    const def = getModeDefinition(config.mode);
-    this.effectiveRadius = baseRadius * def.radiusScale;
+    this.scenario = getScenarioDefinition(config.mode);
+    this.preset = config.difficulty ?? 'standard';
+    this.modifiers = getScenarioModifiers(this.scenario, this.preset);
+    this.effectiveRadius =
+      baseRadius * this.scenario.radiusScale * this.modifiers.sizeMult;
     this.callbacks = callbacks;
+    this.rng = new SeededRng(config.seed);
+    this.pool = new TargetPool(28);
+    this.telemetry = new TelemetryRecorder();
   }
 
   public getEffectiveRadius(): number {
     return this.effectiveRadius;
   }
 
-  public init(nowMs: number): void {
+  public getScenario(): ScenarioDefinition {
+    return this.scenario;
+  }
+
+  public getSeedUsed(): number {
+    return this.rng.initialSeed;
+  }
+
+  private nextId(prefix = 'tgt'): string {
+    this.targetIdCounter++;
+    return `${prefix}_${this.targetIdCounter}`;
+  }
+
+  private randRange(min: number, max: number): number {
+    return this.rng.range(min, max);
+  }
+
+  private targetCount(): number {
+    return Math.max(1, this.scenario.baseCount + this.modifiers.countDelta);
+  }
+
+  public init(_nowMs?: number): void {
+    this.rng = new SeededRng(this.config.seed);
+    this.pool.releaseAll();
+    this.telemetry.reset(this.rng.initialSeed);
+
     this.targets = [];
     this.positions.clear();
+    this.hpRatios.clear();
+    this.activeTimeMs = 0;
     this.score = 0;
     this.hits = 0;
     this.misses = 0;
     this.reactionTimes = [];
     this.hitIntervals = [];
     this.wrongSelections = 0;
+    this.decoyHits = 0;
     this.targetsEscaped = 0;
     this.missedOpportunities = 0;
     this.trackingAlignedSec = 0;
     this.trackingTotalSec = 0;
     this.peakDifficulty = 1;
+    this.currentStreak = 0;
+    this.peakStreak = 0;
+    this.maxComboMultiplier = 1;
+    this.targetIdCounter = 0;
     this.lastHitTimeMs = null;
-    this.spidershotAtCenter = true;
     this.lastKillPos = null;
+    this.prevTargetNdc = null;
+    this.activeAnchorNdc = null;
+    this.spidershotAtCenter = true;
+    this.wideFlickSide = -1;
     this.nextSequenceNum = 1;
     this.reactionWaitTimer = 0;
-    this.adaptiveReflexWindowMs = 950;
+    this.adaptiveReflexWindowMs = this.resolveInitialTtlMs() ?? 950;
     this.survivalSpawnTimer = 0;
     this.elapsedSec = 0;
     this.trackingScoreAccum = 0;
 
     const mode = this.config.mode;
+    const count = this.targetCount();
 
-    if (mode === 'gridshot') {
+    if (this.scenario.spawnPattern === 'grid_cells') {
       this.initGridCells(4, 4, 1.45, 0.92);
-      for (let i = 0; i < 3; i++) this.spawnGridTarget(nowMs);
-    } else if (mode === 'static_practice') {
-      for (let i = 0; i < 3; i++) this.spawnStaticTarget(nowMs, 1, ARENA_X_MAX - 0.2, ARENA_Y_MIN + 0.25, ARENA_Y_MAX);
-    } else if (mode === 'sixshot') {
-      for (let i = 0; i < 6; i++) this.spawnStaticTarget(nowMs, 1, ARENA_X_MAX, ARENA_Y_MIN, ARENA_Y_MAX);
-    } else if (mode === 'microshot') {
-      for (let i = 0; i < 3; i++) this.spawnStaticTarget(nowMs, 1, 1.9, -1.1, 1.1);
-    } else if (mode === 'spidershot') {
-      this.spawnSpidershotTarget(nowMs);
-    } else if (mode === 'strafeshot' || mode === 'motionshot' || mode === 'reactive_tracking') {
-      this.spawnTrackingTarget(nowMs);
-    } else if (mode === 'sequential_switching') {
-      this.spawnSequentialWave(nowMs);
-    } else if (mode === 'multi_target_switching') {
-      for (let i = 0; i < 5; i++) this.spawnDriftingTarget(nowMs);
-    } else if (mode === 'priority_switching') {
-      this.spawnPriorityWave(nowMs);
-    } else if (mode === 'reactionshot') {
-      this.reactionWaitTimer = randRange(0.65, 1.55);
-    } else if (mode === 'reflexshot') {
-      this.reactionWaitTimer = 0.25;
-    } else if (mode === 'popup_reaction') {
-      this.reactionWaitTimer = 0.2;
-    } else if (mode === 'survivalshot' || mode === 'falling_targets' || mode === 'incoming_targets') {
-      this.spawnSurvivalTarget(nowMs);
+      for (let i = 0; i < count; i++) this.spawnGridTarget();
+    } else if (this.scenario.isSequentialWave) {
+      this.spawnSequentialWave();
+    } else if (this.scenario.isPriorityWave) {
+      this.spawnPriorityWave();
+    } else if (this.scenario.isTracking && this.scenario.baseCount === 1) {
+      this.spawnTrackingTarget();
+    } else if (this.scenario.respawn.type === 'random_delay') {
+      // Reaction / Decision / Peripheral / Flash / Bot Peek begin clear with initial delay
+      if (mode === 'reactionshot') {
+        this.reactionWaitTimer = this.randRange(0.65, 1.55);
+      } else if (mode === 'reflexshot') {
+        this.reactionWaitTimer = 0.25;
+      } else if (mode === 'popup_reaction') {
+        this.reactionWaitTimer = 0.2;
+      } else {
+        const minS = (this.scenario.respawn.minDelayMs ?? 300) / 1000;
+        const maxS = (this.scenario.respawn.maxDelayMs ?? 850) / 1000;
+        this.reactionWaitTimer = this.randRange(minS, maxS);
+      }
+    } else if (
+      this.scenario.behavior === 'approach_center' ||
+      this.scenario.behavior === 'fall' ||
+      this.scenario.behavior === 'incoming'
+    ) {
+      this.spawnSurvivalTarget();
       this.survivalSpawnTimer = 0.75;
+    } else if (this.scenario.spawnPattern === 'spidershot_alternate') {
+      this.spawnSpidershotTarget();
+    } else if (this.scenario.spawnPattern === 'wide_opposite_edges') {
+      this.spawnWideFlickTarget();
+    } else {
+      for (let i = 0; i < count; i++) {
+        this.spawnScenarioTarget();
+      }
     }
 
     this.syncPositions();
     this.callbacks.onTargetsChanged([...this.targets]);
+  }
+
+  /** Called right when pre-match countdown transitions to live play. */
+  public resetInitialSpawnTimers(): void {
+    this.activeTimeMs = 0;
+    for (const t of this.targets) {
+      t.spawnTime = 0;
+      if (t.ttlMs !== undefined) {
+        t.expiresAt = t.ttlMs;
+      }
+    }
+  }
+
+  private resolveInitialTtlMs(): number | undefined {
+    if (this.scenario.lifetimeMs === undefined) return undefined;
+    return Math.max(320, Math.round(this.scenario.lifetimeMs * this.modifiers.ttlMult));
   }
 
   private initGridCells(cols: number, rows: number, stepX: number, stepY: number): void {
@@ -209,7 +262,8 @@ export class AimSimulation {
   }
 
   private minGap(): number {
-    return Math.max(0.7, this.effectiveRadius * 4.5);
+    const mult = this.scenario.spawnBounds.minGapMult ?? 4.5;
+    return Math.max(0.55, this.effectiveRadius * mult);
   }
 
   private randomFreePosition(
@@ -217,74 +271,58 @@ export class AimSimulation {
     xBound: number,
     yMin: number,
     yMax: number,
+    z = 0,
     customGap?: number
   ): [number, number, number] {
     const gap = customGap ?? this.minGap();
     for (let i = 0; i < 60; i++) {
-      const x = Number(randRange(-xBound, xBound).toFixed(3));
-      const y = Number(randRange(yMin, yMax).toFixed(3));
+      const x = Number(this.randRange(-xBound, xBound).toFixed(3));
+      const y = Number(this.randRange(yMin, yMax).toFixed(3));
       const collides = avoid.some(([ax, ay]) => Math.hypot(ax - x, ay - y) < gap);
-      if (!collides) return [x, y, 0];
+      if (!collides) return [x, y, z];
     }
     return [
-      Number(randRange(-xBound, xBound).toFixed(3)),
-      Number(randRange(yMin, yMax).toFixed(3)),
-      0,
+      Number(this.randRange(-xBound, xBound).toFixed(3)),
+      Number(this.randRange(yMin, yMax).toFixed(3)),
+      z,
     ];
   }
 
-  private createBaseTarget(
+  private createTarget(
     pos: [number, number, number],
-    nowMs: number,
     overrides: Partial<EngineTarget> = {}
   ): EngineTarget {
-    return {
-      id: makeId(),
-      position: [...pos],
-      velocity: [0, 0, 0],
-      spawnTime: nowMs,
-      radiusScale: 1,
-      phaseSeed: Math.random() * Math.PI * 2,
-      jukeTimer: 0,
-      targetVel: [0, 0, 0],
-      baseSpeed: 0,
+    const t = this.pool.acquire(this.nextId(), pos, this.activeTimeMs, {
+      phaseSeed: this.rng.next() * Math.PI * 2,
       ...overrides,
-    };
+    });
+    this.telemetry.recordSpawn(
+      this.activeTimeMs,
+      t.id,
+      t.position,
+      t.variant ?? 'standard'
+    );
+    return t;
   }
 
-  private spawnGridTarget(nowMs: number): void {
+  private spawnGridTarget(): void {
     const used = new Set(this.targets.map((t) => t.cellIndex));
     const free = this.gridCells
       .map((_, idx) => idx)
       .filter((idx) => !used.has(idx));
     if (free.length === 0) return;
-    const cellIndex = free[Math.floor(Math.random() * free.length)];
-    const t = this.createBaseTarget(this.gridCells[cellIndex], nowMs, { cellIndex });
-    this.targets.push(t);
+    const cellIndex = free[Math.floor(this.rng.next() * free.length)];
+    this.targets.push(this.createTarget(this.gridCells[cellIndex], { cellIndex }));
   }
 
-  private spawnStaticTarget(
-    nowMs: number,
-    radiusScale: number,
-    xBound: number,
-    yMin: number,
-    yMax: number,
-    extraAvoid: [number, number, number][] = []
-  ): void {
-    const avoid = [...this.targets.map((t) => t.position), ...extraAvoid];
-    const pos = this.randomFreePosition(avoid, xBound, yMin, yMax);
-    this.targets.push(this.createBaseTarget(pos, nowMs, { radiusScale }));
-  }
-
-  private spawnSpidershotTarget(nowMs: number): void {
-    let pos: [number, number, number];
+  private spawnSpidershotTarget(): void {
+    let pos: [number, number, number] | undefined;
     if (this.spidershotAtCenter) {
       pos = [0, -0.1, 0];
     } else {
-      // Wide outer position far from center
       for (let i = 0; i < 40; i++) {
-        const x = randRange(-4.5, 4.5);
-        const y = randRange(-2.15, 1.85);
+        const x = this.randRange(-4.5, 4.5);
+        const y = this.randRange(-2.15, 1.85);
         if (Math.hypot(x, y + 0.1) >= 2.2) {
           pos = [Number(x.toFixed(3)), Number(y.toFixed(3)), 0];
           break;
@@ -293,46 +331,194 @@ export class AimSimulation {
       pos ??= [3.4, 1.4, 0];
     }
     this.spidershotAtCenter = !this.spidershotAtCenter;
-    this.targets.push(this.createBaseTarget(pos, nowMs));
+    this.targets.push(this.createTarget(pos));
   }
 
-  private spawnTrackingTarget(nowMs: number): void {
-    const mode = this.config.mode;
+  private spawnWideFlickTarget(): void {
+    const side = this.wideFlickSide;
+    this.wideFlickSide = side === -1 ? 1 : -1;
+    const x = side * this.randRange(3.4, this.scenario.spawnBounds.xBound);
+    const y = this.randRange(
+      this.scenario.spawnBounds.yMin,
+      this.scenario.spawnBounds.yMax
+    );
     const speed =
-      mode === 'strafeshot'
-        ? randRange(3.2, 4.4)
-        : mode === 'motionshot'
-          ? randRange(2.8, 3.8)
-          : randRange(3.4, 4.8);
-    const dir = Math.random() < 0.5 ? -1 : 1;
-    const yStart = mode === 'strafeshot' ? randRange(-0.8, 0.7) : 0;
+      this.randRange(this.scenario.speedRange[0], this.scenario.speedRange[1]) *
+      this.modifiers.speedMult;
+    const vx = speed > 0 ? -side * speed * 0.45 : 0;
+    const vy = speed > 0 ? (this.rng.chance(0.5) ? 1 : -1) * speed : 0;
 
-    const pattern: EngineTarget['motionPattern'] =
-      mode === 'strafeshot'
-        ? 'strafe'
-        : mode === 'motionshot'
-          ? 'lissajous'
-          : 'juke';
+    this.targets.push(
+      this.createTarget([Number(x.toFixed(3)), Number(y.toFixed(3)), 0], {
+        velocity: [vx, vy, 0],
+        motionPattern: speed > 0 ? 'drift' : undefined,
+        baseSpeed: speed,
+      })
+    );
+  }
 
-    const t = this.createBaseTarget([randRange(-1.2, 1.2), yStart, 0], nowMs, {
-      velocity: [dir * speed, 0, 0],
-      targetVel: [dir * speed, 0, 0],
+  private spawnPeripheralTarget(ttlMs?: number): void {
+    const edgeBand = this.rng.int(0, 3);
+    const b = this.scenario.spawnBounds;
+    let x = 0;
+    let y = 0;
+    if (edgeBand === 0) {
+      x = this.randRange(-b.xBound, -3.25);
+      y = this.randRange(b.yMin, b.yMax);
+    } else if (edgeBand === 1) {
+      x = this.randRange(3.25, b.xBound);
+      y = this.randRange(b.yMin, b.yMax);
+    } else if (edgeBand === 2) {
+      x = this.randRange(-b.xBound, b.xBound);
+      y = this.randRange(1.42, b.yMax);
+    } else {
+      x = this.randRange(-b.xBound, b.xBound);
+      y = this.randRange(b.yMin, -1.55);
+    }
+    this.targets.push(
+      this.createTarget([Number(x.toFixed(3)), Number(y.toFixed(3)), b.z], {
+        expiresAt: ttlMs !== undefined ? this.activeTimeMs + ttlMs : undefined,
+        ttlMs,
+      })
+    );
+  }
+
+  private spawnBotPeekTarget(): void {
+    // Two cover pillars stand at x = ±2.55; bot emerges horizontally out toward x = ±1.45
+    const side: -1 | 1 = this.rng.chance(0.5) ? -1 : 1;
+    const homeX = side * 2.55;
+    const exposeX = side * this.randRange(1.3, 1.75);
+    const y = this.randRange(
+      this.scenario.spawnBounds.yMin,
+      this.scenario.spawnBounds.yMax
+    );
+    const peekSpeed =
+      this.randRange(this.scenario.speedRange[0], this.scenario.speedRange[1]) *
+      this.modifiers.speedMult;
+    const holdSec = clamp(0.88 / Math.max(0.75, this.modifiers.speedMult), 0.45, 1.25);
+
+    this.targets.push(
+      this.createTarget([homeX, Number(y.toFixed(3)), 0], {
+        motionPattern: 'peek',
+        peekHomeX: homeX,
+        peekExposeX: exposeX,
+        peekPhase: 'emerge',
+        peekTimer: holdSec,
+        baseSpeed: peekSpeed,
+      })
+    );
+  }
+
+  private spawnScenarioTarget(extraAvoid: [number, number, number][] = []): void {
+    const b = this.scenario.spawnBounds;
+    const avoid = [...this.targets.map((t) => t.position), ...extraAvoid];
+    const pos = this.randomFreePosition(avoid, b.xBound, b.yMin, b.yMax, b.z);
+
+    let ttlMs = this.resolveInitialTtlMs();
+    if (ttlMs !== undefined && this.scenario.ttlDecay?.decayPerSecMs) {
+      ttlMs = Math.max(
+        this.scenario.ttlDecay.minTtlMs,
+        Math.round(ttlMs - this.elapsedSec * this.scenario.ttlDecay.decayPerSecMs)
+      );
+    }
+
+    const hpBase =
+      this.scenario.hp !== undefined
+        ? Math.round(this.scenario.hp * this.modifiers.hpMult)
+        : undefined;
+
+    const isMoving =
+      this.scenario.behavior === 'bounce_2d' ||
+      this.scenario.behavior === 'linear_strafe';
+    let velocity: [number, number, number] = [0, 0, 0];
+    let speed = 0;
+    let motionPattern: EngineTarget['motionPattern'];
+
+    if (isMoving) {
+      speed =
+        this.randRange(this.scenario.speedRange[0], this.scenario.speedRange[1]) *
+        this.modifiers.speedMult;
+      const ang = this.rng.next() * Math.PI * 2;
+      velocity = [Math.cos(ang) * speed, Math.sin(ang) * speed * 0.72, 0];
+      motionPattern = 'drift';
+    }
+
+    const t = this.createTarget(pos, {
+      velocity,
       baseSpeed: speed,
-      motionPattern: pattern,
-      jukeTimer: randRange(0.35, 0.75),
-      hp: 100,
-      maxHp: 100,
+      motionPattern,
+      hp: hpBase,
+      maxHp: hpBase,
+      expiresAt: ttlMs !== undefined ? this.activeTimeMs + ttlMs : undefined,
+      ttlMs,
     });
     this.targets.push(t);
   }
 
-  private spawnSequentialWave(nowMs: number): void {
+  private spawnTrackingTarget(): void {
+    const mode = this.config.mode;
+    const rawSpeed = this.randRange(
+      this.scenario.speedRange[0],
+      this.scenario.speedRange[1]
+    );
+    const speed = rawSpeed * this.modifiers.speedMult;
+    const dir = this.rng.chance(0.5) ? -1 : 1;
+    const b = this.scenario.spawnBounds;
+    const yStart =
+      this.scenario.behavior === 'linear_strafe'
+        ? this.randRange(b.yMin, b.yMax)
+        : this.scenario.behavior === 'air_arc'
+          ? -1.2
+          : 0;
+
+    let pattern: EngineTarget['motionPattern'] = 'strafe';
+    if (this.scenario.behavior === 'lissajous') pattern = 'lissajous';
+    else if (this.scenario.behavior === 'reactive_juke') pattern = 'juke';
+    else if (this.scenario.behavior === 'orbit_ellipse') pattern = 'orbit';
+    else if (this.scenario.behavior === 'air_arc') pattern = 'air_arc';
+
+    const hp =
+      this.scenario.hp !== undefined
+        ? Math.round(this.scenario.hp * this.modifiers.hpMult)
+        : undefined;
+
+    const initVy = pattern === 'air_arc' ? this.randRange(4.2, 5.8) : 0;
+
+    // Preserved legacy strafeshot uses wider initial offset vs center_track
+    const startX =
+      mode === 'strafeshot' || mode === 'motionshot' || mode === 'reactive_tracking'
+        ? this.randRange(-1.2, 1.2)
+        : this.randRange(-0.9, 0.9);
+
+    this.targets.push(
+      this.createTarget([startX, yStart, 0], {
+        velocity: [dir * speed, initVy, 0],
+        targetVel: [dir * speed, initVy, 0],
+        baseSpeed: speed,
+        motionPattern: pattern,
+        jukeTimer: this.randRange(0.35, 0.75),
+        hp,
+        maxHp: hp,
+      })
+    );
+  }
+
+  private spawnSequentialWave(): void {
     this.nextSequenceNum = 1;
-    for (let seq = 1; seq <= 4; seq++) {
+    const total = this.targetCount();
+    const b = this.scenario.spawnBounds;
+    for (let seq = 1; seq <= total; seq++) {
       const avoid = this.targets.map((t) => t.position);
-      const pos = this.randomFreePosition(avoid, 3.6, -1.9, 1.65, Math.max(0.95, this.effectiveRadius * 5.2));
+      const pos = this.randomFreePosition(
+        avoid,
+        b.xBound,
+        b.yMin,
+        b.yMax,
+        b.z,
+        this.minGap()
+      );
       this.targets.push(
-        this.createBaseTarget(pos, nowMs, {
+        this.createTarget(pos, {
           sequenceNumber: seq,
           isDimmed: seq !== 1,
           isPriority: seq === 1,
@@ -341,27 +527,22 @@ export class AimSimulation {
     }
   }
 
-  private spawnDriftingTarget(nowMs: number, extraAvoid: [number, number, number][] = []): void {
-    const avoid = [...this.targets.map((t) => t.position), ...extraAvoid];
-    const pos = this.randomFreePosition(avoid, 3.8, -2.0, 1.75);
-    const angle = Math.random() * Math.PI * 2;
-    const speed = randRange(0.75, 1.35);
-    this.targets.push(
-      this.createBaseTarget(pos, nowMs, {
-        velocity: [Math.cos(angle) * speed, Math.sin(angle) * speed * 0.65, 0],
-        motionPattern: 'drift',
-        baseSpeed: speed,
-      })
-    );
-  }
-
-  private spawnPriorityWave(nowMs: number): void {
-    for (let i = 0; i < 4; i++) {
+  private spawnPriorityWave(): void {
+    const total = this.targetCount();
+    const b = this.scenario.spawnBounds;
+    for (let i = 0; i < total; i++) {
       const avoid = this.targets.map((t) => t.position);
-      const pos = this.randomFreePosition(avoid, 3.6, -1.9, 1.65, Math.max(0.95, this.effectiveRadius * 5.2));
+      const pos = this.randomFreePosition(
+        avoid,
+        b.xBound,
+        b.yMin,
+        b.yMax,
+        b.z,
+        this.minGap()
+      );
       const isPriority = i === 0;
       this.targets.push(
-        this.createBaseTarget(pos, nowMs, {
+        this.createTarget(pos, {
           isPriority,
           isDimmed: !isPriority,
         })
@@ -369,80 +550,102 @@ export class AimSimulation {
     }
   }
 
-  private spawnReactionSingle(nowMs: number, ttlMs?: number, isPopup = false): void {
+  private spawnDecisionWave(ttlMs?: number): void {
     const avoid = this.lastKillPos ? [this.lastKillPos] : [];
-    const pos = this.randomFreePosition(avoid, 3.5, -1.9, 1.65, 1.5);
+    const b = this.scenario.spawnBounds;
+    const count = this.targetCount();
+    const decoyChance = this.scenario.decoyChance ?? 0.42;
+
+    // Guarantee at least one valid cyan 'standard' target if spawning pairs
+    const validIndex = this.rng.int(0, count - 1);
+    for (let i = 0; i < count; i++) {
+      const curAvoid = [...avoid, ...this.targets.map((t) => t.position)];
+      const pos = this.randomFreePosition(curAvoid, b.xBound, b.yMin, b.yMax, b.z, 1.35);
+      const variant: 'standard' | 'decoy' =
+        i !== validIndex && this.rng.chance(decoyChance) ? 'decoy' : 'standard';
+      this.targets.push(
+        this.createTarget(pos, {
+          variant,
+          expiresAt: ttlMs !== undefined ? this.activeTimeMs + ttlMs : undefined,
+          ttlMs,
+        })
+      );
+    }
+  }
+
+  private spawnReactionSingle(ttlMs?: number, isPopup = false): void {
+    const avoid = this.lastKillPos ? [this.lastKillPos] : [];
+    const b = this.scenario.spawnBounds;
+    const pos = this.randomFreePosition(avoid, b.xBound, b.yMin, b.yMax, b.z, 1.5);
     this.targets.push(
-      this.createBaseTarget(pos, nowMs, {
-        expiresAt: ttlMs !== undefined ? nowMs + ttlMs : undefined,
+      this.createTarget(pos, {
+        expiresAt: ttlMs !== undefined ? this.activeTimeMs + ttlMs : undefined,
         ttlMs,
         popupOffsetY: isPopup ? -0.35 : undefined,
       })
     );
   }
 
-  private spawnSurvivalTarget(nowMs: number): void {
-    const mode = this.config.mode;
-    const diff = 1 + Math.min(1.6, this.elapsedSec / 22);
+  private spawnSurvivalTarget(): void {
+    const behavior = this.scenario.behavior;
+    const speedMult = this.modifiers.speedMult;
+    const diff = (1 + Math.min(1.6, this.elapsedSec / 22)) * speedMult;
     this.peakDifficulty = Math.max(this.peakDifficulty, Number(diff.toFixed(2)));
 
-    if (mode === 'survivalshot') {
-      // Spawn along outer perimeter & move straight toward central danger zone (0, -0.1, 0)
-      const side = Math.floor(Math.random() * 4);
+    if (behavior === 'approach_center') {
+      const side = this.rng.int(0, 3);
       let x = 0;
       let y = 0;
       if (side === 0) {
-        x = randRange(-4.2, 4.2);
+        x = this.randRange(-4.2, 4.2);
         y = 2.05;
       } else if (side === 1) {
-        x = randRange(-4.2, 4.2);
+        x = this.randRange(-4.2, 4.2);
         y = -2.3;
       } else if (side === 2) {
         x = -4.4;
-        y = randRange(-2.1, 1.9);
+        y = this.randRange(-2.1, 1.9);
       } else {
         x = 4.4;
-        y = randRange(-2.1, 1.9);
+        y = this.randRange(-2.1, 1.9);
       }
       const dx = 0 - x;
       const dy = -0.1 - y;
       const dist = Math.max(0.01, Math.hypot(dx, dy));
-      const speed = randRange(0.9, 1.35) * diff;
+      const speed = this.randRange(0.9, 1.35) * diff;
       this.targets.push(
-        this.createBaseTarget([x, y, 0], nowMs, {
+        this.createTarget([x, y, 0], {
           velocity: [(dx / dist) * speed, (dy / dist) * speed, 0],
           motionPattern: 'approach_center',
           baseSpeed: speed,
         })
       );
-    } else if (mode === 'falling_targets') {
+    } else if (behavior === 'fall') {
       const avoid = this.targets.map((t) => t.position);
       const pos = this.randomFreePosition(avoid, 3.7, 1.9, 2.25);
-      const fallSpeed = randRange(1.05, 1.75) * diff;
-      const driftX = randRange(-0.45, 0.45);
+      const fallSpeed = this.randRange(1.05, 1.75) * diff;
+      const driftX = this.randRange(-0.45, 0.45) * speedMult;
       this.targets.push(
-        this.createBaseTarget(pos, nowMs, {
+        this.createTarget(pos, {
           velocity: [driftX, -fallSpeed, 0],
           motionPattern: 'fall',
           baseSpeed: fallSpeed,
         })
       );
-    } else if (mode === 'incoming_targets') {
-      // Spawn deep in 3D space and rush forward toward camera
-      const zStart = randRange(-12.5, -10.0);
-      const xStart = randRange(-5.5, 5.5);
-      const yStart = randRange(-3.0, 2.5);
-      // Aim toward a slightly tight frontal corridor near camera [0, 0, 4]
-      const xEnd = randRange(-1.8, 1.8);
-      const yEnd = randRange(-1.1, 0.9);
+    } else if (behavior === 'incoming') {
+      const zStart = this.randRange(-12.5, -10.0);
+      const xStart = this.randRange(-5.5, 5.5);
+      const yStart = this.randRange(-3.0, 2.5);
+      const xEnd = this.randRange(-1.8, 1.8);
+      const yEnd = this.randRange(-1.1, 0.9);
       const zEnd = 3.2;
       const dx = xEnd - xStart;
       const dy = yEnd - yStart;
       const dz = zEnd - zStart;
       const len = Math.max(0.01, Math.hypot(dx, dy, dz));
-      const speed = randRange(3.1, 4.4) * diff;
+      const speed = this.randRange(3.1, 4.4) * diff;
       this.targets.push(
-        this.createBaseTarget([xStart, yStart, zStart], nowMs, {
+        this.createTarget([xStart, yStart, zStart], {
           velocity: [(dx / len) * speed, (dy / len) * speed, (dz / len) * speed],
           motionPattern: 'incoming',
           baseSpeed: speed,
@@ -456,62 +659,109 @@ export class AimSimulation {
     for (const t of this.targets) {
       aliveIds.add(t.id);
       this.positions.set(t.id, t.position);
+      if (t.hp !== undefined && t.maxHp && t.maxHp > 0) {
+        this.hpRatios.set(t.id, clamp(t.hp / t.maxHp, 0, 1));
+      } else {
+        this.hpRatios.delete(t.id);
+      }
     }
     for (const key of this.positions.keys()) {
       if (!aliveIds.has(key)) this.positions.delete(key);
     }
+    for (const key of this.hpRatios.keys()) {
+      if (!aliveIds.has(key)) this.hpRatios.delete(key);
+    }
   }
 
   /**
-   * Frame-rate-independent simulation update (called from useFrame with clamped dt).
+   * Frame-rate-independent simulation update (called from useFrame ONLY while playing).
+   * Internally advances pause-safe `activeTimeMs`.
    */
-  public tick(dtRaw: number, elapsedSec: number, nowMs: number): void {
+  public tick(dtRaw: number, _elapsedSec?: number, _nowMs?: number): void {
     const dt = Math.min(0.05, Math.max(0, dtRaw));
-    this.elapsedSec = elapsedSec;
+    this.activeTimeMs += dt * 1000;
+    this.elapsedSec = this.activeTimeMs / 1000;
+    const nowMs = this.activeTimeMs;
     const mode = this.config.mode;
     let structureChanged = false;
 
-    // 1. Reaction / Reflex / Pop-up spawn timers & expiration windows
-    if (mode === 'reactionshot' || mode === 'reflexshot' || mode === 'popup_reaction') {
-      // Check expiration
+    // 1. Reaction / Reflex / Pop-up / Decision / Peripheral / Flash / Bot Peek expiration & delays
+    if (this.scenario.respawn.type === 'random_delay' || mode === 'shrinking_time') {
       for (let i = this.targets.length - 1; i >= 0; i--) {
         const t = this.targets[i];
         if (t.expiresAt !== undefined && nowMs >= t.expiresAt) {
           this.targets.splice(i, 1);
-          this.missedOpportunities++;
-          this.misses++;
-          this.callbacks.onFeedback('miss', nowMs);
-          this.reactionWaitTimer =
-            mode === 'reflexshot' ? randRange(0.2, 0.45) : randRange(0.3, 0.85);
+          // Decoys are expected to expire without shooting! Only penalize missed valid targets.
+          if (t.variant !== 'decoy') {
+            this.telemetry.recordExpiry(nowMs, t.id);
+            if (mode === 'shrinking_time') {
+              this.targetsEscaped++;
+              this.misses++;
+              this.currentStreak = 0;
+              this.score = Math.max(0, this.score - (this.scenario.scoring.escapePenalty ?? 40));
+            } else {
+              this.missedOpportunities++;
+              this.misses++;
+              this.currentStreak = 0;
+            }
+            this.callbacks.onFeedback('miss', nowMs);
+          }
+
+          if (mode === 'shrinking_time') {
+            this.spawnScenarioTarget();
+          } else if (this.targets.length === 0) {
+            const minS = (this.scenario.respawn.minDelayMs ?? 250) / 1000;
+            const maxS = (this.scenario.respawn.maxDelayMs ?? 800) / 1000;
+            this.reactionWaitTimer = this.randRange(minS, maxS);
+          }
           structureChanged = true;
         }
       }
 
-      if (this.targets.length === 0) {
+      if (mode === 'shrinking_time') {
+        const wanted = this.targetCount();
+        while (this.targets.length < wanted) {
+          this.spawnScenarioTarget();
+          structureChanged = true;
+        }
+      } else if (this.targets.length === 0) {
         this.reactionWaitTimer -= dt;
         if (this.reactionWaitTimer <= 0) {
           if (mode === 'reactionshot') {
-            this.spawnReactionSingle(nowMs);
+            this.spawnReactionSingle();
           } else if (mode === 'reflexshot') {
-            this.spawnReactionSingle(nowMs, this.adaptiveReflexWindowMs);
-          } else {
-            this.spawnReactionSingle(nowMs, 1150, true);
+            this.spawnReactionSingle(this.adaptiveReflexWindowMs);
+          } else if (mode === 'popup_reaction') {
+            this.spawnReactionSingle(this.resolveInitialTtlMs() ?? 1150, true);
+          } else if (mode === 'decision_shot') {
+            this.spawnDecisionWave(this.resolveInitialTtlMs());
+          } else if (mode === 'peripheral_detection') {
+            this.spawnPeripheralTarget(this.resolveInitialTtlMs());
+          } else if (mode === 'flash_target') {
+            this.spawnReactionSingle(this.resolveInitialTtlMs());
+          } else if (mode === 'bot_peek') {
+            this.spawnBotPeekTarget();
           }
           structureChanged = true;
         }
       }
     }
 
-    // 2. Survival continuous spawning
-    if (mode === 'survivalshot' || mode === 'falling_targets' || mode === 'incoming_targets') {
-      const diff = 1 + Math.min(1.6, this.elapsedSec / 22);
+    // 2. Survival wave spawning
+    if (
+      this.scenario.behavior === 'approach_center' ||
+      this.scenario.behavior === 'fall' ||
+      this.scenario.behavior === 'incoming'
+    ) {
+      const diff = (1 + Math.min(1.6, this.elapsedSec / 22)) * this.modifiers.speedMult;
       this.peakDifficulty = Math.max(this.peakDifficulty, Number(diff.toFixed(2)));
-      const maxSimultaneous = mode === 'incoming_targets' ? 5 : 6;
+      const maxSimultaneous = this.targetCount();
       this.survivalSpawnTimer -= dt;
       if (this.survivalSpawnTimer <= 0 && this.targets.length < maxSimultaneous) {
-        this.spawnSurvivalTarget(nowMs);
-        const baseInterval = mode === 'incoming_targets' ? 1.15 : 0.95;
-        this.survivalSpawnTimer = Math.max(0.36, baseInterval / diff) * randRange(0.8, 1.15);
+        this.spawnSurvivalTarget();
+        const baseInterval = (this.scenario.respawn.delayMs ?? 950) / 1000;
+        this.survivalSpawnTimer =
+          Math.max(0.32, baseInterval / diff) * this.randRange(0.8, 1.15);
         structureChanged = true;
       }
     }
@@ -525,10 +775,10 @@ export class AimSimulation {
       if (pat === 'strafe') {
         t.jukeTimer -= dt;
         if (t.jukeTimer <= 0) {
-          const speed = randRange(3.0, 5.2);
+          const speed = this.randRange(3.0, 5.2) * this.modifiers.speedMult;
           const dir = t.velocity[0] >= 0 ? -1 : 1;
           t.velocity[0] = dir * speed;
-          t.jukeTimer = randRange(0.55, 1.35);
+          t.jukeTimer = this.randRange(0.55, 1.35);
         }
         t.position[0] += t.velocity[0] * dt;
         if (t.position[0] > ARENA_X_MAX) {
@@ -539,23 +789,51 @@ export class AimSimulation {
           t.velocity[0] = Math.abs(t.velocity[0]);
         }
       } else if (pat === 'lissajous') {
-        const s = elapsedSec * 1.15 + t.phaseSeed;
-        const speedMod = 0.85 + 0.35 * Math.sin(elapsedSec * 0.7 + t.phaseSeed);
-        t.position[0] = Math.sin(s * 1.05) * 3.45 * speedMod;
-        t.position[1] = Math.sin(s * 1.65 + 0.8) * 1.65;
+        const rateScale =
+          mode === 'smooth_precision_track' ? 0.72 * this.modifiers.speedMult : 1.0 * this.modifiers.speedMult;
+        const s = this.elapsedSec * 1.15 * rateScale + t.phaseSeed;
+        const speedMod = 0.85 + 0.35 * Math.sin(this.elapsedSec * 0.7 + t.phaseSeed);
+        const xAmp = mode === 'smooth_precision_track' ? 3.1 : 3.45;
+        const yAmp = mode === 'smooth_precision_track' ? 1.35 : 1.65;
+        t.position[0] = Math.sin(s * 1.05) * xAmp * speedMod;
+        t.position[1] = Math.sin(s * 1.65 + 0.8) * yAmp;
         t.position[0] = clamp(t.position[0], -ARENA_X_MAX, ARENA_X_MAX);
         t.position[1] = clamp(t.position[1], ARENA_Y_MIN, ARENA_Y_MAX);
+      } else if (pat === 'orbit') {
+        const angRate = (1.35 + 0.45 * Math.sin(this.elapsedSec * 0.55)) * this.modifiers.speedMult;
+        const theta = this.elapsedSec * angRate + t.phaseSeed;
+        const rx = 2.95 + 0.35 * Math.cos(this.elapsedSec * 0.4);
+        const ry = 1.42 + 0.18 * Math.sin(this.elapsedSec * 0.5);
+        t.position[0] = clamp(Math.cos(theta) * rx, -ARENA_X_MAX, ARENA_X_MAX);
+        t.position[1] = clamp(Math.sin(theta) * ry - 0.1, ARENA_Y_MIN, ARENA_Y_MAX);
+      } else if (pat === 'air_arc') {
+        t.velocity[1] -= GRAVITY_ARC * dt;
+        t.position[0] += t.velocity[0] * dt;
+        t.position[1] += t.velocity[1] * dt;
+        if (t.position[0] > ARENA_X_MAX - 0.2 || t.position[0] < -(ARENA_X_MAX - 0.2)) {
+          t.velocity[0] *= -1;
+          t.position[0] = clamp(t.position[0], -(ARENA_X_MAX - 0.2), ARENA_X_MAX - 0.2);
+        }
+        if (t.position[1] <= -1.85) {
+          t.position[1] = -1.85;
+          t.velocity[1] = this.randRange(4.8, 6.4) * this.modifiers.speedMult;
+          const horizSign = t.position[0] > 2.2 ? -1 : t.position[0] < -2.2 ? 1 : this.rng.chance(0.5) ? -1 : 1;
+          t.velocity[0] = horizSign * this.randRange(1.8, 3.6) * this.modifiers.speedMult;
+        } else if (t.position[1] > ARENA_Y_MAX) {
+          t.position[1] = ARENA_Y_MAX;
+          t.velocity[1] = -Math.abs(t.velocity[1]) * 0.7;
+        }
       } else if (pat === 'juke') {
         t.jukeTimer -= dt;
         if (t.jukeTimer <= 0) {
-          const burstSpeed = randRange(2.6, 5.8);
-          const ang = Math.random() * Math.PI * 2;
+          const burstSpeed = this.randRange(2.6, 5.8) * this.modifiers.speedMult;
+          const ang = this.rng.next() * Math.PI * 2;
           t.targetVel = [
             Math.cos(ang) * burstSpeed,
             Math.sin(ang) * burstSpeed * 0.55,
             0,
           ];
-          t.jukeTimer = randRange(0.25, 0.68);
+          t.jukeTimer = this.randRange(0.25, 0.68);
         }
         const lerpAlpha = Math.min(1, dt * 8.5);
         t.velocity[0] += (t.targetVel[0] - t.velocity[0]) * lerpAlpha;
@@ -583,30 +861,66 @@ export class AimSimulation {
           t.targetVel[1] = Math.abs(t.targetVel[1]);
         }
       } else if (pat === 'drift') {
+        const b = this.scenario.spawnBounds;
         t.position[0] += t.velocity[0] * dt;
         t.position[1] += t.velocity[1] * dt;
-        if (t.position[0] > ARENA_X_MAX) {
-          t.position[0] = ARENA_X_MAX;
+        if (t.position[0] > b.xBound) {
+          t.position[0] = b.xBound;
           t.velocity[0] = -Math.abs(t.velocity[0]);
-        } else if (t.position[0] < -ARENA_X_MAX) {
-          t.position[0] = -ARENA_X_MAX;
+        } else if (t.position[0] < -b.xBound) {
+          t.position[0] = -b.xBound;
           t.velocity[0] = Math.abs(t.velocity[0]);
         }
-        if (t.position[1] > ARENA_Y_MAX) {
-          t.position[1] = ARENA_Y_MAX;
+        if (t.position[1] > b.yMax) {
+          t.position[1] = b.yMax;
           t.velocity[1] = -Math.abs(t.velocity[1]);
-        } else if (t.position[1] < ARENA_Y_MIN) {
-          t.position[1] = ARENA_Y_MIN;
+        } else if (t.position[1] < b.yMin) {
+          t.position[1] = b.yMin;
           t.velocity[1] = Math.abs(t.velocity[1]);
+        }
+      } else if (pat === 'peek') {
+        const homeX = t.peekHomeX ?? -2.55;
+        const exposeX = t.peekExposeX ?? -1.5;
+        const spd = t.baseSpeed || 3.2;
+        if (t.peekPhase === 'emerge') {
+          const dir = Math.sign(exposeX - t.position[0]);
+          t.position[0] += dir * spd * dt;
+          if ((dir >= 0 && t.position[0] >= exposeX) || (dir < 0 && t.position[0] <= exposeX)) {
+            t.position[0] = exposeX;
+            t.peekPhase = 'hold';
+          }
+        } else if (t.peekPhase === 'hold') {
+          t.peekTimer = (t.peekTimer ?? 0.7) - dt;
+          if (t.peekTimer <= 0) {
+            t.peekPhase = 'retreat';
+          }
+        } else if (t.peekPhase === 'retreat') {
+          const dir = Math.sign(homeX - t.position[0]);
+          t.position[0] += dir * spd * 1.15 * dt;
+          if ((dir >= 0 && t.position[0] >= homeX) || (dir < 0 && t.position[0] <= homeX)) {
+            this.targets.splice(i, 1);
+            this.telemetry.recordExpiry(nowMs, t.id);
+            this.missedOpportunities++;
+            this.misses++;
+            this.currentStreak = 0;
+            this.score = Math.max(0, this.score - (this.scenario.scoring.escapePenalty ?? 35));
+            this.callbacks.onFeedback('miss', nowMs);
+            const minS = (this.scenario.respawn.minDelayMs ?? 320) / 1000;
+            const maxS = (this.scenario.respawn.maxDelayMs ?? 880) / 1000;
+            this.reactionWaitTimer = this.randRange(minS, maxS);
+            structureChanged = true;
+          }
         }
       } else if (pat === 'approach_center') {
         t.position[0] += t.velocity[0] * dt;
         t.position[1] += t.velocity[1] * dt;
         if (Math.hypot(t.position[0], t.position[1] + 0.1) <= DANGER_ZONE_RADIUS) {
           this.targets.splice(i, 1);
+          this.telemetry.recordExpiry(nowMs, t.id);
           this.targetsEscaped++;
           this.misses++;
-          this.score = Math.max(0, this.score - 50);
+          this.currentStreak = 0;
+          this.score = Math.max(0, this.score - (this.scenario.scoring.escapePenalty ?? 50));
           this.callbacks.onFeedback('miss', nowMs);
           structureChanged = true;
         }
@@ -619,9 +933,11 @@ export class AimSimulation {
         }
         if (t.position[1] < -2.45) {
           this.targets.splice(i, 1);
+          this.telemetry.recordExpiry(nowMs, t.id);
           this.targetsEscaped++;
           this.misses++;
-          this.score = Math.max(0, this.score - 40);
+          this.currentStreak = 0;
+          this.score = Math.max(0, this.score - (this.scenario.scoring.escapePenalty ?? 40));
           this.callbacks.onFeedback('miss', nowMs);
           structureChanged = true;
         }
@@ -631,9 +947,11 @@ export class AimSimulation {
         t.position[2] += t.velocity[2] * dt;
         if (t.position[2] >= 3.2) {
           this.targets.splice(i, 1);
+          this.telemetry.recordExpiry(nowMs, t.id);
           this.targetsEscaped++;
           this.misses++;
-          this.score = Math.max(0, this.score - 60);
+          this.currentStreak = 0;
+          this.score = Math.max(0, this.score - (this.scenario.scoring.escapePenalty ?? 60));
           this.callbacks.onFeedback('miss', nowMs);
           structureChanged = true;
         }
@@ -647,26 +965,36 @@ export class AimSimulation {
   }
 
   /**
-   * Continuous tracking update (called every frame in Tracking modes).
+   * Continuous tracking update (called every frame in Tracking & track-to-switch modes).
    */
-  public handleTrackingFrame(alignedTargetId: string | null, dtRaw: number, nowMs: number): void {
+  public handleTrackingFrame(
+    alignedTargetId: string | null,
+    dtRaw: number,
+    _nowMs?: number,
+    distanceFromTarget: number | null = null
+  ): void {
     const dt = Math.min(0.05, Math.max(0, dtRaw));
-    const mode = this.config.mode;
-    if (mode !== 'strafeshot' && mode !== 'motionshot' && mode !== 'reactive_tracking') {
-      return;
-    }
+    if (!this.scenario.isTracking) return;
 
+    const nowMs = this.activeTimeMs;
     this.trackingTotalSec += dt;
+    this.telemetry.recordTrackingSample(Boolean(alignedTargetId), distanceFromTarget);
     let structureChanged = false;
 
     for (const t of this.targets) {
       const aligned = alignedTargetId === t.id;
       t.isTrackingAligned = aligned;
+
+      // Optional shield regeneration on off-target frames (healthbar_track)
+      if (!aligned && this.scenario.hpRegenPerSec && t.hp !== undefined && t.maxHp) {
+        t.hp = Math.min(t.maxHp, t.hp + dt * this.scenario.hpRegenPerSec);
+      }
     }
 
     if (alignedTargetId) {
       this.trackingAlignedSec += dt;
-      this.trackingScoreAccum += dt * 140;
+      const ptsPerSec = this.scenario.scoring.timeOnTargetPtsPerSec ?? 140;
+      this.trackingScoreAccum += dt * ptsPerSec;
       const pts = Math.floor(this.trackingScoreAccum);
       if (pts > 0) {
         this.score += pts;
@@ -675,56 +1003,124 @@ export class AimSimulation {
 
       const target = this.targets.find((t) => t.id === alignedTargetId);
       if (target && target.hp !== undefined) {
-        target.hp -= dt * 55; // ~1.8s continuous tracking per elimination
+        const drainRate = this.scenario.hpDrainPerSec ?? 55;
+        target.hp -= dt * drainRate;
         if (target.hp <= 0) {
           this.hits++;
-          this.score += 100;
+          this.score += this.scenario.scoring.killBonus ?? 100;
+          this.telemetry.recordHit(
+            nowMs,
+            target.id,
+            Math.max(1, Math.round(nowMs - target.spawnTime)),
+            target.position,
+            0,
+            0,
+            1
+          );
           this.callbacks.onTargetKilled({
-            id: `${target.id}_hit_${Math.random().toString(36).slice(2, 5)}`,
+            id: `${target.id}_hit`,
             position: [...target.position],
             hitTime: nowMs,
             radiusScale: target.radiusScale,
           });
           this.targets = this.targets.filter((t) => t.id !== target.id);
-          this.spawnTrackingTarget(nowMs);
+          if (this.config.mode === 'track_then_switch') {
+            this.spawnScenarioTarget([target.position]);
+          } else {
+            this.spawnTrackingTarget();
+          }
           this.callbacks.onFeedback('hit', nowMs);
           structureChanged = true;
         }
       }
     }
 
+    this.syncPositions();
     if (structureChanged) {
-      this.syncPositions();
       this.callbacks.onTargetsChanged([...this.targets]);
     }
+  }
+
+  private computeFlickTelemetry(pointerNdc?: [number, number], targetNdc?: [number, number]): {
+    errorUnits: number;
+    overflickDot: number;
+  } {
+    if (!pointerNdc || !targetNdc) return { errorUnits: 0, overflickDot: 0 };
+    const ex = pointerNdc[0] - targetNdc[0];
+    const ey = pointerNdc[1] - targetNdc[1];
+    const errorUnits = Math.hypot(ex, ey);
+    let overflickDot = 0;
+    if (this.prevTargetNdc) {
+      const mx = targetNdc[0] - this.prevTargetNdc[0];
+      const my = targetNdc[1] - this.prevTargetNdc[1];
+      const mLen = Math.hypot(mx, my);
+      if (mLen > 0.01) {
+        overflickDot = (ex * mx + ey * my) / mLen;
+      }
+    }
+    return { errorUnits, overflickDot };
   }
 
   /**
    * Handles a click hit on an active target mesh.
    */
-  public handleHit(hitId: string, nowMs: number): void {
-    const mode = this.config.mode;
-    // Tracking modes score via continuous alignment rather than single-click kills
-    if (mode === 'strafeshot' || mode === 'motionshot' || mode === 'reactive_tracking') {
-      return;
-    }
+  public handleHit(
+    hitId: string,
+    _nowMs?: number,
+    pointerNdc?: [number, number],
+    targetNdc?: [number, number]
+  ): void {
+    if (this.scenario.isTracking) return;
 
+    const nowMs = this.activeTimeMs;
+    const mode = this.config.mode;
     const idx = this.targets.findIndex((t) => t.id === hitId);
     if (idx === -1) return;
     const hitTarget = this.targets[idx];
+
+    // Go / No-Go decoy penalty check (decision_shot)
+    if (hitTarget.variant === 'decoy') {
+      this.decoyHits++;
+      this.wrongSelections++;
+      this.misses++;
+      this.currentStreak = 0;
+      this.score = Math.max(0, this.score - (this.scenario.scoring.decoyPenalty || 120));
+      this.telemetry.recordDecoyHit(nowMs, hitTarget.id);
+      this.callbacks.onTargetKilled({
+        id: `${hitTarget.id}_decoy`,
+        position: [...hitTarget.position],
+        hitTime: nowMs,
+        radiusScale: hitTarget.radiusScale,
+        variant: 'decoy',
+      });
+      this.targets.splice(idx, 1);
+      this.callbacks.onFeedback('wrong', nowMs);
+      if (this.targets.length === 0) {
+        const minS = (this.scenario.respawn.minDelayMs ?? 280) / 1000;
+        const maxS = (this.scenario.respawn.maxDelayMs ?? 750) / 1000;
+        this.reactionWaitTimer = this.randRange(minS, maxS);
+      }
+      this.syncPositions();
+      this.callbacks.onTargetsChanged([...this.targets]);
+      return;
+    }
 
     // Switching discipline checks (Sequential & Priority)
     if (mode === 'sequential_switching' && hitTarget.sequenceNumber !== this.nextSequenceNum) {
       this.wrongSelections++;
       this.misses++;
-      this.score = Math.max(0, this.score - 50);
+      this.currentStreak = 0;
+      this.score = Math.max(0, this.score - this.scenario.scoring.wrongPenalty);
+      this.telemetry.recordWrongSelection(nowMs, hitTarget.id);
       this.callbacks.onFeedback('wrong', nowMs);
       return;
     }
     if (mode === 'priority_switching' && !hitTarget.isPriority) {
       this.wrongSelections++;
       this.misses++;
-      this.score = Math.max(0, this.score - 50);
+      this.currentStreak = 0;
+      this.score = Math.max(0, this.score - this.scenario.scoring.wrongPenalty);
+      this.telemetry.recordWrongSelection(nowMs, hitTarget.id);
       this.callbacks.onFeedback('wrong', nowMs);
       return;
     }
@@ -733,41 +1129,82 @@ export class AimSimulation {
     const reactionMs = Math.max(1, Math.round(nowMs - hitTarget.spawnTime));
     this.reactionTimes.push(reactionMs);
 
+    let hitIntervalMs: number | null = null;
     if (this.lastHitTimeMs !== null) {
-      this.hitIntervals.push(Math.round(nowMs - this.lastHitTimeMs));
+      hitIntervalMs = Math.round(nowMs - this.lastHitTimeMs);
+      this.hitIntervals.push(hitIntervalMs);
     }
     this.lastHitTimeMs = nowMs;
     this.lastKillPos = [...hitTarget.position];
 
-    const speedBonus = Math.max(0, Math.min(150, Math.round((600 - reactionMs) * 0.4)));
-    this.score += 100 + speedBonus;
+    this.currentStreak++;
+    if (this.currentStreak > this.peakStreak) this.peakStreak = this.currentStreak;
+
+    const streakStep = this.scenario.scoring.streakStep;
+    const maxMult = this.scenario.scoring.maxMultiplier ?? 1;
+    const multiplier =
+      streakStep && streakStep > 0
+        ? Math.min(maxMult, 1 + Math.floor((this.currentStreak - 1) / streakStep))
+        : 1;
+    if (multiplier > this.maxComboMultiplier) this.maxComboMultiplier = multiplier;
+
+    const { errorUnits, overflickDot } = this.computeFlickTelemetry(pointerNdc, targetNdc);
+    if (targetNdc) {
+      this.prevTargetNdc = targetNdc;
+      this.activeAnchorNdc = targetNdc;
+    }
+    this.telemetry.recordHit(
+      nowMs,
+      hitTarget.id,
+      reactionMs,
+      hitTarget.position,
+      errorUnits,
+      overflickDot,
+      multiplier
+    );
+
+    const speedBonus = Math.max(
+      0,
+      Math.min(
+        this.scenario.scoring.speedBonusMax,
+        Math.round((600 - reactionMs) * 0.4)
+      )
+    );
+    let comboPts = 0;
+    if (
+      this.scenario.scoring.comboWindowMs &&
+      this.scenario.scoring.comboBonus &&
+      hitIntervalMs !== null &&
+      hitIntervalMs <= this.scenario.scoring.comboWindowMs
+    ) {
+      comboPts = this.scenario.scoring.comboBonus;
+    }
+
+    this.score += Math.round((this.scenario.scoring.baseHitPoints + speedBonus) * multiplier) + comboPts;
     this.hits++;
 
     this.callbacks.onTargetKilled({
-      id: `${hitTarget.id}_hit_${Math.random().toString(36).slice(2, 5)}`,
+      id: `${hitTarget.id}_hit`,
       position: [...hitTarget.position],
       hitTime: nowMs,
       radiusScale: hitTarget.radiusScale,
+      variant: hitTarget.variant,
     });
 
     // Remove hit target
     this.targets.splice(idx, 1);
 
     // Spawn replacement according to scenario rules
-    if (mode === 'gridshot') {
-      this.spawnGridTarget(nowMs);
-    } else if (mode === 'static_practice') {
-      this.spawnStaticTarget(nowMs, 1, ARENA_X_MAX - 0.2, ARENA_Y_MIN + 0.25, ARENA_Y_MAX, [hitTarget.position]);
-    } else if (mode === 'sixshot') {
-      this.spawnStaticTarget(nowMs, 1, ARENA_X_MAX, ARENA_Y_MIN, ARENA_Y_MAX, [hitTarget.position]);
-    } else if (mode === 'microshot') {
-      this.spawnStaticTarget(nowMs, 1, 1.9, -1.1, 1.1, [hitTarget.position]);
-    } else if (mode === 'spidershot') {
-      this.spawnSpidershotTarget(nowMs);
-    } else if (mode === 'sequential_switching') {
+    if (this.scenario.spawnPattern === 'grid_cells') {
+      this.spawnGridTarget();
+    } else if (this.scenario.spawnPattern === 'spidershot_alternate') {
+      this.spawnSpidershotTarget();
+    } else if (this.scenario.spawnPattern === 'wide_opposite_edges') {
+      this.spawnWideFlickTarget();
+    } else if (this.scenario.isSequentialWave) {
       this.nextSequenceNum++;
       if (this.targets.length === 0) {
-        this.spawnSequentialWave(nowMs);
+        this.spawnSequentialWave();
       } else {
         for (const t of this.targets) {
           const isNext = t.sequenceNumber === this.nextSequenceNum;
@@ -776,31 +1213,40 @@ export class AimSimulation {
           if (isNext) t.spawnTime = nowMs;
         }
       }
-    } else if (mode === 'multi_target_switching') {
-      this.spawnDriftingTarget(nowMs, [hitTarget.position]);
-    } else if (mode === 'priority_switching') {
-      // Replace hit target with a non-priority target, then promote another target to priority
+    } else if (this.scenario.isPriorityWave) {
+      const b = this.scenario.spawnBounds;
       const avoid = [...this.targets.map((t) => t.position), hitTarget.position];
-      const pos = this.randomFreePosition(avoid, 3.6, -1.9, 1.65, Math.max(0.95, this.effectiveRadius * 5.2));
-      this.targets.push(this.createBaseTarget(pos, nowMs, { isPriority: false, isDimmed: true }));
-      const nextIdx = Math.floor(Math.random() * Math.max(1, this.targets.length - 1));
+      const pos = this.randomFreePosition(avoid, b.xBound, b.yMin, b.yMax, b.z, this.minGap());
+      this.targets.push(this.createTarget(pos, { isPriority: false, isDimmed: true }));
+      const nextIdx = Math.floor(this.rng.next() * Math.max(1, this.targets.length - 1));
       this.targets.forEach((t, i) => {
         t.isPriority = i === nextIdx;
         t.isDimmed = i !== nextIdx;
         if (t.isPriority) t.spawnTime = nowMs;
       });
-    } else if (mode === 'reactionshot') {
-      this.reactionWaitTimer = randRange(0.55, 1.55);
-    } else if (mode === 'reflexshot') {
-      // Tighten reaction window smoothly down to 520ms on consecutive hits
-      this.adaptiveReflexWindowMs = Math.max(520, this.adaptiveReflexWindowMs - 30);
-      this.reactionWaitTimer = randRange(0.22, 0.55);
-    } else if (mode === 'popup_reaction') {
-      this.reactionWaitTimer = randRange(0.28, 0.85);
-    } else if (mode === 'survivalshot' || mode === 'falling_targets' || mode === 'incoming_targets') {
-      if (this.targets.length === 0) {
-        this.spawnSurvivalTarget(nowMs);
+    } else if (this.scenario.respawn.type === 'random_delay') {
+      // Clear any leftover decoys in decision_shot once valid target is shot
+      if (mode === 'decision_shot') {
+        this.targets = [];
       }
+      if (mode === 'reflexshot') {
+        const minTtl = this.scenario.ttlDecay?.minTtlMs ?? 520;
+        const step = this.scenario.ttlDecay?.stepPerHitMs ?? 30;
+        this.adaptiveReflexWindowMs = Math.max(minTtl, this.adaptiveReflexWindowMs - step);
+      }
+      const minS = (this.scenario.respawn.minDelayMs ?? 280) / 1000;
+      const maxS = (this.scenario.respawn.maxDelayMs ?? 850) / 1000;
+      this.reactionWaitTimer = this.randRange(minS, maxS);
+    } else if (
+      this.scenario.behavior === 'approach_center' ||
+      this.scenario.behavior === 'fall' ||
+      this.scenario.behavior === 'incoming'
+    ) {
+      if (this.targets.length === 0) {
+        this.spawnSurvivalTarget();
+      }
+    } else {
+      this.spawnScenarioTarget([hitTarget.position]);
     }
 
     this.syncPositions();
@@ -808,28 +1254,38 @@ export class AimSimulation {
     this.callbacks.onFeedback('hit', nowMs);
   }
 
-  public handleMiss(nowMs: number): void {
-    const mode = this.config.mode;
-    if (mode === 'strafeshot' || mode === 'motionshot' || mode === 'reactive_tracking') {
-      return;
-    }
+  public handleMiss(
+    _nowMs?: number,
+    pointerNdc?: [number, number],
+    nearestTargetNdc?: [number, number]
+  ): void {
+    if (this.scenario.isTracking) return;
 
+    const nowMs = this.activeTimeMs;
     this.misses++;
-    if (mode === 'microshot') {
-      this.score = Math.max(0, this.score - 35);
-    } else if (mode === 'sixshot' || mode === 'sequential_switching' || mode === 'priority_switching') {
-      this.score = Math.max(0, this.score - 20);
+    this.currentStreak = 0;
+
+    const { errorUnits, overflickDot } = this.computeFlickTelemetry(
+      pointerNdc,
+      nearestTargetNdc ?? this.activeAnchorNdc ?? undefined
+    );
+    this.telemetry.recordMiss(nowMs, errorUnits, overflickDot);
+
+    if (this.scenario.scoring.missPenalty > 0) {
+      this.score = Math.max(0, this.score - this.scenario.scoring.missPenalty);
     }
     this.callbacks.onFeedback('miss', nowMs);
   }
 
   public getHudSnapshot(): SimulationHudSnapshot {
     const mode = this.config.mode;
-    const def = getModeDefinition(mode);
+    const def = this.scenario;
 
     const avgReactionMs =
       this.reactionTimes.length > 0
-        ? Math.round(this.reactionTimes.reduce((a, b) => a + b, 0) / this.reactionTimes.length)
+        ? Math.round(
+            this.reactionTimes.reduce((a, b) => a + b, 0) / this.reactionTimes.length
+          )
         : 0;
 
     if (def.isTracking) {
@@ -851,9 +1307,22 @@ export class AimSimulation {
     const totalClicks = this.hits + this.misses;
     const accuracy = totalClicks > 0 ? (this.hits / totalClicks) * 100 : 100;
 
+    const streakStep = def.scoring.streakStep;
+    const multiplier =
+      streakStep && streakStep > 0
+        ? Math.min(def.scoring.maxMultiplier ?? 1, 1 + Math.floor(this.currentStreak / streakStep))
+        : undefined;
+
     let modeStatLabel: string | undefined;
     let modeStatValue: string | undefined;
-    if (def.category === 'switching') {
+
+    if (mode === 'streak_mode') {
+      modeStatLabel = 'STREAK / MULT';
+      modeStatValue = `${this.currentStreak} • ${multiplier ?? 1}×`;
+    } else if (mode === 'decision_shot') {
+      modeStatLabel = 'DECOYS HIT';
+      modeStatValue = String(this.decoyHits);
+    } else if (def.category === 'switching') {
       modeStatLabel = mode === 'sequential_switching' ? 'NEXT / WRONG' : 'WRONG';
       modeStatValue =
         mode === 'sequential_switching'
@@ -863,7 +1332,8 @@ export class AimSimulation {
       modeStatLabel = 'ESCAPED';
       modeStatValue = String(this.targetsEscaped);
     } else if (def.category === 'reaction') {
-      const fastest = this.reactionTimes.length > 0 ? Math.min(...this.reactionTimes) : 0;
+      const fastest =
+        this.reactionTimes.length > 0 ? Math.min(...this.reactionTimes) : 0;
       modeStatLabel = 'FASTEST';
       modeStatValue = fastest > 0 ? `${fastest}ms` : '---';
     } else if (this.hitIntervals.length > 0) {
@@ -883,22 +1353,33 @@ export class AimSimulation {
       modeStatLabel,
       modeStatValue,
       nextSequence: mode === 'sequential_switching' ? this.nextSequenceNum : undefined,
+      streak: this.currentStreak,
+      multiplier,
     };
   }
 
+  public getTelemetryEvents() {
+    return this.telemetry.getEvents();
+  }
+
   public buildResult(): SessionResult {
-    const def = getModeDefinition(this.config.mode);
+    const def = this.scenario;
     const totalShots = this.hits + this.misses;
     const avgReaction =
       this.reactionTimes.length > 0
-        ? Math.round(this.reactionTimes.reduce((a, b) => a + b, 0) / this.reactionTimes.length)
+        ? Math.round(
+            this.reactionTimes.reduce((a, b) => a + b, 0) / this.reactionTimes.length
+          )
         : 0;
     const avgSplit =
       this.hitIntervals.length > 0
-        ? Math.round(this.hitIntervals.reduce((a, b) => a + b, 0) / this.hitIntervals.length)
+        ? Math.round(
+            this.hitIntervals.reduce((a, b) => a + b, 0) / this.hitIntervals.length
+          )
         : 0;
 
-    let accuracy = totalShots > 0 ? Number(((this.hits / totalShots) * 100).toFixed(1)) : 0;
+    let accuracy =
+      totalShots > 0 ? Number(((this.hits / totalShots) * 100).toFixed(1)) : 0;
     if (def.isTracking) {
       accuracy =
         this.trackingTotalSec > 0
@@ -906,23 +1387,42 @@ export class AimSimulation {
           : 0;
     }
 
-    const modeMetrics: ModeMetrics = {};
+    const telemetrySummary = this.telemetry.buildSummary();
+
+    const modeMetrics: ModeMetrics = {
+      peakStreak: telemetrySummary.peakStreak,
+      maxComboMultiplier: telemetrySummary.maxComboMultiplier,
+      meanErrorUnits: telemetrySummary.meanErrorUnits,
+      overflickRatio: telemetrySummary.overflickRatio,
+    };
+
     if (def.category === 'flick' && avgSplit > 0) {
       modeMetrics.avgTimeBetweenHitsMs = avgSplit;
     } else if (def.category === 'tracking') {
       modeMetrics.trackingAccuracy = accuracy;
       modeMetrics.trackingTimeSec = Number(this.trackingAlignedSec.toFixed(1));
+      modeMetrics.trackingDeviation = telemetrySummary.trackingMeanDeviation;
+      modeMetrics.trackingBreaks = telemetrySummary.trackingBreaks;
     } else if (def.category === 'switching') {
       if (avgSplit > 0) modeMetrics.avgTimeBetweenHitsMs = avgSplit;
+      if (def.isTracking) {
+        modeMetrics.trackingAccuracy =
+          this.trackingTotalSec > 0
+            ? Number(((this.trackingAlignedSec / this.trackingTotalSec) * 100).toFixed(1))
+            : 0;
+        modeMetrics.trackingTimeSec = Number(this.trackingAlignedSec.toFixed(1));
+      }
       modeMetrics.wrongSelections = this.wrongSelections;
     } else if (def.category === 'reaction') {
       modeMetrics.fastestReactionMs =
         this.reactionTimes.length > 0 ? Math.min(...this.reactionTimes) : 0;
       modeMetrics.missedOpportunities = this.missedOpportunities;
+      if (this.decoyHits > 0) modeMetrics.decoyHits = this.decoyHits;
     } else if (def.category === 'survival') {
       modeMetrics.targetsEliminated = this.hits;
       modeMetrics.targetsEscaped = this.targetsEscaped;
       modeMetrics.peakDifficulty = this.peakDifficulty;
+      modeMetrics.missedOpportunities = this.missedOpportunities;
     }
 
     return {
@@ -930,6 +1430,9 @@ export class AimSimulation {
       createdAt: new Date().toISOString(),
       config: this.config,
       category: def.category,
+      difficulty: this.preset,
+      seed: this.rng.initialSeed,
+      isBenchmark: Boolean(this.config.isBenchmark),
       score: Math.round(this.score),
       accuracy,
       hits: this.hits,
@@ -937,6 +1440,7 @@ export class AimSimulation {
       totalShots,
       avgReactionTimeMs: avgReaction,
       modeMetrics,
+      telemetrySummary,
     };
   }
 }

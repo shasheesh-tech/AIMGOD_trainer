@@ -7,22 +7,27 @@ interface TargetMeshProps {
   id: string;
   position: [number, number, number];
   positionsMapRef?: React.MutableRefObject<Map<string, [number, number, number]>>;
+  hpRatiosMapRef?: React.MutableRefObject<Map<string, number>>;
+  simTimeMsRef?: React.MutableRefObject<number>;
   meshMapRef?: React.MutableRefObject<Map<string, THREE.Mesh>>;
   shape: TargetShape;
-  /** Scene-space radius for this target (already converted from mm & mode scale) */
+  /** Scene-space radius for this target (already converted from mm, mode scale & preset) */
   radius: number;
   customTexture?: THREE.Texture | null;
   onHit?: (id: string) => void;
+  /** Go / No-Go variant */
+  variant?: 'standard' | 'decoy';
   /** Switching & priority cues */
   sequenceNumber?: number;
   isPriority?: boolean;
   isDimmed?: boolean;
-  /** Reaction window cues */
+  /** Reaction window cues (in simulation activeTimeMs scale) */
   expiresAt?: number;
   ttlMs?: number;
   popupOffsetY?: number;
-  /** Tracking highlight ref */
+  /** Tracking highlight & HP bar cues */
   isTrackingMode?: boolean;
+  hasHpBar?: boolean;
   trackingAlignedIdRef?: React.MutableRefObject<string | null>;
   /** When true, plays a brief non-interactive disappear transition */
   isDying?: boolean;
@@ -33,6 +38,22 @@ const SPAWN_DURATION_S = 0.085;
 const SPAWN_START_SCALE = 0.4;
 const HIT_DURATION_S = 0.095;
 const NO_RAYCAST = () => {};
+
+/**
+ * Shared unit-radius Three.js geometries cached once at module load
+ * so rapid multi-target spawning & object pooling allocate zero WebGL buffers.
+ */
+const UNIT_GEOMETRIES = {
+  sphere: new THREE.SphereGeometry(1, 36, 36),
+  box: new THREE.BoxGeometry(1.7, 1.7, 1.7),
+  cylinder: new THREE.CylinderGeometry(1, 1, 0.32, 48),
+  torus: new THREE.TorusGeometry(0.7, 0.26, 24, 48),
+  diamond: new THREE.OctahedronGeometry(1.1, 0),
+  triangle: new THREE.ConeGeometry(1, 2, 3, 1),
+  plane: new THREE.PlaneGeometry(2, 2),
+  hpBg: new THREE.PlaneGeometry(1, 1),
+  hpFill: new THREE.PlaneGeometry(1, 1),
+};
 
 const BADGE_TEXTURE_CACHE = new Map<string, THREE.CanvasTexture>();
 
@@ -47,7 +68,7 @@ function getBadgeTexture(label: string, accent: string): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.clearRect(0, 0, 96, 96);
-    ctx.fillStyle = 'rgba(6, 7, 10, 0.85)';
+    ctx.fillStyle = 'rgba(6, 7, 10, 0.88)';
     ctx.beginPath();
     ctx.arc(48, 48, 34, 0, Math.PI * 2);
     ctx.fill();
@@ -74,11 +95,14 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
   id,
   position,
   positionsMapRef,
+  hpRatiosMapRef,
+  simTimeMsRef,
   meshMapRef,
   shape,
   radius,
   customTexture,
   onHit,
+  variant = 'standard',
   sequenceNumber,
   isPriority = false,
   isDimmed = false,
@@ -86,6 +110,7 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
   ttlMs,
   popupOffsetY,
   isTrackingMode = false,
+  hasHpBar = false,
   trackingAlignedIdRef,
   isDying = false,
   hitTime,
@@ -94,8 +119,9 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
   const meshRef = useRef<THREE.Mesh>(null);
   const stdMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const basicMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const hpFillRef = useRef<THREE.Mesh>(null);
 
-  const spawnTimeRef = useRef<number>(performance.now());
+  const spawnWallRef = useRef<number>(performance.now());
   const animCompleteRef = useRef<boolean>(false);
 
   // Register mesh for tracking raycasts and store targetId in userData
@@ -114,6 +140,9 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
 
   const badgeTexture = useMemo(() => {
     if (isDying) return null;
+    if (variant === 'decoy') {
+      return getBadgeTexture('×', '#ff2e63');
+    }
     if (sequenceNumber !== undefined) {
       return getBadgeTexture(
         String(sequenceNumber),
@@ -124,9 +153,8 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
       return getBadgeTexture('★', '#ffaa00');
     }
     return null;
-  }, [isDying, sequenceNumber, isPriority, isDimmed]);
+  }, [isDying, variant, sequenceNumber, isPriority, isDimmed]);
 
-  // Set deterministic initial scale before paint to prevent spawn flicker
   useLayoutEffect(() => {
     const group = groupRef.current;
     if (!group) return;
@@ -135,20 +163,21 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
       group.scale.setScalar(1);
     } else {
       group.scale.setScalar(SPAWN_START_SCALE);
-      spawnTimeRef.current = performance.now();
+      spawnWallRef.current = performance.now();
       animCompleteRef.current = false;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDying]);
+  }, [isDying, id]);
 
   useFrame(() => {
     const group = groupRef.current;
     if (!group) return;
-    const now = performance.now();
+    const wallNow = performance.now();
 
     if (isDying) {
-      const start = hitTime ?? spawnTimeRef.current;
-      const elapsed = Math.max(0, (now - start) / 1000);
+      const simNow = simTimeMsRef?.current ?? wallNow;
+      const start = hitTime ?? simNow;
+      const elapsed = Math.max(0, (simNow - start) / 1000);
       const t = Math.min(1, elapsed / HIT_DURATION_S);
 
       const scale =
@@ -172,9 +201,8 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
       return;
     }
 
-    // Sync live frame position from simulation engine without React re-renders
     const livePos = positionsMapRef?.current.get(id) ?? position;
-    const elapsed = Math.max(0, (now - spawnTimeRef.current) / 1000);
+    const elapsed = Math.max(0, (wallNow - spawnWallRef.current) / 1000);
 
     let popOffset = 0;
     if (popupOffsetY && elapsed < SPAWN_DURATION_S) {
@@ -184,7 +212,6 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
     }
     group.position.set(livePos[0], livePos[1] + popOffset, livePos[2]);
 
-    // Scale animation (spawn pop-in + optional urgency shrink in final 180ms)
     let scale = 1;
     if (!animCompleteRef.current) {
       const progress = Math.min(1, elapsed / SPAWN_DURATION_S);
@@ -193,14 +220,21 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
       if (progress >= 1) animCompleteRef.current = true;
     }
     if (expiresAt !== undefined && ttlMs !== undefined) {
-      const rem = expiresAt - now;
-      if (rem < 180) {
-        scale *= Math.max(0.45, rem / 180);
+      const activeNow = simTimeMsRef?.current ?? wallNow;
+      const rem = expiresAt - activeNow;
+      if (rem < 200) {
+        scale *= Math.max(0.42, rem / 200);
       }
     }
     group.scale.setScalar(scale);
 
-    // Apply switching dim / priority / tracking alignment material state cleanly
+    if (hasHpBar && hpFillRef.current) {
+      const ratio = hpRatiosMapRef?.current.get(id) ?? 1;
+      const barWidth = Math.max(0.28, radius * 2.1);
+      hpFillRef.current.scale.set(Math.max(0.001, barWidth * ratio), 0.045, 1);
+      hpFillRef.current.position.x = -(barWidth * (1 - ratio)) / 2;
+    }
+
     if (stdMatRef.current) {
       const isAligned =
         isTrackingMode && trackingAlignedIdRef?.current === id;
@@ -212,11 +246,13 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
       stdMatRef.current.opacity = targetOpacity;
       stdMatRef.current.emissiveIntensity = isAligned
         ? 0.95
-        : isPriority && !isDimmed
-          ? 0.72
-          : isDimmed
-            ? 0.1
-            : 0.35;
+        : variant === 'decoy'
+          ? 0.55
+          : isPriority && !isDimmed
+            ? 0.72
+            : isDimmed
+              ? 0.1
+              : 0.35;
     }
     if (basicMatRef.current) {
       basicMatRef.current.opacity = isDimmed ? 0.36 : 1;
@@ -232,16 +268,38 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
 
   const raycastOverride = isDying ? NO_RAYCAST : undefined;
   const pointerHandler = isDying ? undefined : handlePointerDown;
+  const isDecoy = variant === 'decoy';
+  const priorityAccent = isPriority && !isDimmed && sequenceNumber === undefined;
+
+  const resolveColors = () => {
+    if (isDecoy) return { color: '#ff2e63', emissive: '#880b2b' };
+    if (priorityAccent) return { color: '#ffaa00', emissive: '#cc7700' };
+    switch (shape) {
+      case 'box':
+        return { color: '#ff6b35', emissive: '#9e2a00' };
+      case 'cylinder':
+        return { color: '#ffaa00', emissive: '#996300' };
+      case 'torus':
+        return { color: '#b5179e', emissive: '#6d0c5f' };
+      case 'diamond':
+        return { color: '#4cc9f0', emissive: '#127399' };
+      case 'triangle':
+        return { color: '#00f59b', emissive: '#006b42' };
+      default:
+        return { color: '#00f0ff', emissive: '#006b75' };
+    }
+  };
 
   const renderMesh = () => {
-    if (shape === 'custom' && customTexture) {
+    if (shape === 'custom' && customTexture && !isDecoy) {
       return (
         <mesh
           ref={meshRef}
+          geometry={UNIT_GEOMETRIES.plane}
+          scale={radius}
           onPointerDown={pointerHandler}
           raycast={raycastOverride}
         >
-          <planeGeometry args={[radius * 2, radius * 2]} />
           <meshBasicMaterial
             ref={basicMatRef}
             map={customTexture}
@@ -255,135 +313,72 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
       );
     }
 
-    switch (shape) {
-      case 'box':
-        return (
-          <mesh
-            ref={meshRef}
-            onPointerDown={pointerHandler}
-            raycast={raycastOverride}
-            rotation={[0.28, 0.38, 0]}
-          >
-            <boxGeometry args={[radius * 1.7, radius * 1.7, radius * 1.7]} />
-            <meshStandardMaterial
-              ref={stdMatRef}
-              color={isPriority && !isDimmed && sequenceNumber === undefined ? '#ffaa00' : '#ff6b35'}
-              emissive={isPriority && !isDimmed && sequenceNumber === undefined ? '#cc7700' : '#9e2a00'}
-              emissiveIntensity={0.35}
-              roughness={0.28}
-              metalness={0.35}
-            />
-          </mesh>
-        );
+    const { color, emissive } = resolveColors();
+    let geometry: THREE.BufferGeometry = UNIT_GEOMETRIES.sphere;
+    let rotation: [number, number, number] | undefined;
 
-      case 'cylinder':
-        return (
-          <mesh
-            ref={meshRef}
-            onPointerDown={pointerHandler}
-            raycast={raycastOverride}
-            rotation={[Math.PI / 2, 0, 0]}
-          >
-            <cylinderGeometry args={[radius, radius, radius * 0.32, 64]} />
-            <meshStandardMaterial
-              ref={stdMatRef}
-              color="#ffaa00"
-              emissive="#996300"
-              emissiveIntensity={0.35}
-              roughness={0.28}
-              metalness={0.35}
-            />
-          </mesh>
-        );
-
-      case 'torus':
-        return (
-          <mesh
-            ref={meshRef}
-            onPointerDown={pointerHandler}
-            raycast={raycastOverride}
-          >
-            <torusGeometry args={[radius * 0.7, radius * 0.26, 28, 64]} />
-            <meshStandardMaterial
-              ref={stdMatRef}
-              color={isPriority && !isDimmed && sequenceNumber === undefined ? '#ffaa00' : '#b5179e'}
-              emissive={isPriority && !isDimmed && sequenceNumber === undefined ? '#cc7700' : '#6d0c5f'}
-              emissiveIntensity={0.4}
-              roughness={0.25}
-              metalness={0.4}
-            />
-          </mesh>
-        );
-
-      case 'diamond':
-        return (
-          <mesh
-            ref={meshRef}
-            onPointerDown={pointerHandler}
-            raycast={raycastOverride}
-            rotation={[0, 0.4, 0]}
-          >
-            <octahedronGeometry args={[radius * 1.1, 0]} />
-            <meshStandardMaterial
-              ref={stdMatRef}
-              color={isPriority && !isDimmed && sequenceNumber === undefined ? '#ffaa00' : '#4cc9f0'}
-              emissive={isPriority && !isDimmed && sequenceNumber === undefined ? '#cc7700' : '#127399'}
-              emissiveIntensity={0.35}
-              roughness={0.2}
-              metalness={0.45}
-            />
-          </mesh>
-        );
-
-      case 'triangle':
-        return (
-          <mesh
-            ref={meshRef}
-            onPointerDown={pointerHandler}
-            raycast={raycastOverride}
-            rotation={[0, 0, 0]}
-          >
-            <coneGeometry args={[radius, radius * 2, 3, 1]} />
-            <meshStandardMaterial
-              ref={stdMatRef}
-              color={isPriority && !isDimmed && sequenceNumber === undefined ? '#ffaa00' : '#00f59b'}
-              emissive={isPriority && !isDimmed && sequenceNumber === undefined ? '#cc7700' : '#006b42'}
-              emissiveIntensity={0.35}
-              roughness={0.28}
-              metalness={0.35}
-            />
-          </mesh>
-        );
-
-      default:
-        return (
-          <mesh
-            ref={meshRef}
-            onPointerDown={pointerHandler}
-            raycast={raycastOverride}
-          >
-            <sphereGeometry args={[radius, 48, 48]} />
-            <meshStandardMaterial
-              ref={stdMatRef}
-              color={isPriority && !isDimmed && sequenceNumber === undefined ? '#ffaa00' : '#00f0ff'}
-              emissive={isPriority && !isDimmed && sequenceNumber === undefined ? '#cc7700' : '#006b75'}
-              emissiveIntensity={0.35}
-              roughness={0.25}
-              metalness={0.35}
-            />
-          </mesh>
-        );
+    if (shape === 'box') {
+      geometry = UNIT_GEOMETRIES.box;
+      rotation = [0.28, 0.38, 0];
+    } else if (shape === 'cylinder') {
+      geometry = UNIT_GEOMETRIES.cylinder;
+      rotation = [Math.PI / 2, 0, 0];
+    } else if (shape === 'torus') {
+      geometry = UNIT_GEOMETRIES.torus;
+    } else if (shape === 'diamond') {
+      geometry = UNIT_GEOMETRIES.diamond;
+      rotation = [0, 0.4, 0];
+    } else if (shape === 'triangle') {
+      geometry = UNIT_GEOMETRIES.triangle;
     }
+
+    return (
+      <mesh
+        ref={meshRef}
+        geometry={geometry}
+        scale={radius}
+        rotation={rotation}
+        onPointerDown={pointerHandler}
+        raycast={raycastOverride}
+      >
+        <meshStandardMaterial
+          ref={stdMatRef}
+          color={color}
+          emissive={emissive}
+          emissiveIntensity={isDecoy ? 0.55 : 0.35}
+          roughness={shape === 'diamond' ? 0.2 : 0.26}
+          metalness={shape === 'diamond' || shape === 'torus' ? 0.42 : 0.35}
+        />
+      </mesh>
+    );
   };
+
+  const hpBarWidth = Math.max(0.28, radius * 2.1);
 
   return (
     <group ref={groupRef} position={position}>
       {renderMesh()}
 
-      {/* Non-blocking sprite label for Switching sequence numbers or Priority star */}
+      {hasHpBar && !isDying && (
+        <group position={[0, radius + 0.14, 0.04]}>
+          <mesh geometry={UNIT_GEOMETRIES.hpBg} scale={[hpBarWidth, 0.055, 1]} raycast={NO_RAYCAST}>
+            <meshBasicMaterial color="#090c12" transparent opacity={0.85} depthWrite={false} />
+          </mesh>
+          <mesh
+            ref={hpFillRef}
+            geometry={UNIT_GEOMETRIES.hpFill}
+            position={[0, 0, 0.005]}
+            scale={[hpBarWidth, 0.045, 1]}
+            raycast={NO_RAYCAST}
+          >
+            <meshBasicMaterial color="#00f0ff" toneMapped={false} depthWrite={false} />
+          </mesh>
+        </group>
+      )}
+
       {badgeTexture && (
         <sprite
-          position={[0, radius + 0.14, 0.05]}
+          position={[0, radius + (hasHpBar ? 0.28 : 0.14), 0.05]}
           scale={[0.24, 0.24, 1]}
           raycast={NO_RAYCAST}
         >

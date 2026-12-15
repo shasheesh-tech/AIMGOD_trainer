@@ -3,6 +3,7 @@ import {
   CUSTOM_SIZE_DEFAULT_MM,
   CUSTOM_SIZE_MAX_MM,
   CUSTOM_SIZE_MIN_MM,
+  DifficultyPreset,
   SessionConfig,
   ShootingMode,
   SIZE_PRESETS,
@@ -10,6 +11,7 @@ import {
 } from '../../types';
 import { getModeDefinition } from '../../engine/modes';
 import { getWeaponDefinition } from '../../engine/weapons';
+import type { PlaylistStep, TrainingPlaylist } from '../../engine/playlists';
 import { getArenaThemeSpec } from './ArenaVisualMetadata';
 import {
   ArenaThemeGalleryModal,
@@ -20,12 +22,16 @@ import { DashboardStationId, MissionRail } from './components/MissionRail';
 import { StationDrill } from './components/StationDrill';
 import { StationArmory } from './components/StationArmory';
 import { StationRange } from './components/StationRange';
+import { BenchmarkPlaylistModal } from './components/BenchmarkPlaylistModal';
+import { ScenarioInspectorModal } from './components/ScenarioInspectorModal';
 
 interface DashboardScreenProps {
   config: SessionConfig;
   bestScoresByMode?: Partial<Record<ShootingMode, number>>;
   onUpdateConfig: (newConfig: Partial<SessionConfig>) => void;
   onStartTraining: () => void;
+  onStartBenchmark?: (mode: ShootingMode) => void;
+  onStartPlaylist?: (playlist: TrainingPlaylist, queue: PlaylistStep[]) => void;
   onViewHistory: () => void;
 }
 
@@ -38,6 +44,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   bestScoresByMode = {},
   onUpdateConfig,
   onStartTraining,
+  onStartBenchmark,
+  onStartPlaylist,
   onViewHistory,
 }) => {
   const activeModeDef = getModeDefinition(config.mode);
@@ -53,6 +61,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     config.customTargetUrl || null
   );
   const [openGallery, setOpenGallery] = useState<GalleryType>(null);
+  const [benchmarksOpen, setBenchmarksOpen] = useState<boolean>(false);
+  const [inspectorOpen, setInspectorOpen] = useState<boolean>(false);
 
   const tabRefs = useRef<Record<DashboardStationId, HTMLButtonElement | null>>({
     drill: null,
@@ -238,7 +248,14 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 config={config}
                 selectedCategory={selectedCategory}
                 onSelectCategory={setSelectedCategory}
-                onSelectMode={(mode) => onUpdateConfig({ mode })}
+                onSelectMode={(mode) =>
+                  onUpdateConfig({ mode, isBenchmark: false, playlistId: undefined, seed: undefined })
+                }
+                onSelectDifficulty={(difficulty: DifficultyPreset) =>
+                  onUpdateConfig({ difficulty, isBenchmark: false })
+                }
+                onOpenBenchmarks={() => setBenchmarksOpen(true)}
+                onOpenInspector={() => setInspectorOpen(true)}
                 bestScoresByMode={bestScoresByMode}
                 effectiveScaledMm={effectiveScaledMm}
               />
@@ -289,6 +306,53 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         config={config}
         onSelectCrosshair={(crosshair) => onUpdateConfig({ crosshair })}
       />
+
+      <BenchmarkPlaylistModal
+        open={benchmarksOpen}
+        onClose={() => setBenchmarksOpen(false)}
+        bestScoresByMode={bestScoresByMode}
+        activeDifficulty={config.difficulty ?? 'standard'}
+        onStartBenchmark={(mode) => {
+          if (onStartBenchmark) {
+            onStartBenchmark(mode);
+          } else {
+            onUpdateConfig({
+              mode,
+              duration: 60,
+              difficulty: 'standard',
+              isBenchmark: true,
+            });
+            onStartTraining();
+          }
+        }}
+        onStartPlaylist={(playlist, queue) => {
+          if (onStartPlaylist) {
+            onStartPlaylist(playlist, queue);
+          } else if (queue[0]) {
+            onUpdateConfig({
+              mode: queue[0].mode,
+              duration: queue[0].duration,
+              difficulty: queue[0].difficulty,
+              playlistId: playlist.id,
+              isBenchmark: false,
+            });
+            onStartTraining();
+          }
+        }}
+      />
+
+      {import.meta.env.DEV && (
+        <ScenarioInspectorModal
+          open={inspectorOpen}
+          onClose={() => setInspectorOpen(false)}
+          currentMode={config.mode}
+          currentDifficulty={config.difficulty ?? 'standard'}
+          onLaunchScenario={(mode, difficulty, seed) => {
+            onUpdateConfig({ mode, difficulty, seed, isBenchmark: false });
+            onStartTraining();
+          }}
+        />
+      )}
     </div>
   );
 };

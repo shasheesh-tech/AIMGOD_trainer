@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, LayoutDashboard, Target, Zap, Clock, Trophy, Flame, Play, Activity, Cloud, HardDrive, RefreshCw } from 'lucide-react';
+import { RotateCcw, LayoutDashboard, Target, Zap, Clock, Trophy, Flame, Play, Activity, Cloud, HardDrive, RefreshCw, ArrowRight } from 'lucide-react';
 import { SessionResult } from '../../types';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -12,6 +12,13 @@ interface ResultsScreenProps {
   bestScoreForMode?: number;
   isSyncing?: boolean;
   syncError?: string | null;
+  playlistProgress?: {
+    playlistName: string;
+    nextModeName?: string;
+    currentStep: number;
+    totalSteps: number;
+  } | null;
+  onNextPlaylistStep?: () => void;
   onRetrySync?: () => void;
   onRetry: () => void;
   onReturnDashboard: () => void;
@@ -23,6 +30,8 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
   bestScoreForMode = 0,
   isSyncing = false,
   syncError = null,
+  playlistProgress = null,
+  onNextPlaylistStep,
   onRetrySync,
   onRetry,
   onReturnDashboard,
@@ -162,7 +171,8 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
           {modeDef.name} Debrief
         </h1>
         <p className="text-xs text-[#9FA4AE] font-mono">
-          Session #{result.id.substring(0, 10)} &bull; {result.config.duration}s Drill &bull; {result.config.targetShape.toUpperCase()} ({result.config.targetSize})
+          Session #{result.id.substring(0, 10)} &bull; {result.config.duration}s Drill &bull; {(result.difficulty ?? result.config.difficulty ?? 'standard').toUpperCase()} &bull; {result.config.targetShape.toUpperCase()} ({result.config.targetSize})
+          {result.isBenchmark ? ' • BENCHMARK' : ''}
         </p>
 
         {/* Cloud / Guest Storage Status Pill */}
@@ -315,10 +325,74 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
         </div>
       )}
 
+      {/* Extended Telemetry Strip (Streak / Overflick / Smoothness) */}
+      {(metrics.peakStreak ||
+        metrics.meanErrorUnits ||
+        metrics.decoyHits ||
+        metrics.trackingBreaks !== undefined) && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {metrics.peakStreak !== undefined && (
+            <div className="p-3 rounded-lg bg-[#0a0b0e]/65 border border-[#35383E]/70">
+              <div className="text-[10px] font-mono uppercase text-[#9FA4AE]">Peak Streak</div>
+              <div className="text-lg font-display font-bold text-console-cyan mt-0.5">
+                {metrics.peakStreak}
+                {metrics.maxComboMultiplier && metrics.maxComboMultiplier > 1
+                  ? ` (${metrics.maxComboMultiplier}×)`
+                  : ''}
+              </div>
+            </div>
+          )}
+          {metrics.meanErrorUnits !== undefined && metrics.meanErrorUnits > 0 && (
+            <div className="p-3 rounded-lg bg-[#0a0b0e]/65 border border-[#35383E]/70">
+              <div className="text-[10px] font-mono uppercase text-[#9FA4AE]">Mean Aim Error</div>
+              <div className="text-lg font-display font-bold text-[#E4E2E3] mt-0.5">
+                {metrics.meanErrorUnits.toFixed(3)} NDC
+              </div>
+            </div>
+          )}
+          {metrics.overflickRatio !== undefined && metrics.overflickRatio > 0 && (
+            <div className="p-3 rounded-lg bg-[#0a0b0e]/65 border border-[#35383E]/70">
+              <div className="text-[10px] font-mono uppercase text-[#9FA4AE]">Overflick Share</div>
+              <div className="text-lg font-display font-bold text-brand-amber mt-0.5">
+                {Math.round(metrics.overflickRatio * 100)}%
+              </div>
+            </div>
+          )}
+          {metrics.decoyHits !== undefined && metrics.decoyHits > 0 && (
+            <div className="p-3 rounded-lg bg-[#0a0b0e]/65 border border-[#35383E]/70">
+              <div className="text-[10px] font-mono uppercase text-[#9FA4AE]">Decoy Hits</div>
+              <div className="text-lg font-display font-bold text-brand-rose mt-0.5">
+                {metrics.decoyHits}
+              </div>
+            </div>
+          )}
+          {metrics.trackingBreaks !== undefined && (
+            <div className="p-3 rounded-lg bg-[#0a0b0e]/65 border border-[#35383E]/70">
+              <div className="text-[10px] font-mono uppercase text-[#9FA4AE]">Tracking Breaks</div>
+              <div className="text-lg font-display font-bold text-[#E4E2E3] mt-0.5">
+                {metrics.trackingBreaks}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Action Footer Buttons */}
       <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4">
+        {playlistProgress && playlistProgress.nextModeName && onNextPlaylistStep && (
+          <Button
+            variant="primary"
+            size="lg"
+            icon={<ArrowRight className="w-5 h-5" />}
+            iconPosition="right"
+            onClick={onNextPlaylistStep}
+            className="w-full sm:w-auto"
+          >
+            Next ({playlistProgress.currentStep + 1}/{playlistProgress.totalSteps}): {playlistProgress.nextModeName}
+          </Button>
+        )}
         <Button
-          variant="primary"
+          variant={playlistProgress?.nextModeName ? 'secondary' : 'primary'}
           size="lg"
           icon={<RotateCcw className="w-5 h-5" />}
           onClick={onRetry}

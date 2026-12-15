@@ -15,12 +15,18 @@ import { getArenaThemeDefinition } from '../../engine/arenas';
 
 interface ArenaReadyScreenProps {
   config: SessionConfig;
+  playlistStatus?: {
+    name: string;
+    stepIndex: number;
+    totalSteps: number;
+  } | null;
   onStartSession: () => void;
   onBackToDashboard: () => void;
 }
 
 export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
   config,
+  playlistStatus = null,
   onStartSession,
   onBackToDashboard,
 }) => {
@@ -60,9 +66,21 @@ export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
           />
         </div>
         <div>
-          <Badge variant="cyan" size="md" pulse>
-            {categoryDef.label} &bull; {modeDef.difficulty}
-          </Badge>
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            <Badge variant="cyan" size="md" pulse>
+              {categoryDef.label} &bull; {(config.difficulty ?? 'standard').toUpperCase()}
+            </Badge>
+            {config.isBenchmark && (
+              <Badge variant="amber" size="md">
+                60S BENCHMARK
+              </Badge>
+            )}
+            {playlistStatus && (
+              <Badge variant="emerald" size="md">
+                {playlistStatus.name} • STEP {playlistStatus.stepIndex + 1}/{playlistStatus.totalSteps}
+              </Badge>
+            )}
+          </div>
           <h1 className="mt-2 text-3xl sm:text-4xl font-display font-extrabold uppercase tracking-wide title-cyan-chrome">
             {modeDef.name}
           </h1>
