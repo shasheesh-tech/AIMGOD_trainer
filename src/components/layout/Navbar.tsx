@@ -26,12 +26,12 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-lab-rule bg-[#0B0B0B]/92 backdrop-blur-md">
-      <div className="max-w-[1440px] min-[1800px]:max-w-[1640px] min-[2300px]:max-w-[1780px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div className="max-w-[1440px] min-[1800px]:max-w-[1640px] min-[2300px]:max-w-[1780px] mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
         {/* Preserved Brand / Logo */}
         <button
           type="button"
           onClick={() => onNavigate('dashboard')}
-          className="flex items-center cursor-pointer group select-none text-left console-focus rounded-sm"
+          className="flex items-center cursor-pointer group select-none text-left console-focus rounded-sm min-w-0 shrink"
         >
           <AimGodLogo size="sm" subtitle="3D PRECISION PLATFORM" />
         </button>
@@ -70,7 +70,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
 
         {/* User Auth Info & Screen Quick Links */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           {user.isLoggedIn ? (
             <div className="flex items-center gap-2.5 bg-lab-recess border border-lab-rule rounded-sm py-1 px-3">
               <div className="w-1.5 h-1.5 rounded-full bg-console-cyan" />
@@ -118,7 +118,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('auth')}
-            className="p-2 rounded-sm bg-lab-recess hover:bg-lab-chassis border border-lab-rule hover:border-lab-bevel text-lab-ink hover:text-lab-peak transition-colors cursor-pointer console-focus"
+            className={`p-2 rounded-sm bg-lab-recess hover:bg-lab-chassis border border-lab-rule hover:border-lab-bevel text-lab-ink hover:text-lab-peak transition-colors cursor-pointer console-focus ${
+              user.isLoggedIn ? 'inline-flex' : 'hidden sm:inline-flex'
+            }`}
             title="Open Operative Authentication Terminal"
             aria-label="Open Operative Authentication Terminal"
           >
@@ -128,7 +130,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Mobile nav bar */}
-      <div className="md:hidden flex items-center justify-around py-2 border-t border-lab-rule bg-[#0B0B0B]/95 px-2 overflow-x-auto">
+      <div className="md:hidden grid grid-cols-4 gap-1 py-2 border-t border-lab-rule bg-[#0B0B0B]/95 px-2">
         {navItems.map((item) => {
           const isActive =
             currentScreen === item.screen ||
@@ -138,14 +140,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               key={item.screen}
               type="button"
               onClick={() => onNavigate(item.screen)}
-              className={`group tactile-press flex items-center gap-1.5 px-3 py-1 rounded-sm text-[11px] font-mono uppercase tracking-wider console-focus ${
+              className={`group tactile-press flex items-center justify-center gap-1 px-1 py-1.5 rounded-sm text-[10px] font-mono uppercase tracking-normal console-focus min-w-0 ${
                 isActive ? 'text-lab-peak bg-lab-chassis border border-lab-bevel font-semibold' : 'text-lab-label'
               }`}
             >
-              <span className={`inline-flex ${isActive ? 'text-console-cyan' : ''}`}>
+              <span className={`inline-flex shrink-0 ${isActive ? 'text-console-cyan' : ''}`}>
                 {item.icon}
               </span>
-              <span>{item.label}</span>
+              <span className="truncate">{item.label}</span>
             </button>
           );
         })}

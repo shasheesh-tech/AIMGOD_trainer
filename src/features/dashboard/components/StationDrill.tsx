@@ -342,7 +342,7 @@ export const StationDrill: React.FC<StationDrillProps> = ({
                     }`}
                   >
                     <div className="space-y-2.5">
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1.5">
                         <div className="flex items-start gap-2.5 min-w-0">
                           <span
                             className={`mt-0.5 p-1.5 rounded-sm border shrink-0 transition-colors ${
@@ -353,7 +353,7 @@ export const StationDrill: React.FC<StationDrillProps> = ({
                           >
                             <ModeIcon id={mode.id} />
                           </span>
-                          <span className="font-display font-bold text-sm uppercase tracking-wide text-lab-peak leading-snug">
+                          <span className="font-display font-bold text-sm uppercase tracking-wide text-lab-peak leading-snug break-words">
                             {mode.name}
                           </span>
                         </div>
