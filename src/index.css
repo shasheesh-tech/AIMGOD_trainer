@@ -5,6 +5,7 @@
 @layer base {
   :root {
     color-scheme: dark;
+    /* Strictly neutral structural ladder */
     --console-base: #0B0B0B;
     --console-panel: #1A1A1A;
     --console-raised: #333333;
@@ -12,6 +13,36 @@
     --console-text: #D9D9D9;
     --console-bright: #FFFFFF;
     --console-cyan: #00F0FF;
+
+    --lab-void: #0B0B0B;
+    --lab-recess: #121212;
+    --lab-chassis: #1A1A1A;
+    --lab-rule: #262626;
+    --lab-bevel: #333333;
+    --lab-muted: #6B6B6B;
+    --lab-label: #A3A3A3;
+    --lab-ink: #D9D9D9;
+    --lab-peak: #FFFFFF;
+
+    /* Pre-tinted translucent neutral fills (no backdrop-blur over animating canvas) */
+    --lab-surface-panel: rgba(20, 20, 20, 0.90);
+    --lab-surface-card: rgba(24, 24, 24, 0.88);
+    --lab-surface-recess: rgba(12, 12, 12, 0.94);
+
+    /* Unified semantic indicator tokens (WCAG AA compliant on dark surfaces) */
+    --signal-ok: #2EE59D;
+    --signal-ok-dim: rgba(46, 229, 157, 0.14);
+    --signal-ok-border: rgba(46, 229, 157, 0.36);
+    --signal-warn: #F5B041;
+    --signal-warn-dim: rgba(245, 176, 65, 0.14);
+    --signal-warn-border: rgba(245, 176, 65, 0.38);
+    --signal-danger: #FF5C7A;
+    --signal-danger-dim: rgba(255, 92, 122, 0.14);
+    --signal-danger-border: rgba(255, 92, 122, 0.38);
+
+    /* Consistent key-light & motion curves */
+    --lab-ease-lock: cubic-bezier(0.16, 1, 0.3, 1);
+    --lab-noise-svg: url("data:image/svg+xml,%3Csvg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.028'/%3E%3C/svg%3E");
   }
 
   html {
@@ -20,90 +51,185 @@
   }
 
   body {
-    background-color: var(--console-base);
-    color: var(--console-text);
+    background-color: var(--lab-void);
+    color: var(--lab-ink);
+    font-family: 'Inter', system-ui, sans-serif;
   }
 }
 
 @layer components {
-  /* Monochrome layered Mission Console surfaces (frosted translucency lets cyan/emerald wave glow read through) */
+  /* Pre-tinted neutral machined surfaces (top-left key light highlight, zero cool tint, no canvas blur) */
   .console-panel {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0) 38%),
-      rgba(20, 22, 26, 0.78);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    border: 1px solid #333333;
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 42%),
+      var(--lab-surface-panel);
+    border: 1px solid var(--lab-bevel);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 12px 32px rgba(0, 0, 0, 0.55);
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      inset 1px 0 0 rgba(255, 255, 255, 0.03),
+      0 14px 36px rgba(0, 0, 0, 0.52);
   }
 
   .console-card {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0) 45%),
-      rgba(22, 24, 28, 0.82);
-    border: 1px solid #333333;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0) 48%),
+      var(--lab-surface-card);
+    border: 1px solid var(--lab-rule);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
 
   .console-card-selected {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.015) 55%),
-      rgba(24, 26, 30, 0.90);
-    border: 1px solid #FFFFFF;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.06) 0%, rgba(0, 240, 255, 0.025) 55%, rgba(255, 255, 255, 0) 100%),
+      rgba(26, 26, 26, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.88);
     box-shadow:
-      inset 0 0 20px rgba(255, 255, 255, 0.05),
       inset 0 1px 0 rgba(255, 255, 255, 0.14),
-      0 8px 24px rgba(0, 0, 0, 0.55);
+      0 8px 24px rgba(0, 0, 0, 0.52);
   }
 
   .console-well {
-    background-color: #0B0B0B;
-    border: 1px solid #333333;
+    background-color: var(--lab-surface-recess);
+    border: 1px solid var(--lab-rule);
     box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.65);
   }
 
   .console-cta-primary {
     background-color: #FFFFFF;
     color: #0B0B0B;
-    border: 1px solid rgba(255, 255, 255, 0.9);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
-    transition: background-color 150ms ease, box-shadow 180ms ease, transform 120ms ease;
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 8px 24px rgba(0, 0, 0, 0.55);
+    transition:
+      background-color 180ms var(--lab-ease-lock),
+      box-shadow 220ms var(--lab-ease-lock),
+      transform 150ms var(--lab-ease-lock);
   }
 
   .console-cta-primary:hover {
-    background-color: #FFFFFF;
+    background-color: #F4F4F4;
     box-shadow:
-      0 0 22px rgba(0, 240, 255, 0.35),
+      0 0 0 1px rgba(0, 240, 255, 0.55),
       0 10px 28px rgba(0, 0, 0, 0.65);
   }
 
-  /* Subtle tactical corner ticks for unified pro-lab framing */
-  .lab-panel {
+  /* Ornament hierarchy: full registration brackets on HERO panels ONLY */
+  .lab-hero-frame {
     position: relative;
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0) 44%),
+      var(--lab-surface-panel);
+    border: 1px solid var(--lab-bevel);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      inset 1px 0 0 rgba(255, 255, 255, 0.03),
+      0 16px 40px rgba(0, 0, 0, 0.55);
   }
 
-  .lab-panel::before,
-  .lab-panel::after {
+  .lab-hero-frame::before,
+  .lab-hero-frame::after {
     content: "";
     position: absolute;
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
     pointer-events: none;
-    border-color: rgba(255, 255, 255, 0.24);
+    border-color: rgba(255, 255, 255, 0.45);
     border-style: solid;
+    z-index: 2;
   }
 
-  .lab-panel::before {
+  .lab-hero-frame::before {
     top: -1px;
     left: -1px;
     border-width: 1.5px 0 0 1.5px;
-    border-top-left-radius: 6px;
+    border-top-left-radius: 3px;
   }
 
-  .lab-panel::after {
+  .lab-hero-frame::after {
     bottom: -1px;
     right: -1px;
     border-width: 0 1.5px 1.5px 0;
-    border-bottom-right-radius: 6px;
+    border-bottom-right-radius: 3px;
+  }
+
+  /* Secondary panels: clean neutral hairline frames (no corner brackets) */
+  .lab-surface-hairline {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.025) 0%, rgba(255, 255, 255, 0) 45%),
+      var(--lab-surface-card);
+    border: 1px solid var(--lab-rule);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  /* Subtle machined tick ruler reserved for key headers only */
+  .lab-header-ruler {
+    position: relative;
+  }
+
+  .lab-header-ruler::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 4px;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.18) 0 1px,
+      transparent 1px 24px
+    );
+    opacity: 0.6;
+  }
+
+  /* Corner lock-on brackets ONLY (no crosshair glyph on selections) */
+  .lock-on-card {
+    position: relative;
+  }
+
+  .lock-on-card::before,
+  .lock-on-card::after {
+    content: "";
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    pointer-events: none;
+    border-style: solid;
+    border-color: var(--console-cyan);
+    opacity: 0;
+    transition:
+      opacity 180ms var(--lab-ease-lock),
+      transform 220ms var(--lab-ease-lock);
+    z-index: 2;
+  }
+
+  .lock-on-card::before {
+    top: -1px;
+    left: -1px;
+    border-width: 1.5px 0 0 1.5px;
+    transform: translate(-3px, -3px);
+  }
+
+  .lock-on-card::after {
+    bottom: -1px;
+    right: -1px;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translate(3px, 3px);
+  }
+
+  .lock-on-card[data-selected="true"]::before,
+  .lock-on-card[aria-pressed="true"]::before,
+  .lock-on-card[aria-selected="true"]::before {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+
+  .lock-on-card[data-selected="true"]::after,
+  .lock-on-card[aria-pressed="true"]::after,
+  .lock-on-card[aria-selected="true"]::after {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+
+  /* Subtle corner ticks retained only as quiet alias for existing auth/legacy callers */
+  .lab-panel {
+    position: relative;
   }
 }
 
@@ -507,6 +633,10 @@
   .symbol-orbit-slow {
     transform: none !important;
     animation: none !important;
+  }
+  .lock-on-card::before,
+  .lock-on-card::after {
+    transition: none !important;
   }
   .sheen-sweep::after {
     display: none !important;

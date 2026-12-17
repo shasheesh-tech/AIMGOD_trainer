@@ -194,4 +194,13 @@ export const METRIC_DEFINITIONS: Record<string, MetricDefinitionMeta> = {
     minSampleCount: 2,
     definition: 'Shot accuracy while threats are close to breaching or target lifetime is under 50%.',
   },
+  meanTimeToKillLegacy: {
+    id: 'meanTimeToKillLegacy',
+    label: 'Mean time to kill',
+    unit: 'ms',
+    higherIsBetter: false,
+    minSampleCount: 1,
+    definition:
+      'Mean elapsed time from target spawn to elimination across recorded runs (stored in session summary). Unlike Move Reaction (initial pointer onset) or Acquisition Time (first hitbox entry) on Results, this reflects full spawn-to-kill completion time.',
+  },
 };

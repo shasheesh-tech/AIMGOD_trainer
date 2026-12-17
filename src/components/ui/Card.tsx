@@ -25,15 +25,15 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   const surfaceClass =
     surface === 'solid'
-      ? 'console-panel backdrop-blur-md'
-      : 'bg-[#1A1A1A]/78 backdrop-blur-[3px]';
+      ? 'console-panel'
+      : 'lab-surface-hairline';
 
   return (
     <div
-      className={`lab-panel relative rounded-lg ${surfaceClass} border transition-colors duration-150 flex flex-col ${
+      className={`relative rounded-md ${surfaceClass} transition-colors duration-150 flex flex-col ${
         glow
           ? 'border-console-muted'
-          : 'border-console-raised hover:border-console-muted/80'
+          : 'hover:border-lab-bevel'
       } ${className}`}
     >
       {(title || subtitle || badge || icon || headerAction) && (

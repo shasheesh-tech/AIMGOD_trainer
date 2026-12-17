@@ -16,29 +16,29 @@ export const Badge: React.FC<BadgeProps> = ({
   className = '',
 }) => {
   const sizeStyles = {
-    sm: 'text-[10px] px-2 py-0.5 tracking-wider',
+    sm: 'text-[11px] px-2.5 py-0.5 tracking-wider',
     md: 'text-[11px] px-2.5 py-0.5 tracking-widest',
   };
 
   const variantStyles = {
-    cyan: 'bg-console-panel text-console-text border border-console-raised',
-    amber: 'bg-brand-amber/10 text-brand-amber border border-brand-amber/30',
-    emerald: 'bg-brand-emerald/10 text-brand-emerald border border-brand-emerald/30',
-    rose: 'bg-brand-rose/10 text-brand-rose border border-brand-rose/30',
-    neutral: 'bg-console-base text-console-bright border border-console-raised',
+    cyan: 'bg-lab-recess text-console-cyan border border-console-cyan/40',
+    amber: 'bg-signal-warn-dim text-signal-warn border border-[var(--signal-warn-border)]',
+    emerald: 'bg-signal-ok-dim text-signal-ok border border-[var(--signal-ok-border)]',
+    rose: 'bg-signal-danger-dim text-signal-danger border border-[var(--signal-danger-border)]',
+    neutral: 'bg-lab-void text-lab-ink border border-lab-bevel',
   };
 
   const dotStyles = {
     cyan: 'bg-console-cyan',
-    amber: 'bg-brand-amber',
-    emerald: 'bg-brand-emerald',
-    rose: 'bg-brand-rose',
-    neutral: 'bg-console-text',
+    amber: 'bg-signal-warn',
+    emerald: 'bg-signal-ok',
+    rose: 'bg-signal-danger',
+    neutral: 'bg-lab-ink',
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 font-mono uppercase font-semibold rounded-full border backdrop-blur-sm ${sizeStyles[size]} ${variantStyles[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 font-mono uppercase font-semibold rounded-sm border ${sizeStyles[size]} ${variantStyles[variant]} ${className}`}
     >
       {pulse && (
         <span className="relative flex h-1.5 w-1.5">
