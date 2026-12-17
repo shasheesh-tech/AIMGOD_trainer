@@ -560,7 +560,7 @@ export const App: React.FC = () => {
           onToggleAuth={handleToggleAuth}
         />
 
-        <Shell>
+        <Shell screen={currentScreen}>
           {currentScreen === 'dashboard' && (
             <DashboardScreen
               config={sessionConfig}
