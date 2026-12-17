@@ -2,6 +2,8 @@ import React from 'react';
 import { SessionConfig } from '../../../types';
 import { WEAPON_LIST, getWeaponDefinition } from '../../../engine/weapons';
 import { WeaponPreview, WeaponSilhouette } from '../../arena/WeaponPreview';
+import { InstrumentPanel } from '../../../components/ui/InstrumentPanel';
+import { BracketChip } from '../../../components/ui/BracketChip';
 import { StationHeader } from './StationHeader';
 
 interface StationArmoryProps {
@@ -10,9 +12,8 @@ interface StationArmoryProps {
 }
 
 /**
- * Station 02 — Armory & Weapon Loadout.
- * Preserves the exact GLB WeaponPreview, 4 weapon cards, synergy/equipped badges,
- * silhouettes, and suggested-drill metadata inside the unified Mission Console frame.
+ * Station 02 — Armory & Weapon Loadout Hangar.
+ * Full-height lit 3D Hangar inspection stage paired with an equal-height 2x2 weapon selector grid.
  */
 export const StationArmory: React.FC<StationArmoryProps> = ({
   config,
@@ -21,36 +22,33 @@ export const StationArmory: React.FC<StationArmoryProps> = ({
   const activeWeaponDef = getWeaponDefinition(config.weapon);
 
   return (
-    <div className="lab-panel console-panel rounded-lg overflow-hidden">
+    <InstrumentPanel variant="surface" className="overflow-hidden">
       <StationHeader
         eyebrow="02 / ARMORY & WEAPON LOADOUT"
-        title="Weapon Loadout & 3D Inspection"
-        titleClassName="title-cyan-chrome"
-        description="Equip your first-person viewmodel & tactical rig — mode selection always remains open."
+        title="Weapon Loadout & Hangar Inspection"
+        description="Inspect your first-person 3D weapon rig — any weapon can be equipped on any drill."
         statusLabel="EQUIPPED"
         statusValue={activeWeaponDef.shortName}
       />
 
       <div className="p-5">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          {/* Left 5 Cols: Preserved Interactive 3D Weapon GLB Stage */}
-          <div className="lg:col-span-5 flex flex-col justify-center gap-2.5">
+          {/* Left 6 Cols: Lit Studio Hangar Stage filling height cleanly */}
+          <div className="lg:col-span-6 flex flex-col gap-3">
             <WeaponPreview
               weaponId={config.weapon}
-              className="w-full aspect-[16/11] min-h-[250px] max-h-[360px]"
+              className="w-full flex-1 min-h-[320px] lg:min-h-[390px]"
             />
-            <div className="px-3.5 py-2.5 rounded-md console-well flex items-center justify-between gap-3 text-[11px] font-mono">
-              <span className="text-console-text/85 truncate">
+            <div className="px-4 py-3 rounded-sm console-well flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+              <span className="text-lab-ink">
                 {activeWeaponDef.assetNote}
               </span>
-              <span className="text-console-bright uppercase shrink-0">
-                {activeWeaponDef.category}
-              </span>
+              <BracketChip tone="neutral">{activeWeaponDef.category}</BracketChip>
             </div>
           </div>
 
-          {/* Right 7 Cols: Preserved 4 Weapon Cards */}
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {/* Right 6 Cols: 2x2 Equal-Height Weapon Selector Cards */}
+          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-stretch">
             {WEAPON_LIST.map((w) => {
               const selected = activeWeaponDef.id === w.id;
               const isRecommended = w.recommendedModes.includes(config.mode);
@@ -61,54 +59,46 @@ export const StationArmory: React.FC<StationArmoryProps> = ({
                   type="button"
                   onClick={() => onUpdateConfig({ weapon: w.id })}
                   aria-pressed={selected}
-                  className={`group interactive-tile text-left p-3.5 rounded-lg flex flex-col justify-between gap-2.5 cursor-pointer console-focus ${
+                  className={`group lock-on-card interactive-tile h-full text-left p-4 rounded-md flex flex-col justify-between gap-3 cursor-pointer console-focus ${
                     selected
-                      ? 'console-card-selected shadow-[0_0_22px_rgba(0,240,255,0.14)]'
-                      : 'console-card hover:border-console-muted'
+                      ? 'console-card-selected'
+                      : 'console-card hover:border-lab-bevel'
                   }`}
                 >
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="text-[10px] font-mono uppercase tracking-widest text-console-text/75">
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-mono uppercase tracking-wider text-lab-label">
                           {w.category}
                         </div>
-                        <div
-                          className={`font-display font-bold text-sm uppercase tracking-wide ${
-                            selected ? 'title-cyan-chrome' : 'title-chrome'
-                          }`}
-                        >
+                        <div className="font-display font-bold text-sm uppercase tracking-wide text-lab-peak mt-0.5 leading-snug">
                           {w.name}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {isRecommended && (
-                          <span className="px-1.5 py-0.5 rounded bg-console-base border border-console-cyan/35 text-[9px] font-mono uppercase text-console-cyan">
-                            SYNERGY
-                          </span>
-                        )}
+                      <div className="flex flex-col items-end gap-1 shrink-0">
                         {selected && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-console-bright text-console-base font-mono font-bold text-[9px] uppercase shadow-[0_0_12px_rgba(0,240,255,0.3)]">
-                            <span className="w-1.5 h-1.5 rounded-full bg-console-cyan animate-pulse" />
-                            EQUIPPED
-                          </span>
+                          <BracketChip tone="cyan" dot>
+                            Equipped
+                          </BracketChip>
+                        )}
+                        {isRecommended && (
+                          <BracketChip tone="ok">Synergy</BracketChip>
                         )}
                       </div>
                     </div>
 
-                    <div className="h-12 rounded-md console-well flex items-center justify-center overflow-hidden">
+                    <div className="h-14 rounded-sm console-well flex items-center justify-center overflow-hidden">
                       <WeaponSilhouette weaponId={w.id} active={selected} />
                     </div>
-
-                    <p className="text-xs leading-relaxed text-console-text/85">
-                      {w.description}
-                    </p>
                   </div>
 
-                  <div className="pt-2 border-t border-console-raised flex items-center justify-between gap-2 text-[10px] font-mono">
-                    <span className="text-console-text/75 uppercase">
-                      SUGGESTED: {w.recommendedLabel}
-                    </span>
+                  <div className="space-y-2">
+                    <p className="text-[13px] font-sans text-lab-ink/85 leading-relaxed">
+                      {w.description}
+                    </p>
+                    <div className="pt-2 border-t border-lab-rule text-[11px] font-mono text-lab-label uppercase tracking-wide">
+                      Suggested: {w.recommendedLabel}
+                    </div>
                   </div>
                 </button>
               );
@@ -116,6 +106,6 @@ export const StationArmory: React.FC<StationArmoryProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </InstrumentPanel>
   );
 };

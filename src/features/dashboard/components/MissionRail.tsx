@@ -18,6 +18,7 @@ import { getArenaThemeDefinition } from '../../../engine/arenas';
 import { CrosshairPreview, getCrosshairLabel } from '../../../utils/crosshair';
 import { InteractiveParticleObject } from '../../../components/three/InteractiveParticleObject';
 import { Button } from '../../../components/ui/Button';
+import { BracketChip } from '../../../components/ui/BracketChip';
 
 export type DashboardStationId = 'drill' | 'armory' | 'range';
 
@@ -59,8 +60,7 @@ function getCategoryMetricsList(cat: TrainingCategory): string[] {
 
 /**
  * Sticky Mission Command Rail:
- * - Desktop (>=1280px): 360px sticky right column with scrollable interior & pinned CTA.
- * - Tablet/Mobile (<1280px): compact top summary band + sticky bottom action bar.
+ * Hero registration brackets framing live loadout, 3D optic stage, duration, and primary CTA.
  */
 export const MissionRail: React.FC<MissionRailProps> = ({
   config,
@@ -80,7 +80,6 @@ export const MissionRail: React.FC<MissionRailProps> = ({
 
   const [telemetryOpen, setTelemetryOpen] = useState(false);
 
-  // Subtle ~340ms pulse per row when its underlying value updates
   type RailRowKey = 'drill' | 'weapon' | 'env' | 'reticle';
   const [pulseKey, setPulseKey] = useState<Partial<Record<RailRowKey, number>>>({});
   const prevVals = useRef<Record<RailRowKey, string>>({
@@ -162,34 +161,27 @@ export const MissionRail: React.FC<MissionRailProps> = ({
       {/* ── COMPACT TOP COMMAND BAND FOR <1280px (Tablet & Mobile) ───────── */}
       <section
         aria-label="Mission summary"
-        className="xl:hidden lab-panel console-panel rounded-lg p-4 space-y-3"
+        className="xl:hidden lab-hero-frame rounded-md p-4 space-y-3.5"
       >
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
-          <div className="space-y-1 min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-console-text/80">
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-lab-label">
                 MISSION COMMAND
               </span>
-              <span className="px-2 py-0.5 rounded bg-console-base border border-console-raised text-[10px] font-mono uppercase text-console-text">
-                {categoryDef.label}
-              </span>
-              <span className="px-2 py-0.5 rounded bg-console-base border border-console-raised text-[10px] font-mono uppercase text-console-text">
-                {modeDef.difficulty}
-              </span>
+              <BracketChip tone="neutral">{categoryDef.label}</BracketChip>
+              <BracketChip tone="neutral">{modeDef.difficulty}</BracketChip>
               {activeBestScore !== undefined && (
-                <span className="px-2 py-0.5 rounded bg-console-base border border-console-bright/50 text-[10px] font-mono uppercase text-console-bright">
-                  PB {activeBestScore.toLocaleString()}
-                </span>
+                <BracketChip tone="ok">PB {activeBestScore.toLocaleString()}</BracketChip>
               )}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-display font-extrabold uppercase tracking-wide title-cyan-chrome truncate">
+            <h1 className="text-2xl sm:text-3xl font-display font-bold uppercase tracking-wide text-lab-peak">
               {modeDef.name}
             </h1>
-            <p className="text-xs text-console-text/85 line-clamp-2">{modeDef.objective}</p>
+            <p className="text-[13px] font-sans text-lab-ink/85 line-clamp-2">{modeDef.objective}</p>
           </div>
 
-          {/* Duration quick pills on compact top band */}
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             {DURATION_OPTIONS.map((d) => {
               const sel = config.duration === d.value;
               return (
@@ -197,10 +189,11 @@ export const MissionRail: React.FC<MissionRailProps> = ({
                   key={d.value}
                   type="button"
                   onClick={() => onUpdateConfig({ duration: d.value })}
-                  className={`tactile-press px-2 py-1 rounded text-[10px] font-mono uppercase border cursor-pointer console-focus ${
+                  aria-pressed={sel}
+                  className={`lock-on-card tactile-press px-2.5 py-1.5 rounded-sm text-[11px] font-mono uppercase border cursor-pointer console-focus ${
                     sel
-                      ? 'bg-console-raised border-console-bright text-console-bright font-bold shadow-[0_0_12px_rgba(0,240,255,0.18)]'
-                      : 'bg-console-base border-console-raised text-console-text hover:border-console-muted'
+                      ? 'bg-lab-chassis border-lab-peak text-lab-peak font-semibold'
+                      : 'bg-lab-void border-lab-rule text-lab-label hover:text-lab-peak hover:border-lab-bevel'
                   }`}
                 >
                   {d.label}
@@ -210,22 +203,21 @@ export const MissionRail: React.FC<MissionRailProps> = ({
           </div>
         </div>
 
-        {/* 4 compact loadout summary chips */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {loadoutRows.map((row) => (
             <button
               key={`${row.id}-${pulseKey[row.id] ?? 0}`}
               type="button"
               onClick={row.onClick}
-              className={`group interactive-tile px-2.5 py-2 rounded console-well hover:border-console-muted text-left cursor-pointer console-focus ${
+              className={`group px-3 py-2 rounded-sm console-well hover:border-lab-bevel text-left cursor-pointer console-focus ${
                 pulseKey[row.id] ? 'animate-rail-pulse' : ''
               }`}
             >
-              <div className="text-[9px] font-mono uppercase tracking-widest text-console-text/75">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-lab-label">
                 {row.label}
               </div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-display font-bold uppercase text-console-bright truncate">
-                <span className="symbol-interactive inline-flex shrink-0">{row.prefix}</span>
+              <div className="mt-0.5 flex items-center gap-1.5 text-xs font-mono font-semibold text-lab-peak truncate">
+                <span className="inline-flex shrink-0">{row.prefix}</span>
                 <span className="truncate">{row.value}</span>
               </div>
             </button>
@@ -236,90 +228,83 @@ export const MissionRail: React.FC<MissionRailProps> = ({
       {/* ── DESKTOP STICKY RIGHT MISSION RAIL (>=1280px) ─────────────────── */}
       <aside
         aria-label="Mission Command Rail"
-        className="hidden xl:flex xl:w-[360px] shrink-0 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] lab-panel console-panel rounded-lg flex-col overflow-hidden"
+        className="hidden xl:flex xl:w-[368px] min-[1800px]:w-[396px] shrink-0 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] lab-hero-frame rounded-md flex-col overflow-hidden"
       >
-        {/* Independently scrollable interior on short viewports */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3.5">
           {/* Identity & Active Drill */}
-          <div className="space-y-1.5">
+          <div className="space-y-2 pb-2.5 border-b border-lab-rule lab-header-ruler">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-console-cyan/85 flex items-center gap-1.5 font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-console-cyan animate-pulse" />
+              <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-console-cyan flex items-center gap-1.5 font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-console-cyan" />
                 MISSION COMMAND
               </span>
               {activeBestScore !== undefined && (
-                <span className="px-2 py-0.5 rounded bg-console-base border border-console-bright/55 text-[10px] font-mono uppercase title-emerald-chrome font-bold">
-                  PB {activeBestScore.toLocaleString()}
-                </span>
+                <BracketChip tone="ok">PB {activeBestScore.toLocaleString()}</BracketChip>
               )}
             </div>
 
-            <h1 className="text-xl sm:text-2xl font-display font-extrabold uppercase tracking-wide title-cyan-chrome leading-tight">
+            <h1 className="text-xl sm:text-2xl font-display font-bold uppercase tracking-wide text-lab-peak leading-tight">
               {modeDef.name}
             </h1>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="px-2 py-0.5 rounded bg-console-base border border-console-raised text-[10px] font-mono uppercase text-console-text">
-                {categoryDef.label}
-              </span>
-              <span className="px-2 py-0.5 rounded bg-console-base border border-console-raised text-[10px] font-mono uppercase text-console-text">
-                {modeDef.difficulty}
-              </span>
+              <BracketChip tone="neutral">{categoryDef.label}</BracketChip>
+              <BracketChip tone="neutral">{modeDef.difficulty}</BracketChip>
             </div>
 
-            <p className="text-xs text-console-text/85 leading-snug line-clamp-2">
+            <p className="text-[13px] font-sans text-lab-ink/85 leading-snug line-clamp-2">
               {modeDef.objective}
             </p>
           </div>
 
-          {/* Preserved Interactive 3D Optic in Compact 4:3 Well */}
-          <div className="w-full h-28 rounded-md console-well overflow-hidden">
+          {/* Preserved Interactive 3D Optic in Calibrated Optical Well */}
+          <div className="w-full h-32 rounded-sm console-well overflow-hidden">
             <InteractiveParticleObject
               variant="scope"
-              scale={1.02}
+              scale={1.0}
               className="w-full h-full"
               hint="DRAG 3D OPTIC"
             />
           </div>
 
-          {/* LIVE LOADOUT Summary (4 clickable rows with change pulse) */}
+          {/* LIVE LOADOUT Summary */}
           <div className="space-y-1.5">
-            <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-console-text/80 px-0.5">
-              LIVE LOADOUT
+            <div className="text-[11px] font-mono uppercase tracking-[0.18em] text-lab-label px-0.5">
+              Live Loadout
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {loadoutRows.map((row) => (
                 <button
                   key={`${row.id}-${pulseKey[row.id] ?? 0}`}
                   type="button"
                   onClick={row.onClick}
-                  className={`group interactive-tile w-full px-3 py-1.5 rounded-md console-well hover:border-console-muted text-left flex items-center justify-between gap-2 cursor-pointer console-focus ${
+                  className={`group w-full px-3 py-2 rounded-sm console-well hover:border-lab-bevel text-left flex items-center justify-between gap-2 cursor-pointer transition-colors console-focus ${
                     pulseKey[row.id] ? 'animate-rail-pulse' : ''
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="text-[9px] font-mono uppercase tracking-widest text-console-text/75">
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-lab-label">
                       {row.label}
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs font-display font-bold uppercase text-console-bright truncate">
-                      <span className="symbol-interactive inline-flex shrink-0">{row.prefix}</span>
+                    <div className="flex items-center gap-1.5 text-xs font-mono font-semibold text-lab-peak truncate">
+                      <span className="inline-flex shrink-0">{row.prefix}</span>
                       <span className="truncate">{row.value}</span>
                     </div>
                   </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-console-muted group-hover:text-console-cyan group-hover:translate-x-1 transition-all shrink-0" />
+                  <ChevronRight className="w-3.5 h-3.5 text-lab-label group-hover:text-console-cyan group-hover:translate-x-0.5 transition-all shrink-0" />
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Session Block: Duration Selector + Collapsible Telemetry Protocol */}
-          <div className="space-y-2 pt-2 border-t border-console-raised">
+          {/* Session Duration & Telemetry Protocol */}
+          <div className="space-y-2.5 pt-2.5 border-t border-lab-rule">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-console-text/80 flex items-center gap-1.5">
-                <Clock className="w-3 h-3 text-console-cyan/80" />
-                SESSION DURATION
+              <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-lab-label flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-console-cyan" />
+                Session Duration
               </span>
-              <span className="text-[11px] font-mono font-bold text-console-cyan">
+              <span className="text-xs font-mono font-bold text-console-cyan tabular-nums">
                 {config.duration}s
               </span>
             </div>
@@ -332,42 +317,43 @@ export const MissionRail: React.FC<MissionRailProps> = ({
                     key={d.value}
                     type="button"
                     onClick={() => onUpdateConfig({ duration: d.value })}
-                    className={`tactile-press py-1.5 px-0.5 rounded border text-center cursor-pointer console-focus ${
+                    aria-pressed={sel}
+                    className={`lock-on-card tactile-press py-1.5 px-0.5 rounded-sm border text-center cursor-pointer console-focus ${
                       sel
-                        ? 'bg-console-raised/75 border-console-bright text-console-bright shadow-[0_0_12px_rgba(0,240,255,0.2)]'
-                        : 'bg-console-base border-console-raised text-console-text hover:border-console-muted'
+                        ? 'bg-lab-chassis border-lab-peak text-lab-peak font-semibold'
+                        : 'bg-lab-void border-lab-rule text-lab-label hover:text-lab-peak hover:border-lab-bevel'
                     }`}
                   >
-                    <div className="font-mono font-bold text-[10px] tabular-nums">{d.label}</div>
+                    <div className="font-mono text-[11px] tabular-nums">{d.label}</div>
                   </button>
                 );
               })}
             </div>
 
             {/* Collapsible Telemetry Disclosure */}
-            <div className="rounded-md console-well overflow-hidden">
+            <div className="rounded-sm console-well overflow-hidden">
               <button
                 type="button"
                 onClick={() => setTelemetryOpen((v) => !v)}
                 aria-expanded={telemetryOpen}
-                className="w-full px-3 py-2 flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-console-text hover:text-console-bright cursor-pointer console-focus"
+                className="w-full px-3 py-2 flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-lab-label hover:text-lab-peak cursor-pointer console-focus"
               >
                 <span className="flex items-center gap-1.5">
-                  <Shield className="w-3 h-3 text-console-muted" />
-                  TELEMETRY ({categoryDef.label})
+                  <Shield className="w-3.5 h-3.5 text-lab-label" />
+                  Telemetry ({categoryDef.label})
                 </span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-console-muted transition-transform duration-150 ${
+                  className={`w-3.5 h-3.5 text-lab-label transition-transform duration-150 ${
                     telemetryOpen ? 'rotate-180' : ''
                   }`}
                 />
               </button>
               {telemetryOpen && (
-                <div className="px-3 pb-2.5 pt-1 border-t border-console-raised/70 flex flex-wrap gap-1.5">
+                <div className="px-3 pb-2.5 pt-1.5 border-t border-lab-rule flex flex-wrap gap-1.5">
                   {metrics.map((m) => (
                     <span
                       key={m}
-                      className="px-2 py-0.5 rounded bg-console-panel border border-console-raised text-[10px] font-mono text-console-text"
+                      className="px-2 py-0.5 rounded-sm bg-lab-chassis border border-lab-rule text-[11px] font-mono text-lab-ink"
                     >
                       {m}
                     </span>
@@ -378,8 +364,8 @@ export const MissionRail: React.FC<MissionRailProps> = ({
           </div>
         </div>
 
-        {/* Pinned Launch Footer (always visible inside desktop rail) */}
-        <div className="shrink-0 p-4 border-t border-console-raised bg-[#121212] space-y-2">
+        {/* Pinned White Primary Launch CTA */}
+        <div className="shrink-0 p-4 border-t border-lab-rule bg-[#101010] space-y-2">
           <Button
             variant="primary"
             size="lg"
@@ -402,7 +388,7 @@ export const MissionRail: React.FC<MissionRailProps> = ({
       </aside>
 
       {/* ── STICKY BOTTOM ACTION BAR FOR <1280px (Tablet & Mobile) ───────── */}
-      <div className="xl:hidden fixed bottom-0 inset-x-0 z-40 border-t border-console-raised bg-[#0B0B0B]/95 backdrop-blur-md px-4 py-3">
+      <div className="xl:hidden fixed bottom-0 inset-x-0 z-40 border-t border-lab-rule bg-[#0B0B0B]/95 backdrop-blur-md px-4 py-3">
         <div className="max-w-[1440px] mx-auto flex items-center gap-2.5">
           <Button
             variant="secondary"

@@ -11,6 +11,8 @@ import {
 } from '../../../types';
 import { CROSSHAIR_OPTIONS, CrosshairPreview, getCrosshairLabel } from '../../../utils/crosshair';
 import { Button } from '../../../components/ui/Button';
+import { InstrumentPanel } from '../../../components/ui/InstrumentPanel';
+import { StyledTooltip } from '../../../components/ui/StyledTooltip';
 import {
   ARENA_THEMES,
   ArenaViewportPreview,
@@ -38,9 +40,9 @@ const PRESET_SIZES: { id: Exclude<TargetSize, 'custom'>; label: string; desc: st
 ];
 
 /**
- * Station 03 — Range Calibration Bento (Arena Environment, Target Geometry & Scale, Aiming Reticle).
- * 3 balanced columns at >=1440px, 2+1 on medium viewports, 1 col on mobile.
- * Differentiates Arena (16:9 scenic bay) vs Target (calibrated cube well) vs Reticle (tight optical grid).
+ * Station 03 — Range Calibration.
+ * Cinematic Environment showcase with full untruncated 10-range filmstrip, paired below/beside
+ * with dedicated Target Geometry & Aiming Reticle calibration instruments and full labels.
  */
 export const StationRange: React.FC<StationRangeProps> = ({
   config,
@@ -53,34 +55,37 @@ export const StationRange: React.FC<StationRangeProps> = ({
 }) => {
   const activeThemeSpec = getArenaThemeSpec(config.arenaTheme);
   const activeShapeSpec = getTargetShapeSpec(config.targetShape);
+  const activeCrosshair = CROSSHAIR_OPTIONS.find((o) => o.id === config.crosshair);
 
   return (
-    <div className="lab-panel console-panel rounded-lg overflow-hidden">
+    <InstrumentPanel variant="surface" className="overflow-hidden">
       <StationHeader
         eyebrow="03 / RANGE CALIBRATION"
         title="Environment, Target & Aiming Reticle"
-        titleClassName="title-cyan-chrome"
-        description="Configure your 3D arena bay, target shape and virtual scale, and aiming crosshair."
+        description="Select a 3D shooting bay, calibrate target hitbox diameter and geometry, and align your reticle."
         statusLabel="ARENA"
         statusValue={activeThemeSpec.label}
       />
 
-      <div className="p-5">
-        <div className="grid grid-cols-1 md:grid-cols-2 [@media(min-width:1440px)]:grid-cols-3 gap-4 items-stretch">
-          {/* ── COLUMN 1: ARENA ENVIRONMENT (Wide 16:9 Scenic Bay + 10 PNG Tray) ── */}
-          <section
-            aria-label="Arena Environment"
-            className="p-4 rounded-lg console-card flex flex-col justify-between gap-3.5"
-          >
-            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-console-raised">
-              <div>
-                <div className="text-[10px] font-mono uppercase tracking-widest text-console-cyan/80">
-                  3D ENVIRONMENT
-                </div>
-                <h3 className="font-display font-bold text-sm uppercase title-chrome">
-                  Arena Background
-                </h3>
+      <div className="p-5 space-y-5">
+        {/* ── SECTION A: CINEMATIC 3D ENVIRONMENT BAY + FULL-LABEL 10-RANGE FILMSTRIP ── */}
+        <section
+          aria-label="Arena Environment"
+          className="p-4 rounded-md lab-surface-hairline space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-lab-rule">
+            <div>
+              <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-console-cyan">
+                3D Environment
               </div>
+              <h3 className="font-display font-bold text-base uppercase tracking-wide text-lab-peak">
+                Arena Background &amp; Lighting Bay
+              </h3>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="hidden sm:inline text-xs font-mono text-lab-label">
+                {activeThemeSpec.archetypeLabel} &middot; {activeThemeSpec.lightingProfile}
+              </span>
               <Button
                 variant="secondary"
                 size="sm"
@@ -90,38 +95,43 @@ export const StationRange: React.FC<StationRangeProps> = ({
                 {ARENA_THEMES.length} Ranges
               </Button>
             </div>
+          </div>
 
-            <button
-              type="button"
-              onClick={() => onOpenGallery('environment')}
-              className="group relative w-full text-left rounded-md overflow-hidden console-focus cursor-pointer"
-            >
-              <ArenaViewportPreview
-                theme={activeThemeSpec}
-                targetShape={config.targetShape}
-                customTargetUrl={config.customTargetUrl}
-                heightClass="aspect-[16/9]"
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Cinematic Viewport Bay */}
+            <div className="lg:col-span-5">
+              <button
+                type="button"
+                onClick={() => onOpenGallery('environment')}
+                className="group relative w-full h-full min-h-[210px] text-left rounded-md overflow-hidden console-focus cursor-pointer"
               >
-                <div className="pointer-events-none -mt-3 absolute flex items-center justify-center">
-                  <CrosshairPreview style={config.crosshair} size={24} active interactive={false} />
-                </div>
+                <ArenaViewportPreview
+                  theme={activeThemeSpec}
+                  targetShape={config.targetShape}
+                  customTargetUrl={config.customTargetUrl}
+                  heightClass="h-full min-h-[210px]"
+                >
+                  <div className="pointer-events-none -mt-3 absolute flex items-center justify-center">
+                    <CrosshairPreview style={config.crosshair} size={24} active interactive={false} />
+                  </div>
 
-                <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-console-base/88 border border-console-raised backdrop-blur-sm">
-                  <span className="w-1.5 h-1.5 rounded-full bg-console-cyan" />
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-console-bright">
-                    {activeThemeSpec.label}
-                  </span>
-                </div>
+                  <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-lab-void/92 border border-lab-bevel">
+                    <span className="w-1.5 h-1.5 rounded-full bg-console-cyan" />
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-lab-peak">
+                      {activeThemeSpec.label}
+                    </span>
+                  </div>
 
-                <div className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded bg-console-panel/95 border border-console-muted text-[10px] font-mono uppercase tracking-wider text-console-bright group-hover:bg-console-bright group-hover:text-console-base transition-colors flex items-center gap-1">
-                  <span>Full 3D Gallery</span>
-                  <ChevronRight className="w-3 h-3" />
-                </div>
-              </ArenaViewportPreview>
-            </button>
+                  <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-sm bg-lab-chassis/95 border border-lab-bevel text-[11px] font-mono uppercase tracking-wider text-lab-peak group-hover:bg-lab-peak group-hover:text-lab-void transition-colors flex items-center gap-1">
+                    <span>Full 3D Gallery</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </div>
+                </ArenaViewportPreview>
+              </button>
+            </div>
 
-            {/* Preserved 10-theme PNG thumbnail grid */}
-            <div className="grid grid-cols-5 gap-1.5">
+            {/* 10-Theme Selector Strip with FULL UNTRUNCATED Titles */}
+            <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-5 gap-2">
               {ARENA_THEMES.map((t) => {
                 const sel = config.arenaTheme === t.id;
                 return (
@@ -130,52 +140,51 @@ export const StationRange: React.FC<StationRangeProps> = ({
                     type="button"
                     onClick={() => onUpdateConfig({ arenaTheme: t.id })}
                     aria-pressed={sel}
-                    aria-label={t.label}
-                    className={`group interactive-tile rounded border overflow-hidden text-left cursor-pointer flex flex-col console-focus ${
+                    className={`group lock-on-card interactive-tile rounded-sm border overflow-hidden text-left cursor-pointer flex flex-col console-focus ${
                       sel
-                        ? 'border-console-bright ring-1 ring-console-cyan/60 bg-console-panel shadow-[0_0_12px_rgba(0,240,255,0.16)]'
-                        : 'border-console-raised bg-console-base hover:border-console-muted'
+                        ? 'border-lab-peak bg-lab-chassis'
+                        : 'border-lab-rule bg-lab-void hover:border-lab-bevel'
                     }`}
                   >
-                    <div className="relative h-9 w-full overflow-hidden bg-console-base">
+                    <div className="relative h-14 w-full overflow-hidden bg-lab-void">
                       <img
                         src={t.previewPng}
                         alt={t.label}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-150"
                       />
                       {sel && (
-                        <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-console-cyan shadow" />
+                        <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-console-cyan" />
                       )}
                     </div>
-                    <div
-                      className={`px-1 py-0.5 text-[8px] font-mono uppercase truncate ${
-                        sel ? 'text-console-bright font-semibold' : 'text-console-text/80'
-                      }`}
-                    >
-                      {t.label.replace(' Range', '').replace(' Proving Ground', '')}
+                    <div className="p-2 flex-1 flex items-center">
+                      <span
+                        className={`text-[11px] font-sans font-medium leading-tight ${
+                          sel ? 'text-lab-peak font-semibold' : 'text-lab-ink/85'
+                        }`}
+                      >
+                        {t.label}
+                      </span>
                     </div>
                   </button>
                 );
               })}
             </div>
+          </div>
+        </section>
 
-            <div className="text-[11px] font-mono text-console-text/80 pt-1 border-t border-console-raised flex items-center justify-between gap-2">
-              <span className="truncate">{activeThemeSpec.archetypeLabel}</span>
-              <span className="text-console-text shrink-0">{activeThemeSpec.lightingProfile}</span>
-            </div>
-          </section>
-
-          {/* ── COLUMN 2: TARGET GEOMETRY & SCALE ── */}
+        {/* ── SECTION B: CALIBRATION INSTRUMENTS (TARGET GEOMETRY + AIMING RETICLE) ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+          {/* Instrument 1: Target Geometry & Scale */}
           <section
             aria-label="Target Geometry and Scale"
-            className="p-4 rounded-lg console-card flex flex-col justify-between gap-3.5"
+            className="p-4 rounded-md lab-surface-hairline flex flex-col justify-between gap-4"
           >
-            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-console-raised">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-lab-rule">
               <div>
-                <div className="text-[10px] font-mono uppercase tracking-widest text-console-cyan/80">
-                  MESH &amp; SCALE
+                <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-console-cyan">
+                  Mesh &amp; Scale
                 </div>
-                <h3 className="font-display font-bold text-sm uppercase title-chrome">
+                <h3 className="font-display font-bold text-base uppercase tracking-wide text-lab-peak">
                   Target Geometry
                 </h3>
               </div>
@@ -189,13 +198,12 @@ export const StationRange: React.FC<StationRangeProps> = ({
               </Button>
             </div>
 
-            {/* Compact Calibrated Preview + Diameter Controls (vertical-safe for 3-col bento) */}
-            <div className="space-y-2.5">
-              <div className="flex items-stretch gap-2.5">
+            <div className="space-y-3">
+              <div className="flex items-stretch gap-3">
                 <button
                   type="button"
                   onClick={() => onOpenGallery('target')}
-                  className="group interactive-tile w-24 shrink-0 rounded-md console-well hover:border-console-cyan/60 flex flex-col items-center justify-center p-2 cursor-pointer console-focus"
+                  className="group interactive-tile w-28 shrink-0 rounded-sm console-well hover:border-console-cyan/60 flex flex-col items-center justify-center p-2.5 cursor-pointer console-focus"
                 >
                   <div className="w-12 h-12 flex items-center justify-center">
                     <TargetShapePreviewGraphic
@@ -205,22 +213,27 @@ export const StationRange: React.FC<StationRangeProps> = ({
                       active
                     />
                   </div>
-                  <span className="mt-1 font-display font-bold text-[10px] uppercase title-cyan-chrome truncate max-w-full">
+                  <span className="mt-1.5 font-mono font-semibold text-[11px] uppercase text-lab-peak text-center leading-tight">
                     {activeShapeSpec.label}
                   </span>
                 </button>
 
-                <div className="flex-1 min-w-0 p-2.5 rounded-md console-well flex flex-col justify-between gap-2">
+                <div className="flex-1 min-w-0 p-3 rounded-sm console-well flex flex-col justify-between gap-2.5">
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-console-text/80 flex items-center gap-1">
-                      <Maximize2 className="w-3 h-3 text-console-muted shrink-0" /> Diameter
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-lab-label flex items-center gap-1">
+                      <Maximize2 className="w-3.5 h-3.5 text-lab-label shrink-0" />
+                      <span>Diameter</span>
+                      <StyledTooltip
+                        label="Virtual Target Diameter"
+                        content="Controls hitbox diameter inside the 3D arena (1 virtual mm = 0.003 scene units). Also enters Fitts difficulty rating adjustment."
+                      />
                     </span>
-                    <span className="font-mono font-bold text-xs text-console-bright">
+                    <span className="font-mono font-bold text-sm text-lab-peak tabular-nums">
                       {effectiveDiameterMm}mm
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2.5">
                     <input
                       type="range"
                       min={CUSTOM_SIZE_MIN_MM}
@@ -231,16 +244,16 @@ export const StationRange: React.FC<StationRangeProps> = ({
                         onUpdateConfig({ targetSize: 'custom', customSizeMm: Number(e.target.value) })
                       }
                       aria-label="Virtual target diameter"
-                      className="flex-1 min-w-0 h-1.5 rounded-full appearance-none cursor-pointer bg-console-raised [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-console-bright [&::-webkit-slider-thumb]:cursor-pointer console-focus"
+                      className="flex-1 min-w-0 h-1.5 rounded-full appearance-none cursor-pointer bg-lab-bevel [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-lab-peak [&::-webkit-slider-thumb]:cursor-pointer console-focus"
                     />
-                    <span className="text-[10px] font-mono text-console-text/80 tabular-nums shrink-0">
+                    <span className="text-[11px] font-mono text-lab-label tabular-nums shrink-0">
                       {((effectiveDiameterMm / 2) * MM_TO_SCENE).toFixed(2)}u
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-4 gap-2">
                 {PRESET_SIZES.map((s) => {
                   const sel = config.targetSize === s.id;
                   return (
@@ -250,14 +263,15 @@ export const StationRange: React.FC<StationRangeProps> = ({
                       onClick={() =>
                         onUpdateConfig({ targetSize: s.id, customSizeMm: SIZE_PRESETS[s.id] })
                       }
-                      className={`tactile-press py-1.5 px-1 rounded border text-center cursor-pointer console-focus ${
+                      aria-pressed={sel}
+                      className={`lock-on-card tactile-press py-2 px-1.5 rounded-sm border text-center cursor-pointer console-focus ${
                         sel
-                          ? 'bg-console-raised/75 border-console-bright text-console-bright shadow-[0_0_12px_rgba(0,240,255,0.16)]'
-                          : 'bg-console-base border-console-raised text-console-text hover:border-console-muted'
+                          ? 'bg-lab-chassis border-lab-peak text-lab-peak'
+                          : 'bg-lab-void border-lab-rule text-lab-ink hover:border-lab-bevel'
                       }`}
                     >
-                      <div className="font-display font-bold text-[10px] uppercase">{s.label}</div>
-                      <div className="text-[9px] font-mono text-console-text/80">{s.desc}</div>
+                      <div className="font-mono font-semibold text-xs">{s.label}</div>
+                      <div className="text-[11px] font-mono text-lab-label tabular-nums">{s.desc}</div>
                     </button>
                   );
                 })}
@@ -269,20 +283,21 @@ export const StationRange: React.FC<StationRangeProps> = ({
                       customSizeMm: config.customSizeMm ?? CUSTOM_SIZE_DEFAULT_MM,
                     })
                   }
-                  className={`group tactile-press py-1.5 px-1 rounded border text-center cursor-pointer flex flex-col items-center justify-center console-focus ${
+                  aria-pressed={config.targetSize === 'custom'}
+                  className={`group lock-on-card tactile-press py-2 px-1.5 rounded-sm border text-center cursor-pointer flex flex-col items-center justify-center console-focus ${
                     config.targetSize === 'custom'
-                      ? 'bg-console-raised/75 border-console-bright text-console-bright shadow-[0_0_12px_rgba(0,240,255,0.16)]'
-                      : 'bg-console-base border-console-raised text-console-text hover:border-console-muted'
+                      ? 'bg-lab-chassis border-lab-peak text-lab-peak'
+                      : 'bg-lab-void border-lab-rule text-lab-ink hover:border-lab-bevel'
                   }`}
                 >
-                  <Sliders className="symbol-interactive w-2.5 h-2.5 mb-0.5" />
-                  <div className="font-display font-bold text-[10px] uppercase">Custom</div>
+                  <Sliders className="w-3.5 h-3.5 mb-0.5" />
+                  <div className="font-mono font-semibold text-xs">Custom</div>
                 </button>
               </div>
             </div>
 
-            {/* 7 Sample Target Shapes (No floating title tooltips that overlap neighboring controls) */}
-            <div className="grid grid-cols-7 gap-1.5">
+            {/* 7 Sample Target Shapes — full untruncated labels */}
+            <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
               {TARGET_SHAPE_SPECS.map((sp) => {
                 const sel = config.targetShape === sp.id;
                 return (
@@ -292,10 +307,10 @@ export const StationRange: React.FC<StationRangeProps> = ({
                     onClick={() => onUpdateConfig({ targetShape: sp.id })}
                     aria-pressed={sel}
                     aria-label={`${sp.label}: ${sp.desc}`}
-                    className={`group interactive-tile py-2 px-1 rounded border flex flex-col items-center gap-1 cursor-pointer console-focus ${
+                    className={`group lock-on-card interactive-tile py-2 px-1 rounded-sm border flex flex-col items-center gap-1.5 cursor-pointer console-focus ${
                       sel
-                        ? 'bg-console-raised/70 border-console-bright shadow-[0_0_12px_rgba(0,240,255,0.18)]'
-                        : 'bg-console-base border-console-raised hover:border-console-muted'
+                        ? 'bg-lab-chassis border-lab-peak'
+                        : 'bg-lab-void border-lab-rule hover:border-lab-bevel'
                     }`}
                   >
                     <TargetShapePreviewGraphic
@@ -305,8 +320,8 @@ export const StationRange: React.FC<StationRangeProps> = ({
                       active={sel}
                     />
                     <span
-                      className={`text-[9px] font-mono uppercase truncate max-w-full ${
-                        sel ? 'text-console-cyan font-semibold' : 'text-console-text/80'
+                      className={`text-[11px] font-mono leading-tight text-center ${
+                        sel ? 'text-console-cyan font-semibold' : 'text-lab-ink/85'
                       }`}
                     >
                       {sp.id === 'custom' ? 'PNG' : sp.label}
@@ -316,15 +331,14 @@ export const StationRange: React.FC<StationRangeProps> = ({
               })}
             </div>
 
-            {/* Upload PNG Strip + Active Shape Summary */}
-            <div className="pt-2 border-t border-console-raised flex items-center justify-between gap-2">
-              <div className="text-[11px] font-mono text-console-text/85 truncate">
+            <div className="pt-2.5 border-t border-lab-rule flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-sans text-lab-label">
                 {config.targetShape === 'custom'
                   ? customFilePreview
                     ? 'Active: Custom PNG Decal'
                     : 'Upload transparent PNG'
                   : `${activeShapeSpec.label} · ${activeShapeSpec.geometryType}`}
-              </div>
+              </span>
               <label className="cursor-pointer shrink-0">
                 <input
                   type="file"
@@ -332,24 +346,24 @@ export const StationRange: React.FC<StationRangeProps> = ({
                   onChange={onUploadCustomPng}
                   className="hidden"
                 />
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-console-base hover:bg-console-raised border border-console-raised hover:border-console-muted text-[10px] font-mono uppercase text-console-bright transition-colors">
-                  <Upload className="w-3 h-3" /> Upload PNG
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-lab-void hover:bg-lab-chassis border border-lab-rule hover:border-lab-bevel text-[11px] font-mono uppercase text-lab-peak transition-colors">
+                  <Upload className="w-3.5 h-3.5" /> Upload PNG
                 </span>
               </label>
             </div>
           </section>
 
-          {/* ── COLUMN 3: AIMING RETICLE (Optical Calibration Box, distinct from Arena) ── */}
+          {/* Instrument 2: Aiming Reticle */}
           <section
             aria-label="Aiming Reticle"
-            className="md:col-span-2 [@media(min-width:1440px)]:col-span-1 p-4 rounded-lg console-card flex flex-col justify-between gap-3.5"
+            className="p-4 rounded-md lab-surface-hairline flex flex-col justify-between gap-4"
           >
-            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-console-raised">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-lab-rule">
               <div>
-                <div className="text-[10px] font-mono uppercase tracking-widest text-console-cyan/80">
-                  OPTICAL ALIGNMENT
+                <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-console-cyan">
+                  Optical Alignment
                 </div>
-                <h3 className="font-display font-bold text-sm uppercase title-chrome">
+                <h3 className="font-display font-bold text-base uppercase tracking-wide text-lab-peak">
                   Aiming Reticle
                 </h3>
               </div>
@@ -363,45 +377,44 @@ export const StationRange: React.FC<StationRangeProps> = ({
               </Button>
             </div>
 
-            {/* Dedicated Tight Optical Reticle Calibration Scope (Distinct from 16:9 Arena Bay) */}
+            {/* Dedicated Optical Reticle Calibration Scope */}
             <button
               type="button"
               onClick={() => onOpenGallery('crosshair')}
-              className="group interactive-tile relative w-full h-36 rounded-md console-well hover:border-console-cyan/60 overflow-hidden flex items-center justify-center cursor-pointer console-focus"
+              className="group interactive-tile relative w-full h-40 rounded-sm console-well hover:border-console-cyan/60 overflow-hidden flex items-center justify-center cursor-pointer console-focus"
               style={{
                 backgroundImage:
-                  'radial-gradient(circle at center, rgba(0,240,255,0.08) 0%, rgba(11,11,11,0.96) 72%)',
+                  'radial-gradient(circle at center, rgba(0,240,255,0.07) 0%, rgba(12,12,12,0.96) 72%)',
               }}
             >
-              {/* Subtle optical calibration rings */}
               <div
                 aria-hidden="true"
-                className="symbol-orbit-slow absolute w-24 h-24 rounded-full border border-dashed border-console-cyan/35 pointer-events-none"
+                className="symbol-orbit-slow absolute w-24 h-24 rounded-full border border-dashed border-console-cyan/30 pointer-events-none"
               />
               <div
                 aria-hidden="true"
-                className="absolute w-12 h-12 rounded-full border border-console-muted/45 pointer-events-none group-hover:scale-110 transition-transform duration-300"
+                className="absolute w-12 h-12 rounded-full border border-lab-bevel pointer-events-none group-hover:scale-110 transition-transform duration-300"
               />
 
               <div className="relative z-10 flex items-center justify-center">
                 <CrosshairPreview style={config.crosshair} size={52} active />
               </div>
 
-              <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-console-panel/95 border border-console-raised">
-                <span className="w-1.5 h-1.5 rounded-full bg-console-cyan animate-pulse" />
-                <span className="text-[10px] font-mono uppercase text-console-bright">
+              <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm bg-lab-chassis border border-lab-rule">
+                <span className="w-1.5 h-1.5 rounded-full bg-console-cyan" />
+                <span className="text-[11px] font-mono uppercase text-lab-peak">
                   {getCrosshairLabel(config.crosshair)}
                 </span>
               </div>
 
-              <div className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded bg-console-panel/95 border border-console-muted text-[10px] font-mono uppercase tracking-wider text-console-bright group-hover:bg-console-bright group-hover:text-console-base transition-colors flex items-center gap-1">
+              <div className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-sm bg-lab-chassis border border-lab-bevel text-[11px] font-mono uppercase tracking-wider text-lab-peak group-hover:bg-lab-peak group-hover:text-lab-void transition-colors flex items-center gap-1">
                 <span>Reticle Studio</span>
-                <ChevronRight className="w-3 h-3" />
+                <ChevronRight className="w-3.5 h-3.5" />
               </div>
             </button>
 
-            {/* 5 Quick Crosshair Buttons */}
-            <div className="grid grid-cols-5 gap-1.5">
+            {/* 5 Quick Crosshair Buttons — full untruncated labels */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {CROSSHAIR_OPTIONS.map((c) => {
                 const sel = (config.crosshair ?? 'plus') === c.id;
                 return (
@@ -411,16 +424,16 @@ export const StationRange: React.FC<StationRangeProps> = ({
                     onClick={() => onUpdateConfig({ crosshair: c.id })}
                     aria-pressed={sel}
                     aria-label={`${c.label}: ${c.desc}`}
-                    className={`group interactive-tile py-2.5 px-1 rounded border flex flex-col items-center gap-1.5 cursor-pointer console-focus ${
+                    className={`group lock-on-card interactive-tile py-2.5 px-2 rounded-sm border flex flex-col items-center justify-center gap-1.5 cursor-pointer console-focus ${
                       sel
-                        ? 'bg-console-raised/70 border-console-bright shadow-[0_0_12px_rgba(0,240,255,0.18)]'
-                        : 'bg-console-base border-console-raised hover:border-console-muted'
+                        ? 'bg-lab-chassis border-lab-peak'
+                        : 'bg-lab-void border-lab-rule hover:border-lab-bevel'
                     }`}
                   >
                     <CrosshairPreview style={c.id} size={22} active={sel} />
                     <span
-                      className={`text-[9px] font-mono uppercase truncate max-w-full ${
-                        sel ? 'text-console-cyan font-semibold' : 'text-console-text/80'
+                      className={`text-[11px] font-mono leading-tight text-center ${
+                        sel ? 'text-console-cyan font-semibold' : 'text-lab-ink/85'
                       }`}
                     >
                       {c.label}
@@ -430,17 +443,17 @@ export const StationRange: React.FC<StationRangeProps> = ({
               })}
             </div>
 
-            <div className="text-[11px] font-mono text-console-text/80 pt-1 border-t border-console-raised flex items-center justify-between gap-2">
-              <span className="truncate">
-                {CROSSHAIR_OPTIONS.find((o) => o.id === config.crosshair)?.desc ?? 'Center reticle'}
+            <div className="pt-2.5 border-t border-lab-rule flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-sans text-lab-label">
+                {activeCrosshair?.desc ?? 'Precision center aiming reticle'}
               </span>
-              <span className="text-console-text shrink-0 uppercase">
+              <span className="font-mono text-[11px] uppercase text-lab-ink shrink-0">
                 Contrast: {activeThemeSpec.label}
               </span>
             </div>
           </section>
         </div>
       </div>
-    </div>
+    </InstrumentPanel>
   );
 };

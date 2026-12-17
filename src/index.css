@@ -24,6 +24,29 @@
     --lab-ink: #D9D9D9;
     --lab-peak: #FFFFFF;
 
+    /* RGB channel tokens for Tailwind opacity modifiers (e.g. bg-lab-ink/70) */
+    --rgb-console-base: 11 11 11;
+    --rgb-console-panel: 26 26 26;
+    --rgb-console-raised: 51 51 51;
+    --rgb-console-muted: 107 107 107;
+    --rgb-console-text: 217 217 217;
+    --rgb-console-bright: 255 255 255;
+    --rgb-console-cyan: 0 240 255;
+
+    --rgb-lab-void: 11 11 11;
+    --rgb-lab-recess: 18 18 18;
+    --rgb-lab-chassis: 26 26 26;
+    --rgb-lab-rule: 38 38 38;
+    --rgb-lab-bevel: 51 51 51;
+    --rgb-lab-muted: 107 107 107;
+    --rgb-lab-label: 163 163 163;
+    --rgb-lab-ink: 217 217 217;
+    --rgb-lab-peak: 255 255 255;
+
+    --rgb-signal-ok: 46 229 157;
+    --rgb-signal-warn: 245 176 65;
+    --rgb-signal-danger: 255 92 122;
+
     /* Pre-tinted translucent neutral fills (no backdrop-blur over animating canvas) */
     --lab-surface-panel: rgba(20, 20, 20, 0.90);
     --lab-surface-card: rgba(24, 24, 24, 0.88);

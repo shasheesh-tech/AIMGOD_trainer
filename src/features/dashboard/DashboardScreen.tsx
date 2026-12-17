@@ -194,39 +194,39 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                     type="button"
                     onClick={() => setActiveStation(st.id)}
                     onKeyDown={(e) => handleStationTabKeyDown(e, idx)}
-                    className={`group interactive-tile min-w-[165px] sm:min-w-0 shrink-0 px-4 py-3 rounded-lg text-left cursor-pointer flex items-center justify-between gap-3 console-focus ${
+                    className={`group lock-on-card interactive-tile min-w-[175px] sm:min-w-0 shrink-0 px-4 py-3 rounded-md text-left cursor-pointer flex items-center justify-between gap-3 console-focus ${
                       isActive
-                        ? 'console-card-selected shadow-[0_0_20px_rgba(0,240,255,0.14)]'
-                        : 'console-card hover:border-console-muted'
+                        ? 'console-card-selected'
+                        : 'console-card hover:border-lab-bevel'
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span
                           className={`font-mono text-[11px] font-bold transition-colors ${
-                            isActive ? 'text-console-cyan' : 'text-console-text/80 group-hover:text-console-bright'
+                            isActive ? 'text-console-cyan' : 'text-lab-label group-hover:text-lab-peak'
                           }`}
                         >
                           {st.code}
                         </span>
                         <span
-                          className={`font-display font-extrabold text-xs sm:text-sm uppercase tracking-wider ${
-                            isActive ? 'title-cyan-chrome' : 'title-chrome'
+                          className={`font-display font-bold text-xs sm:text-sm uppercase tracking-wider ${
+                            isActive ? 'text-lab-peak' : 'text-lab-ink'
                           }`}
                         >
                           {st.label}
                         </span>
                       </div>
-                      <div className="mt-0.5 text-[11px] font-mono text-console-text/80 uppercase truncate">
+                      <div className="mt-0.5 text-[11px] font-mono text-lab-label truncate">
                         {st.sub}
                       </div>
                     </div>
 
                     <span
-                      className={`symbol-interactive w-2.5 h-2.5 rounded-full shrink-0 transition-all ${
+                      className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
                         isActive
-                          ? 'bg-console-cyan shadow-[0_0_10px_rgba(0,240,255,0.85)] symbol-active-spring'
-                          : 'bg-console-raised group-hover:bg-console-muted'
+                          ? 'bg-console-cyan'
+                          : 'bg-lab-bevel group-hover:bg-lab-muted'
                       }`}
                     />
                   </button>

@@ -25,13 +25,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-console-raised bg-[#0B0B0B]/88 backdrop-blur-md">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        {/* Brand / Logo */}
+    <header className="sticky top-0 z-50 w-full border-b border-lab-rule bg-[#0B0B0B]/92 backdrop-blur-md">
+      <div className="max-w-[1440px] min-[1800px]:max-w-[1640px] min-[2300px]:max-w-[1780px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        {/* Preserved Brand / Logo */}
         <button
           type="button"
           onClick={() => onNavigate('dashboard')}
-          className="flex items-center cursor-pointer group select-none text-left console-focus rounded"
+          className="flex items-center cursor-pointer group select-none text-left console-focus rounded-sm"
         >
           <AimGodLogo size="sm" subtitle="3D PRECISION PLATFORM" />
         </button>
@@ -39,7 +39,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Screen Switcher Navigation */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-1 bg-console-base/80 p-1 rounded border border-console-raised"
+          className="hidden md:flex items-center gap-1 bg-lab-recess p-1 rounded-sm border border-lab-rule"
         >
           {navItems.map((item) => {
             const isActive =
@@ -50,16 +50,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                 key={item.screen}
                 type="button"
                 onClick={() => onNavigate(item.screen)}
-                className={`group tactile-press flex items-center gap-2 px-3.5 py-1.5 rounded-sm text-xs font-display tracking-wider font-semibold uppercase cursor-pointer border console-focus ${
+                aria-current={isActive ? 'page' : undefined}
+                className={`group tactile-press flex items-center gap-2 px-3.5 py-1.5 rounded-sm text-xs font-mono tracking-wider font-semibold uppercase cursor-pointer border console-focus ${
                   isActive
-                    ? 'bg-console-panel text-console-bright border-console-bright shadow-[0_0_16px_rgba(0,240,255,0.12)]'
-                    : 'text-console-text hover:text-console-bright hover:bg-console-raised/45 border-transparent'
+                    ? 'bg-lab-chassis text-lab-peak border-lab-bevel shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'text-lab-label hover:text-lab-peak hover:bg-lab-chassis/50 border-transparent'
                 }`}
               >
                 {isActive && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-console-cyan shrink-0 animate-pulse" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-console-cyan shrink-0" />
                 )}
-                <span className={`symbol-interactive inline-flex ${isActive ? 'text-console-cyan symbol-active-spring' : ''}`}>
+                <span className={`inline-flex ${isActive ? 'text-console-cyan' : 'text-lab-label group-hover:text-lab-ink'}`}>
                   {item.icon}
                 </span>
                 <span>{item.label}</span>
@@ -71,25 +72,25 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* User Auth Info & Screen Quick Links */}
         <div className="flex items-center gap-2.5">
           {user.isLoggedIn ? (
-            <div className="flex items-center gap-2.5 bg-console-panel/90 border border-console-raised rounded py-1 px-3">
-              <div className="w-2 h-2 rounded-full bg-console-cyan" />
+            <div className="flex items-center gap-2.5 bg-lab-recess border border-lab-rule rounded-sm py-1 px-3">
+              <div className="w-1.5 h-1.5 rounded-full bg-console-cyan" />
               <div className="text-left hidden sm:block">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-display font-semibold text-console-bright uppercase tracking-wide">
+                  <span className="text-xs font-mono font-semibold text-lab-peak uppercase tracking-wide">
                     {user.username}
                   </span>
                   {user.authMode === 'demo' && (
-                    <span className="px-1 py-0.2 rounded bg-console-base border border-console-cyan/40 text-[8px] font-mono uppercase text-console-cyan">
+                    <span className="px-1.5 py-0.2 rounded-sm bg-lab-void border border-console-cyan/40 text-[10px] font-mono uppercase text-console-cyan">
                       PREVIEW
                     </span>
                   )}
                   {user.authMode === 'supabase' && (
-                    <span className="px-1 py-0.2 rounded bg-console-base border border-console-cyan/50 text-[8px] font-mono uppercase text-console-cyan">
+                    <span className="px-1.5 py-0.2 rounded-sm bg-lab-void border border-console-cyan/50 text-[10px] font-mono uppercase text-console-cyan">
                       CLOUD
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] font-mono text-console-text/80 block -mt-0.5">
+                <span className="text-[11px] font-mono text-lab-label block -mt-0.5 tabular-nums">
                   {user.authMode === 'supabase' ? `CLOUD // #${user.id.substring(0, 6)}` : `ID: #${user.id.substring(0, 6)}`}
                 </span>
               </div>
@@ -97,7 +98,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={onToggleAuth}
                 title="Sign out to Guest mode"
-                className="text-[11px] text-console-text hover:text-console-bright font-mono underline underline-offset-4 ml-1 cursor-pointer console-focus rounded"
+                className="text-[11px] text-lab-ink hover:text-lab-peak font-mono underline underline-offset-4 ml-1 cursor-pointer console-focus rounded-sm"
               >
                 Sign Out
               </button>
@@ -117,30 +118,31 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('auth')}
-            className="p-1.5 rounded bg-console-panel hover:bg-console-raised/70 border border-console-raised hover:border-console-muted text-console-text hover:text-console-bright transition-colors cursor-pointer console-focus"
+            className="p-2 rounded-sm bg-lab-recess hover:bg-lab-chassis border border-lab-rule hover:border-lab-bevel text-lab-ink hover:text-lab-peak transition-colors cursor-pointer console-focus"
             title="Open Operative Authentication Terminal"
+            aria-label="Open Operative Authentication Terminal"
           >
-            <UserCheck className={`w-4 h-4 ${user.isLoggedIn ? 'text-console-cyan' : 'text-console-muted'}`} />
+            <UserCheck className={`w-4 h-4 ${user.isLoggedIn ? 'text-console-cyan' : 'text-lab-label'}`} />
           </button>
         </div>
       </div>
 
       {/* Mobile nav bar */}
-      <div className="md:hidden flex items-center justify-around py-2 border-t border-console-raised bg-[#0B0B0B]/95 px-2 overflow-x-auto">
+      <div className="md:hidden flex items-center justify-around py-2 border-t border-lab-rule bg-[#0B0B0B]/95 px-2 overflow-x-auto">
         {navItems.map((item) => {
           const isActive =
-              currentScreen === item.screen ||
-              (item.screen === 'arena' && currentScreen === 'arena_ready');
+            currentScreen === item.screen ||
+            (item.screen === 'arena' && currentScreen === 'arena_ready');
           return (
             <button
               key={item.screen}
               type="button"
               onClick={() => onNavigate(item.screen)}
-              className={`group tactile-press flex items-center gap-1.5 px-3 py-1 rounded text-[11px] font-display uppercase tracking-wider console-focus ${
-                isActive ? 'text-console-bright bg-console-panel border border-console-bright font-bold shadow-[0_0_12px_rgba(0,240,255,0.14)]' : 'text-console-text'
+              className={`group tactile-press flex items-center gap-1.5 px-3 py-1 rounded-sm text-[11px] font-mono uppercase tracking-wider console-focus ${
+                isActive ? 'text-lab-peak bg-lab-chassis border border-lab-bevel font-semibold' : 'text-lab-label'
               }`}
             >
-              <span className={`symbol-interactive inline-flex ${isActive ? 'text-console-cyan' : ''}`}>
+              <span className={`inline-flex ${isActive ? 'text-console-cyan' : ''}`}>
                 {item.icon}
               </span>
               <span>{item.label}</span>

@@ -49,21 +49,26 @@ const PreviewStage: React.FC<{
 
   return (
     <>
-      {/* Studio key + crisp backlight rim illumination so gun silhouette separates cleanly */}
-      <hemisphereLight args={['#e2e8f0', '#1e293b', 0.95]} />
-      <ambientLight intensity={0.75} color="#cbd5e1" />
-      <directionalLight position={[2.5, 4, 4.5]} intensity={1.85} color="#ffffff" />
-      <directionalLight position={[-3.5, 2.5, -3.5]} intensity={1.55} color="#cbd5e1" />
-      <pointLight position={[0, 1.2, 2.6]} intensity={1.1} color="#f1f5f9" />
+      {/* Calibrated studio hangar lighting: top-left key spotlight + opposing rim lights so dark steel separates clearly */}
+      <hemisphereLight args={['#f5f5f5', '#222222', 1.25]} />
+      <ambientLight intensity={0.95} color="#e5e5e5" />
+      <directionalLight position={[2.8, 4.5, 4.2]} intensity={2.25} color="#ffffff" />
+      <directionalLight position={[-3.5, 2.2, -3.2]} intensity={1.95} color="#e5e5e5" />
+      <pointLight position={[0, 1.5, 2.8]} intensity={1.45} color="#ffffff" />
+      <pointLight position={[-1.8, -0.2, 1.6]} intensity={0.85} color="#7ef5ff" />
 
-      {/* Subtle studio turntable pedestal ring underneath weapon */}
+      {/* Precision turntable calibration rings & subtle dark hangar platter */}
+      <mesh position={[0, -0.455, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.84, 0.87, 64]} />
+        <meshBasicMaterial color="#00F0FF" transparent opacity={0.28} side={THREE.DoubleSide} />
+      </mesh>
       <mesh position={[0, -0.46, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.72, 0.76, 48]} />
-        <meshBasicMaterial color="#475569" transparent opacity={0.35} side={THREE.DoubleSide} />
+        <ringGeometry args={[0.62, 0.65, 64]} />
+        <meshBasicMaterial color="#737373" transparent opacity={0.38} side={THREE.DoubleSide} />
       </mesh>
       <mesh position={[0, -0.465, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.72, 48]} />
-        <meshBasicMaterial color="#1e293b" transparent opacity={0.28} side={THREE.DoubleSide} />
+        <circleGeometry args={[0.84, 64]} />
+        <meshBasicMaterial color="#262626" transparent opacity={0.42} side={THREE.DoubleSide} />
       </mesh>
 
       <group ref={groupRef} scale={displayScale}>
@@ -123,12 +128,12 @@ export const WeaponPreview: React.FC<WeaponPreviewCanvasProps> = ({
 
   return (
     <div
-      className={`relative rounded-md border border-console-raised bg-console-base shadow-[inset_0_0_48px_rgba(255,255,255,0.04)] overflow-hidden select-none ${
+      className={`relative rounded-md border border-lab-bevel bg-lab-void shadow-[inset_0_0_54px_rgba(255,255,255,0.05)] overflow-hidden select-none ${
         isDragging ? 'cursor-grabbing' : 'cursor-grab'
       } ${className}`}
       style={{
         backgroundImage:
-          'radial-gradient(circle at 50% 48%, rgba(44, 44, 44, 0.55) 0%, rgba(18, 18, 18, 0.96) 62%, #0B0B0B 100%)',
+          'radial-gradient(ellipse at 50% 42%, rgba(72, 72, 72, 0.56) 0%, rgba(28, 28, 28, 0.88) 54%, #101010 100%)',
       }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -144,17 +149,17 @@ export const WeaponPreview: React.FC<WeaponPreviewCanvasProps> = ({
         <PreviewStage weaponId={weaponId} dragDeltaRef={dragStateRef} />
       </Canvas>
 
-      <div className="absolute top-2.5 left-3 pointer-events-none flex items-center gap-2">
-        <span className="px-2 py-0.5 rounded bg-console-panel/95 border border-console-raised text-[9px] font-mono uppercase tracking-wider text-console-bright">
-          {weapon.assetStatus === 'glb' ? '3D GLB ASSET' : 'MODULAR 3D RIG'}
+      <div className="absolute top-3 left-3 pointer-events-none flex items-center gap-2">
+        <span className="px-2 py-0.5 rounded-sm bg-lab-chassis/95 border border-lab-bevel text-[11px] font-mono uppercase tracking-wider text-lab-peak">
+          {weapon.assetStatus === 'glb' ? '3D GLB Asset' : 'Modular 3D Rig'}
         </span>
-        <span className="text-[10px] font-mono uppercase tracking-wider text-console-text/85">
+        <span className="text-[11px] font-mono uppercase tracking-wider text-lab-ink">
           {weapon.shortName}
         </span>
       </div>
 
-      <div className="absolute bottom-2 right-3 pointer-events-none text-[9px] font-mono uppercase tracking-widest text-console-text/75">
-        DRAG TO INSPECT 3D
+      <div className="absolute bottom-2.5 right-3 pointer-events-none text-[11px] font-mono uppercase tracking-wider text-lab-label">
+        Drag to Inspect 3D
       </div>
     </div>
   );
@@ -165,10 +170,10 @@ export const WeaponSilhouette: React.FC<{
   weaponId: WeaponId;
   active?: boolean;
 }> = ({ weaponId, active = false }) => {
-  const stroke = active ? '#00F0FF' : '#C4CCD8';
-  const fill = active ? '#38BDF8' : '#7C8594';
+  const stroke = active ? '#00F0FF' : '#C8C8C8';
+  const fill = active ? '#00F0FF' : '#808080';
   const motionClass = active
-    ? 'symbol-weapon-hover symbol-active-spring drop-shadow-[0_0_8px_rgba(0,240,255,0.35)]'
+    ? 'symbol-weapon-hover'
     : 'symbol-weapon-hover opacity-85 group-hover:opacity-100';
 
   switch (weaponId) {
