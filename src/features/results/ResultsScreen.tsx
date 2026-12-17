@@ -9,7 +9,6 @@ import {
   Cloud,
   Crosshair,
   HardDrive,
-  HelpCircle,
   LayoutDashboard,
   Play,
   RefreshCw,
@@ -20,9 +19,15 @@ import {
   Trophy,
 } from 'lucide-react';
 import { SessionResult } from '../../types';
-import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/Badge';
+import { PageFrame } from '../../components/ui/PageFrame';
+import { InstrumentPanel } from '../../components/ui/InstrumentPanel';
+import { BracketChip, SignalTone } from '../../components/ui/BracketChip';
+import { StyledTooltip } from '../../components/ui/StyledTooltip';
+import { TelemetryReadout } from '../../components/ui/TelemetryReadout';
+import { TabStrip } from '../../components/ui/TabStrip';
+import { ChartFrame } from '../../components/ui/ChartFrame';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { getCategoryDefinition, getModeDefinition } from '../../engine/modes';
 import { METRIC_DEFINITIONS } from '../../engine/metrics/definitions';
 import { computeRatingFromSession, RATING_CONFIG_STATUS } from '../../engine/rating/thresholds';
@@ -42,6 +47,7 @@ import { MODE_SKILL_MATRIX } from '../../config/analyticsConfig';
 import { CoachBriefingPanel } from './CoachBriefingPanel';
 import {
   ArenaHeatmapScatter,
+  ModeRatingGauge,
   OverflickUnderflickBar,
   PaceBarChart5s,
   SkillRadar6Axis,
@@ -76,24 +82,7 @@ interface ResultsScreenProps {
 const MetricTooltip: React.FC<{ metricId: string }> = ({ metricId }) => {
   const def = METRIC_DEFINITIONS[metricId];
   if (!def) return null;
-  return (
-    <span className="relative group inline-flex items-center ml-1 align-middle">
-      <button
-        type="button"
-        aria-label={def.definition}
-        className="text-[#6B6B6B] hover:text-[#22D3EE] focus:text-[#22D3EE] focus:outline-none transition-colors"
-      >
-        <HelpCircle className="w-3.5 h-3.5" />
-      </button>
-      <span
-        role="tooltip"
-        className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-60 p-2.5 rounded bg-[#0B0B0B] border border-[#333333] text-[11px] font-mono leading-relaxed text-[#D9D9D9] shadow-xl z-30 text-left normal-case tracking-normal"
-      >
-        <span className="block font-semibold text-white mb-0.5">{def.label}</span>
-        {def.definition}
-      </span>
-    </span>
-  );
+  return <StyledTooltip label={def.label} content={def.definition} />;
 };
 
 function formatDelta(
@@ -172,26 +161,22 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
 
   if (!result) {
     return (
-      <div className="max-w-md mx-auto text-center py-20 space-y-5 animate-fade-in">
-        <div className="w-16 h-16 rounded-lg bg-[#0B0B0B] border border-[#333333] flex items-center justify-center mx-auto text-[#22D3EE]">
-          <Trophy className="w-8 h-8" />
-        </div>
-        <div className="space-y-1">
-          <h2 className="text-xl font-display font-extrabold uppercase text-white">
-            No Recent Performance Debrief
-          </h2>
-          <p className="text-xs text-[#9FA4AE]">
-            Launch a training run in the arena to generate live telemetry and diagnostics.
-          </p>
-        </div>
-        <Button
-          variant="primary"
-          onClick={onReturnDashboard}
-          icon={<Play className="w-4 h-4 fill-current" />}
-        >
-          Configure Session
-        </Button>
-      </div>
+      <PageFrame tier="briefing" className="py-12 animate-fade-in">
+        <EmptyState
+          icon={<Trophy className="w-6 h-6 text-console-cyan" />}
+          title="No Recent Performance Debrief"
+          description="Launch a training run in the arena to generate telemetry diagnostics, mode ratings, and AI coaching."
+          action={
+            <Button
+              variant="primary"
+              onClick={onReturnDashboard}
+              icon={<Play className="w-4 h-4 fill-current" />}
+            >
+              Configure Session
+            </Button>
+          }
+        />
+      </PageFrame>
     );
   }
 
@@ -201,7 +186,6 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
   const legacyMetrics = result.modeMetrics ?? {};
   const hasRichTelemetry = Boolean(cm);
 
-  // Mode Rating (always recomputed cleanly from stored rate + accuracy + difficulty adjustments)
   const ratingInfo = computeRatingFromSession(result);
   const breakdown = ratingInfo.breakdown;
   const scoringVersion = result.scoringVersion ?? 1;
@@ -241,7 +225,6 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
   const scoreDelta7d =
     median7dScore !== null ? formatDelta(result.score, median7dScore, true, ' vs 7d', 0) : null;
 
-  // Sparkline series over chronological comparable runs (up to 10)
   const comparableChronological = [...priorComparable.slice(0, 9).reverse(), result];
   const scoreTrendSeries = comparableChronological.map((r) => r.score);
   const accTrendSeries = comparableChronological.map((r) => r.accuracy);
@@ -277,179 +260,301 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
   const prescription = buildPrescribedTrainingBlock(result, coachSummary, skillProfile);
   const modeWeights = MODE_SKILL_MATRIX[result.config.mode];
 
+  const kpiCards: {
+    id: string;
+    label: string;
+    value: string;
+    unit?: string;
+    sub: string;
+    delta: { text: string; positive: boolean } | null;
+    series: number[];
+  }[] = [
+    {
+      id: 'accuracyPct',
+      label: modeDef.isTracking ? 'Tracking' : 'Accuracy',
+      value: accuracyVal !== null ? accuracyVal.toFixed(1) : '---',
+      unit: accuracyVal !== null ? '%' : undefined,
+      sub:
+        accuracyVal === null
+          ? 'Low sample (<1)'
+          : modeDef.isTracking
+            ? `${legacyMetrics.trackingTimeSec ?? 0}s aligned`
+            : `${result.hits}/${result.totalShots} shots`,
+      delta: previousComparable
+        ? formatDelta(accuracyVal, previousComparable.accuracy, true, '%', 1)
+        : null,
+      series: accTrendSeries,
+    },
+    {
+      id: 'hitsPerSec',
+      label: 'Hits / Sec',
+      value: hitsPerSecVal.toFixed(2),
+      unit: '/s',
+      sub: `${cm?.killsPerMin ?? Math.round(hitsPerSecVal * 60)} KPM`,
+      delta: previousComparable
+        ? formatDelta(
+            hitsPerSecVal,
+            previousComparable.computedMetrics?.hitsPerSec ??
+              previousComparable.hits / Math.max(1, previousComparable.config.duration),
+            true,
+            '',
+            2
+          )
+        : null,
+      series: hpsTrendSeries,
+    },
+    {
+      id: 'medianTtkMs',
+      label: 'Median TTK',
+      value: medianTtkVal !== null ? `${medianTtkVal}` : '---',
+      unit: medianTtkVal !== null ? 'ms' : undefined,
+      sub: medianTtkVal === null ? 'Need timed kills' : `Mean ${cm?.meanTtkMs ?? medianTtkVal}ms`,
+      delta: previousComparable
+        ? formatDelta(
+            medianTtkVal,
+            previousComparable.computedMetrics?.medianTtkMs ??
+              (previousComparable.avgReactionTimeMs > 0
+                ? previousComparable.avgReactionTimeMs
+                : null),
+            false,
+            'ms',
+            0
+          )
+        : null,
+      series: ttkTrendSeries,
+    },
+    {
+      id: reactionVal !== null ? 'reactionTimeMs' : 'acquisitionTimeMs',
+      label: 'Reaction / Acq',
+      value:
+        reactionVal !== null
+          ? `${reactionVal}`
+          : acquisitionVal !== null
+            ? `${acquisitionVal}`
+            : '---',
+      unit: reactionVal !== null || acquisitionVal !== null ? 'ms' : undefined,
+      sub:
+        acquisitionVal !== null
+          ? `Acq ${acquisitionVal}ms`
+          : cm
+            ? 'Low sample (<2)'
+            : 'Telemetry n/a',
+      delta: previousComparable
+        ? formatDelta(
+            reactionVal,
+            previousComparable.computedMetrics?.reactionTimeMs ?? null,
+            false,
+            'ms',
+            0
+          )
+        : null,
+      series: [],
+    },
+    {
+      id: 'interHitCv',
+      label: 'Split CV',
+      value: interHitCvVal !== null ? interHitCvVal.toFixed(2) : '---',
+      sub:
+        cm?.medianHitIntervalMs !== null && cm?.medianHitIntervalMs !== undefined
+          ? `Split ${cm.medianHitIntervalMs}ms`
+          : cm
+            ? 'Low sample (<3 hits)'
+            : 'Telemetry n/a',
+      delta: previousComparable
+        ? formatDelta(
+            interHitCvVal,
+            previousComparable.computedMetrics?.interHitCv ?? null,
+            false,
+            '',
+            2
+          )
+        : null,
+      series: [],
+    },
+  ];
+
+  const deltaTone = (delta: { text: string; positive: boolean } | null): SignalTone =>
+    delta ? (delta.positive ? 'ok' : 'neutral') : 'neutral';
+
   return (
-    <div className="max-w-5xl mx-auto space-y-5 animate-fade-in py-4 px-2 sm:px-0">
-      {/* 1. VERDICT HEADER */}
-      <section className="rounded-lg bg-[#0B0B0B]/90 border border-[#2A2D36] p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E2129] pb-3.5">
-          <div className="space-y-1">
+    <PageFrame tier="standard" className="space-y-5 animate-fade-in pb-8">
+      {/* 1. HERO VERDICT INSTRUMENT */}
+      <InstrumentPanel variant="hero" className="p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-lab-rule pb-4 lab-header-ruler">
+          <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2 py-0.5 rounded bg-[#1A1A1A] border border-[#333333] text-[10px] font-mono uppercase tracking-widest text-[#D9D9D9]">
-                {categoryDef.label}
-              </span>
+              <BracketChip tone="neutral">{categoryDef.label}</BracketChip>
               {isPersonalBest && (
-                <Badge variant="emerald" size="sm">
-                  PERSONAL BEST (v{scoringVersion})
-                </Badge>
+                <BracketChip tone="ok" dot>
+                  Personal Best (v{scoringVersion})
+                </BracketChip>
               )}
-              <span
-                title={
-                  scoringVersion === 1
-                    ? 'Legacy v1 scoring used target spawn-age for speed bonus (kept separate from v2).'
-                    : 'v2 scoring uses active decision interval since previous kill / spawn.'
-                }
-                className="px-2 py-0.5 rounded bg-[#14161B] border border-[#262932] text-[10px] font-mono uppercase tracking-wider text-[#9FA4AE]"
-              >
+              <span className="inline-flex items-center text-[11px] font-mono text-lab-label">
                 Scoring v{scoringVersion}
+                <StyledTooltip
+                  placement="bottom"
+                  label={`Scoring Engine v${scoringVersion}`}
+                  content={
+                    scoringVersion === 1
+                      ? 'Legacy v1 scoring used target spawn-age for speed bonus (kept separate from v2).'
+                      : 'v2 scoring measures active decision interval since previous kill or spawn.'
+                  }
+                />
               </span>
               {result.interrupted && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1A1A1A] border border-amber-500/50 text-[10px] font-mono uppercase tracking-wider text-amber-400">
-                  <AlertTriangle className="w-3 h-3" />
-                  Interrupted Run
-                </span>
+                <BracketChip tone="warn" dot>
+                  <AlertTriangle className="w-3 h-3" /> Interrupted Run
+                </BracketChip>
               )}
               {personalPercentile && (
-                <span className="px-2 py-0.5 rounded bg-[#22D3EE]/10 border border-[#22D3EE]/40 text-[10px] font-mono uppercase tracking-wider text-[#22D3EE]">
-                  {personalPercentile.percentile}th pct ({personalPercentile.comparableCount} comparable runs)
-                </span>
+                <BracketChip tone="cyan">
+                  {personalPercentile.percentile}th pct ({personalPercentile.comparableCount} runs)
+                </BracketChip>
               )}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-display font-extrabold tracking-wide uppercase text-white">
-              {modeDef.name} <span className="text-[#6B6B6B]">Debrief</span>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold tracking-wide uppercase text-lab-peak">
+              {modeDef.name} <span className="text-lab-muted">Debrief</span>
             </h1>
-            <p className="text-[11px] font-mono text-[#6B6B6B]">
-              {result.config.duration}s • {(result.difficulty ?? result.config.difficulty ?? 'standard').toUpperCase()} • {result.config.targetShape.toUpperCase()} ({result.config.targetSize === 'custom' ? `${result.config.customSizeMm}mm` : result.config.targetSize.toUpperCase()}) • {result.config.weapon.replace('_', ' ').toUpperCase()}
+            <p className="text-xs font-mono text-lab-label">
+              {result.config.duration}s &bull; {(result.difficulty ?? result.config.difficulty ?? 'standard').toUpperCase()} &bull;{' '}
+              {result.config.targetShape.toUpperCase()} (
+              {result.config.targetSize === 'custom'
+                ? `${result.config.customSizeMm}mm`
+                : result.config.targetSize.toUpperCase()}
+              ) &bull; {result.config.weapon.replace('_', ' ').toUpperCase()}
               {result.isBenchmark ? ' • BENCHMARK' : ''}
             </p>
           </div>
 
-          {/* Sync Status Pill */}
-          <div className="flex items-center gap-2">
+          {/* Top Action & Sync Dock (keeps primary controls visible without scrolling) */}
+          <div className="flex flex-wrap items-center gap-2.5">
             {isSyncing ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#14161B] border border-[#22D3EE]/40 text-[10px] font-mono uppercase tracking-wider text-[#22D3EE]">
-                <RefreshCw className="w-3 h-3 animate-spin" />
-                Syncing
-              </span>
+              <BracketChip tone="cyan">
+                <RefreshCw className="w-3 h-3 animate-spin" /> Syncing
+              </BracketChip>
             ) : result.syncStatus === 'synced' ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#14161B] border border-[#333333] text-[10px] font-mono uppercase tracking-wider text-[#D9D9D9]">
-                <Cloud className="w-3 h-3 text-[#22D3EE]" />
-                Cloud Saved
-              </span>
+              <BracketChip tone="ok">
+                <Cloud className="w-3 h-3" /> Cloud Saved
+              </BracketChip>
             ) : result.syncStatus === 'pending_retry' ? (
-              <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-[#1A1A1A] border border-rose-500/50 text-[10px] font-mono uppercase tracking-wider text-rose-400">
+              <BracketChip tone="danger">
                 <span>{syncError ?? 'Sync pending'}</span>
                 {onRetrySync && (
                   <button
                     type="button"
                     onClick={onRetrySync}
-                    className="text-[#22D3EE] underline underline-offset-2 hover:text-white cursor-pointer"
+                    className="underline underline-offset-2 text-lab-peak ml-1 cursor-pointer"
                   >
                     Retry
                   </button>
                 )}
-              </span>
+              </BracketChip>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#14161B] border border-[#333333] text-[10px] font-mono uppercase tracking-wider text-[#9FA4AE]">
-                <HardDrive className="w-3 h-3 text-[#6B6B6B]" />
-                Guest Local Run
-              </span>
+              <BracketChip tone="neutral">
+                <HardDrive className="w-3 h-3" /> Guest Local Run
+              </BracketChip>
             )}
+
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
+              onClick={onRetry}
+            >
+              Retry
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<LayoutDashboard className="w-3.5 h-3.5" />}
+              onClick={onReturnDashboard}
+            >
+              Dashboard
+            </Button>
           </div>
         </div>
 
-        {/* Score + Mode Rating + Deltas Row */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-          <div className="md:col-span-7 space-y-1.5">
-            <div className="text-[11px] font-mono uppercase tracking-widest text-[#6B6B6B] flex items-center">
-              <Trophy className="w-3.5 h-3.5 text-[#22D3EE] mr-1.5" />
+        {/* Score Hero + Semicircular Mode Rating Gauge */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          <div className="lg:col-span-6 space-y-2">
+            <div className="text-[11px] font-mono uppercase tracking-[0.18em] text-lab-label flex items-center">
+              <Trophy className="w-3.5 h-3.5 text-console-cyan mr-1.5" />
               Official Score
               <MetricTooltip metricId="score" />
             </div>
             <div className="flex items-baseline gap-3 flex-wrap">
-              <span className="text-4xl sm:text-6xl font-display font-extrabold tracking-tight text-white">
+              <span className="text-4xl sm:text-6xl font-display font-bold tracking-tight text-lab-peak tabular-nums">
                 {result.score.toLocaleString()}
               </span>
               {scoreDeltaPrev && (
-                <span
-                  className={`inline-flex items-center gap-1 text-xs font-mono px-2 py-0.5 rounded bg-[#14161B] border border-[#2A2D36] ${
-                    scoreDeltaPrev.positive ? 'text-[#22D3EE]' : 'text-[#9FA4AE]'
-                  }`}
-                >
-                  {scoreDeltaPrev.positive ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                <BracketChip tone={scoreDeltaPrev.positive ? 'ok' : 'neutral'}>
+                  {scoreDeltaPrev.positive ? (
+                    <TrendingUp className="w-3 h-3" />
+                  ) : (
+                    <TrendingDown className="w-3 h-3" />
+                  )}
                   {scoreDeltaPrev.text} vs prev
-                </span>
+                </BracketChip>
               )}
               {scoreDelta7d && (
-                <span
-                  className={`text-xs font-mono px-2 py-0.5 rounded bg-[#14161B] border border-[#2A2D36] ${
-                    scoreDelta7d.positive ? 'text-[#D9D9D9]' : 'text-[#6B6B6B]'
-                  }`}
-                >
+                <BracketChip tone={scoreDelta7d.positive ? 'cyan' : 'neutral'}>
                   {scoreDelta7d.text}
-                </span>
+                </BracketChip>
               )}
             </div>
-            <div className="text-xs font-mono text-[#9FA4AE]">
+            <div className="text-xs font-mono text-lab-ink/85 tabular-nums">
               {modeDef.isTracking
                 ? `${legacyMetrics.trackingTimeSec ?? 0}s aligned • ${result.hits} eliminations • ${(cm?.scorePerMin ?? Math.round((result.score / result.config.duration) * 60)).toLocaleString()} SPM`
-                : `${result.hits} hits / ${result.totalShots} shots • ${(cm?.killsPerMin ?? Math.round((result.hits / result.config.duration) * 60))} KPM • ${(cm?.scorePerMin ?? Math.round((result.score / result.config.duration) * 60)).toLocaleString()} SPM`}
+                : `${result.hits} hits / ${result.totalShots} shots • ${cm?.killsPerMin ?? Math.round((result.hits / result.config.duration) * 60)} KPM • ${(cm?.scorePerMin ?? Math.round((result.score / result.config.duration) * 60)).toLocaleString()} SPM`}
             </div>
           </div>
 
-          {/* 0-100 Difficulty-Aware Rate Rating + Transparent Inputs */}
-          <div className="md:col-span-5 rounded-lg bg-[#14161B] border border-[#2A2D36] p-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-4">
-              <div className="space-y-1">
+          <div className="lg:col-span-6 rounded-md console-well p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <ModeRatingGauge rating={ratingInfo.rating} tier={ratingInfo.tier} />
+              <div className="space-y-1.5">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#9FA4AE]">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-lab-label">
                     Mode Rating
                   </span>
-                  <span
-                    title={RATING_CONFIG_STATUS.notice}
-                    className="px-1.5 py-0.5 rounded bg-[#1A1A1A] border border-[#333333] text-[9px] font-mono uppercase tracking-wider text-[#22D3EE]"
-                  >
-                    PROVISIONAL
-                  </span>
+                  <BracketChip tone="cyan">PROVISIONAL</BracketChip>
+                  <StyledTooltip
+                    label="Provisional Rating Calibration"
+                    content={RATING_CONFIG_STATUS.notice}
+                  />
                 </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-display font-extrabold text-[#22D3EE]">
-                    {ratingInfo.rating}
-                  </span>
-                  <span className="text-xs font-mono text-[#6B6B6B]">/ 100</span>
-                  <span className="text-xs font-mono text-white font-semibold ml-1">
-                    {ratingInfo.tier}
-                  </span>
+                <div className="text-xs font-sans text-lab-ink/85 max-w-[210px]">
+                  Difficulty-adjusted performance rate (0–100 scale) independent of session length.
                 </div>
-              </div>
-              <div className="shrink-0">
                 <SparklineSvg
                   values={scoreTrendSeries}
-                  width={88}
-                  height={32}
+                  width={116}
+                  height={26}
                   label="Comparable score trend"
                 />
               </div>
             </div>
-            <div className="pt-2 border-t border-[#22252D] grid grid-cols-3 gap-2 text-[10px] font-mono">
+
+            <div className="w-full sm:w-auto grid grid-cols-3 sm:grid-cols-1 gap-2 border-t sm:border-t-0 sm:border-l border-lab-rule pt-3 sm:pt-0 sm:pl-4 text-[11px] font-mono tabular-nums">
               <div>
-                <span className="block text-[#6B6B6B]">
+                <span className="block text-lab-label">
                   {breakdown.method === 'tracking_alignment' ? 'On-Target' : 'Hits / Sec'}
                 </span>
-                <span className="text-[#D9D9D9] font-semibold">
+                <span className="text-lab-peak font-semibold">
                   {breakdown.method === 'tracking_alignment'
                     ? `${breakdown.observedValue.toFixed(1)}%`
                     : `${breakdown.observedValue.toFixed(2)} (${breakdown.accuracyPct.toFixed(0)}%)`}
                 </span>
               </div>
               <div>
-                <span className="block text-[#6B6B6B]">Diff Multiplier</span>
-                <span className="text-[#D9D9D9] font-semibold">
+                <span className="block text-lab-label">Diff Mult</span>
+                <span className="text-lab-peak font-semibold">
                   {breakdown.difficultyMultiplier.toFixed(2)}x ({breakdown.targetDiameterMm}mm)
                 </span>
               </div>
               <div>
-                <span className="block text-[#6B6B6B]">{breakdown.adjustedLabel}</span>
-                <span className="text-[#22D3EE] font-semibold">
+                <span className="block text-lab-label">{breakdown.adjustedLabel}</span>
+                <span className="text-console-cyan font-semibold">
                   {breakdown.method === 'tracking_alignment'
                     ? `${breakdown.adjustedValue.toFixed(1)}%`
                     : `${breakdown.adjustedValue.toFixed(2)}/s`}
@@ -458,284 +563,160 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
             </div>
           </div>
         </div>
-      </section>
+      </InstrumentPanel>
 
-      {/* 2. KPI STRIP */}
+      {/* 2. KPI STRIP (Shared TelemetryReadout + Accessible StyledTooltips) */}
       <section className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        {[
-          {
-            id: 'accuracyPct',
-            label: modeDef.isTracking ? 'Tracking' : 'Accuracy',
-            value: accuracyVal !== null ? `${accuracyVal.toFixed(1)}%` : '---',
-            sub:
-              accuracyVal === null
-                ? 'Low sample (<1)'
-                : modeDef.isTracking
-                  ? `${legacyMetrics.trackingTimeSec ?? 0}s aligned`
-                  : `${result.hits}/${result.totalShots} shots`,
-            delta: previousComparable
-              ? formatDelta(accuracyVal, previousComparable.accuracy, true, '%', 1)
-              : null,
-            series: accTrendSeries,
-          },
-          {
-            id: 'hitsPerSec',
-            label: 'Hits / Sec',
-            value: hitsPerSecVal.toFixed(2),
-            sub: `${cm?.killsPerMin ?? Math.round(hitsPerSecVal * 60)} KPM`,
-            delta: previousComparable
-              ? formatDelta(
-                  hitsPerSecVal,
-                  previousComparable.computedMetrics?.hitsPerSec ??
-                    previousComparable.hits / Math.max(1, previousComparable.config.duration),
-                  true,
-                  '',
-                  2
-                )
-              : null,
-            series: hpsTrendSeries,
-          },
-          {
-            id: 'medianTtkMs',
-            label: 'Median TTK',
-            value: medianTtkVal !== null ? `${medianTtkVal}ms` : '---',
-            sub: medianTtkVal === null ? 'Need timed kills' : `Mean ${cm?.meanTtkMs ?? medianTtkVal}ms`,
-            delta: previousComparable
-              ? formatDelta(
-                  medianTtkVal,
-                  previousComparable.computedMetrics?.medianTtkMs ??
-                    (previousComparable.avgReactionTimeMs > 0
-                      ? previousComparable.avgReactionTimeMs
-                      : null),
-                  false,
-                  'ms',
-                  0
-                )
-              : null,
-            series: ttkTrendSeries,
-          },
-          {
-            id: reactionVal !== null ? 'reactionTimeMs' : 'acquisitionTimeMs',
-            label: 'Reaction / Acq',
-            value:
-              reactionVal !== null
-                ? `${reactionVal}ms`
-                : acquisitionVal !== null
-                  ? `${acquisitionVal}ms`
-                  : '---',
-            sub:
-              acquisitionVal !== null
-                ? `Acq ${acquisitionVal}ms`
-                : cm
-                  ? 'Low sample (<2)'
-                  : 'Telemetry n/a',
-            delta: previousComparable
-              ? formatDelta(
-                  reactionVal,
-                  previousComparable.computedMetrics?.reactionTimeMs ?? null,
-                  false,
-                  'ms',
-                  0
-                )
-              : null,
-            series: [] as number[],
-          },
-          {
-            id: 'interHitCv',
-            label: 'Split CV',
-            value: interHitCvVal !== null ? interHitCvVal.toFixed(2) : '---',
-            sub:
-              cm?.medianHitIntervalMs !== null && cm?.medianHitIntervalMs !== undefined
-                ? `Split ${cm.medianHitIntervalMs}ms`
-                : cm
-                  ? 'Low sample (<3 hits)'
-                  : 'Telemetry n/a',
-            delta: previousComparable
-              ? formatDelta(
-                  interHitCvVal,
-                  previousComparable.computedMetrics?.interHitCv ?? null,
-                  false,
-                  '',
-                  2
-                )
-              : null,
-            series: [] as number[],
-          },
-        ].map((kpi) => (
-          <div
+        {kpiCards.map((kpi) => (
+          <TelemetryReadout
             key={kpi.label}
-            className="rounded-lg bg-[#0B0B0B]/85 border border-[#262932] p-3.5 flex flex-col justify-between space-y-2"
-          >
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#9FA4AE]">
-              <span className="flex items-center">
-                {kpi.label}
-                <MetricTooltip metricId={kpi.id} />
-              </span>
-              {kpi.delta && (
-                <span className={kpi.delta.positive ? 'text-[#22D3EE]' : 'text-[#6B6B6B]'}>
-                  {kpi.delta.text}
-                </span>
-              )}
-            </div>
-            <div className="flex items-end justify-between gap-2">
-              <div>
-                <div className="text-xl sm:text-2xl font-display font-bold text-white">
-                  {kpi.value}
-                </div>
-                <div className="text-[10px] font-mono text-[#6B6B6B]">{kpi.sub}</div>
-              </div>
-              {kpi.series.length >= 2 && (
+            label={kpi.label}
+            value={kpi.value}
+            unit={kpi.unit}
+            sub={kpi.sub}
+            tooltipTitle={METRIC_DEFINITIONS[kpi.id]?.label}
+            tooltipContent={METRIC_DEFINITIONS[kpi.id]?.definition}
+            deltaText={kpi.delta?.text}
+            deltaTone={deltaTone(kpi.delta)}
+            sparkline={
+              kpi.series.length >= 2 ? (
                 <SparklineSvg values={kpi.series} width={54} height={22} accent={false} />
-              )}
-            </div>
-          </div>
+              ) : undefined
+            }
+          />
         ))}
       </section>
 
       {/* Legacy Notice when old row lacks Stage 3 telemetry */}
       {!hasRichTelemetry && (
-        <div className="rounded-lg bg-[#14161B] border border-[#333333] px-4 py-3 flex items-center gap-3 text-xs font-mono text-[#9FA4AE]">
-          <ShieldAlert className="w-4 h-4 text-[#6B6B6B] shrink-0" />
+        <div className="rounded-md lab-surface-hairline px-4 py-3 flex items-center gap-3 text-[13px] font-sans text-lab-ink">
+          <ShieldAlert className="w-4 h-4 text-signal-warn shrink-0" />
           <span>
-            <strong className="text-[#D9D9D9]">Limited telemetry — legacy run.</strong> Score, accuracy, and basic counters are shown; sub-target offsets, cursor paths, and heatmaps are recorded for runs completed on metrics v3+.
+            <strong className="text-lab-peak">Limited telemetry — legacy run.</strong> Score,
+            accuracy, and basic counters are preserved; sub-target offsets, cursor paths, and
+            heatmaps are captured for runs on metrics v3+.
           </span>
         </div>
       )}
 
       {/* 3. TAB SWITCHER */}
-      <nav aria-label="Results sections" className="flex items-center gap-1.5 border-b border-[#22252D] pb-2 overflow-x-auto">
-        {(
-          [
-            { id: 'overview', label: 'Overview', icon: BarChart3 },
-            { id: 'analysis', label: 'Analysis', icon: Crosshair },
-            { id: 'progress', label: 'Progress', icon: TrendingUp },
-            { id: 'coach', label: 'Coach', icon: Bot },
-          ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer ${
-                isActive
-                  ? 'bg-[#1A1A1A] border border-[#22D3EE]/60 text-[#22D3EE]'
-                  : 'bg-transparent border border-transparent text-[#9FA4AE] hover:text-white hover:bg-[#14161B]'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </nav>
+      <TabStrip
+        ariaLabel="Results sections"
+        activeId={activeTab}
+        onChange={setActiveTab}
+        items={[
+          { id: 'overview', label: 'Overview', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+          { id: 'analysis', label: 'Analysis', icon: <Crosshair className="w-3.5 h-3.5" /> },
+          { id: 'progress', label: 'Progress', icon: <TrendingUp className="w-3.5 h-3.5" /> },
+          { id: 'coach', label: 'Coach', icon: <Bot className="w-3.5 h-3.5" /> },
+        ]}
+      />
 
       {/* 4. TAB CONTENT */}
       {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Pace Chart & Summary Cards */}
-          <div className="lg:col-span-7 space-y-4">
-            <Card className="bg-[#0B0B0B]/85 border-[#262932]">
-              <div className="flex items-center justify-between mb-3">
-                <div>
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-white flex items-center">
-                    <Activity className="w-3.5 h-3.5 text-[#22D3EE] mr-1.5" />
-                    5-Second Pace Curve
-                    <MetricTooltip metricId="firstVsLastThirdPaceDeltaPct" />
-                  </div>
-                  <p className="text-[10px] font-mono text-[#6B6B6B]">
-                    Eliminations/sec per 5s active window (cyan bar marks peak split)
-                  </p>
-                </div>
-                {cm?.firstVsLastThirdPaceDeltaPct !== null &&
-                  cm?.firstVsLastThirdPaceDeltaPct !== undefined && (
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#14161B] border border-[#262932] text-[#D9D9D9]">
-                      Endurance Δ {cm.firstVsLastThirdPaceDeltaPct > 0 ? '+' : ''}
-                      {cm.firstVsLastThirdPaceDeltaPct.toFixed(1)}%
-                    </span>
-                  )}
-              </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          {/* Left 6 Cols: Pace Curve + Balanced Key Takeaways */}
+          <div className="lg:col-span-6 flex flex-col gap-4">
+            <ChartFrame
+              title="5-Second Pace Curve"
+              subtitle="Eliminations/sec per 5s window (cyan bar marks peak output split)"
+              icon={<Activity className="w-4 h-4" />}
+              tooltipTitle={METRIC_DEFINITIONS.firstVsLastThirdPaceDeltaPct.label}
+              tooltipContent={METRIC_DEFINITIONS.firstVsLastThirdPaceDeltaPct.definition}
+              headerRight={
+                cm?.firstVsLastThirdPaceDeltaPct !== null &&
+                cm?.firstVsLastThirdPaceDeltaPct !== undefined ? (
+                  <BracketChip tone={cm.firstVsLastThirdPaceDeltaPct >= 0 ? 'ok' : 'warn'}>
+                    Endurance Δ {cm.firstVsLastThirdPaceDeltaPct > 0 ? '+' : ''}
+                    {cm.firstVsLastThirdPaceDeltaPct.toFixed(1)}%
+                  </BracketChip>
+                ) : undefined
+              }
+            >
               <PaceBarChart5s buckets={cm?.paceBuckets5s ?? []} />
-            </Card>
+            </ChartFrame>
 
-            {/* Session Counters & Category Metrics */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <div className="p-3.5 rounded-lg bg-[#0B0B0B]/85 border border-[#262932]">
-                <div className="text-[10px] font-mono uppercase text-[#6B6B6B]">Hits / Misses</div>
-                <div className="text-lg font-display font-bold text-white mt-0.5">
-                  {result.hits} <span className="text-[#6B6B6B] text-sm">/ {result.misses}</span>
+            <InstrumentPanel variant="surface" className="p-5 flex-1 flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-lab-rule">
+                <span className="text-xs font-mono uppercase tracking-wider text-lab-peak font-semibold flex items-center gap-2">
+                  <Bot className="w-4 h-4 text-console-cyan" />
+                  Key Coaching Takeaways
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('coach')}
+                  className="text-xs font-mono uppercase text-console-cyan hover:underline cursor-pointer console-focus rounded-sm"
+                >
+                  Open Coach &rarr;
+                </button>
+              </div>
+              <ul className="space-y-3 flex-1">
+                {coachNotes.slice(0, 3).map((n) => (
+                  <li
+                    key={n.title}
+                    className={`border-l-2 pl-3.5 space-y-0.5 ${
+                      n.kind === 'focus' ? 'border-signal-warn' : 'border-console-cyan'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-sans font-semibold text-lab-peak">{n.title}</span>
+                      {n.metricTag && <BracketChip tone="neutral">{n.metricTag}</BracketChip>}
+                    </div>
+                    <p className="text-[13px] font-sans text-lab-label leading-relaxed">{n.detail}</p>
+                  </li>
+                ))}
+              </ul>
+            </InstrumentPanel>
+          </div>
+
+          {/* Right 6 Cols: Larger 6-Axis Radar + Session Summary Counters */}
+          <div className="lg:col-span-6 flex flex-col gap-4">
+            <ChartFrame
+              title="6-Axis Skill Profile"
+              subtitle={
+                skillProfile.hasEnoughDataForOverall
+                  ? `14-day best per mode · Overall ${skillProfile.overallRating}/100 (${skillProfile.overallTier})`
+                  : `Not enough data yet (${skillProfile.overallReadinessHint})`
+              }
+              icon={<Award className="w-4 h-4" />}
+              className="flex-1"
+            >
+              <div className="flex-1 flex flex-col justify-center">
+                <SkillRadar6Axis profile={skillProfile} modeHighlightAxes={modeWeights} />
+              </div>
+              {skillProfile.weakestAxis && (
+                <div className="mt-3 pt-3 border-t border-lab-rule flex items-center justify-between text-xs font-mono">
+                  <span className="text-lab-label">Weakest active axis:</span>
+                  <span className="text-lab-peak font-semibold tabular-nums">
+                    {skillProfile.weakestAxis.label} ({skillProfile.weakestAxis.rating}/100)
+                  </span>
+                </div>
+              )}
+            </ChartFrame>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div className="p-4 rounded-md lab-surface-hairline">
+                <div className="text-[11px] font-mono uppercase text-lab-label">Hits / Misses</div>
+                <div className="text-xl font-display font-bold text-lab-peak mt-1 tabular-nums">
+                  {result.hits}{' '}
+                  <span className="text-lab-label text-sm font-mono">/ {result.misses}</span>
                 </div>
               </div>
-              <div className="p-3.5 rounded-lg bg-[#0B0B0B]/85 border border-[#262932]">
-                <div className="text-[10px] font-mono uppercase text-[#6B6B6B]">Best Streak</div>
-                <div className="text-lg font-display font-bold text-[#22D3EE] mt-0.5">
+              <div className="p-4 rounded-md lab-surface-hairline">
+                <div className="text-[11px] font-mono uppercase text-lab-label">Best Streak</div>
+                <div className="text-xl font-display font-bold text-console-cyan mt-1 tabular-nums">
                   {cm?.bestStreak ?? legacyMetrics.peakStreak ?? 0}
                 </div>
               </div>
-              <div className="p-3.5 rounded-lg bg-[#0B0B0B]/85 border border-[#262932]">
-                <div className="text-[10px] font-mono uppercase text-[#6B6B6B]">First Shot</div>
-                <div className="text-lg font-display font-bold text-[#D9D9D9] mt-0.5">
+              <div className="p-4 rounded-md lab-surface-hairline">
+                <div className="text-[11px] font-mono uppercase text-lab-label">First Shot</div>
+                <div className="text-xl font-display font-bold text-lab-ink mt-1 tabular-nums">
                   {cm?.timeToFirstShotMs !== null && cm?.timeToFirstShotMs !== undefined
                     ? `${cm.timeToFirstShotMs}ms`
                     : '---'}
                 </div>
               </div>
             </div>
-          </div>
-
-          {/* 6-Axis Skill Profile + Quick Coach Preview */}
-          <div className="lg:col-span-5 space-y-4">
-            <Card className="bg-[#0B0B0B]/85 border-[#262932]">
-              <div className="flex items-center justify-between mb-2">
-                <div>
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-white flex items-center gap-1.5">
-                    <Award className="w-3.5 h-3.5 text-[#22D3EE]" />
-                    6-Axis Skill Profile
-                  </div>
-                  <p className="text-[10px] font-mono text-[#6B6B6B]">
-                    {skillProfile.hasEnoughDataForOverall
-                      ? `14-day best per mode • Overall ${skillProfile.overallRating}/100 (${skillProfile.overallTier})`
-                      : `Not enough data yet (${skillProfile.overallReadinessHint})`}
-                  </p>
-                </div>
-              </div>
-              <SkillRadar6Axis profile={skillProfile} modeHighlightAxes={modeWeights} />
-              {skillProfile.weakestAxis && (
-                <div className="mt-2 pt-2 border-t border-[#1E2129] flex items-center justify-between text-[11px] font-mono">
-                  <span className="text-[#6B6B6B]">Weakest axis:</span>
-                  <span className="text-[#D9D9D9]">
-                    {skillProfile.weakestAxis.label} ({skillProfile.weakestAxis.rating}/100)
-                  </span>
-                </div>
-              )}
-            </Card>
-
-            {/* Quick Coach Card */}
-            <Card className="bg-[#0B0B0B]/85 border-[#262932]">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-white flex items-center gap-1.5">
-                  <Bot className="w-3.5 h-3.5 text-[#22D3EE]" />
-                  Key Takeaways
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('coach')}
-                  className="text-[10px] font-mono uppercase text-[#22D3EE] hover:underline cursor-pointer"
-                >
-                  Open Coach &rarr;
-                </button>
-              </div>
-              <ul className="space-y-2">
-                {coachNotes.slice(0, 2).map((n) => (
-                  <li key={n.title} className="text-[11px] font-mono border-l-2 border-[#333333] pl-2.5">
-                    <span className="block text-white font-semibold">{n.title}</span>
-                    <span className="text-[#9FA4AE]">{n.detail}</span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
           </div>
         </div>
       )}
@@ -745,353 +726,348 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
           {modeDef.isTracking ? (
             <>
               <div className="lg:col-span-7 space-y-4">
-                <Card className="bg-[#0B0B0B]/85 border-[#262932] space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="text-[11px] font-mono uppercase tracking-wider text-white flex items-center">
-                      <Activity className="w-3.5 h-3.5 text-[#22D3EE] mr-1.5" />
-                      {categoryDef.label} Mechanics & Error Trace
-                    </div>
-                    {cm?.onTargetPct !== null && cm?.onTargetPct !== undefined && (
-                      <span className="text-[10px] font-mono text-[#22D3EE]">
-                        {cm.onTargetPct.toFixed(1)}% On-Target
-                      </span>
-                    )}
-                  </div>
+                <ChartFrame
+                  title={`${categoryDef.label} Mechanics & Error Trace`}
+                  icon={<Activity className="w-4 h-4" />}
+                  headerRight={
+                    cm?.onTargetPct !== null && cm?.onTargetPct !== undefined ? (
+                      <BracketChip tone="cyan">{cm.onTargetPct.toFixed(1)}% On-Target</BracketChip>
+                    ) : undefined
+                  }
+                >
                   <TrackingErrorTraceSvg trace={result.telemetrySnapshot?.trackingTrace ?? []} />
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#1E2129] text-[11px] font-mono">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 mt-3 border-t border-lab-rule text-xs font-mono tabular-nums">
                     <div>
-                      <span className="block text-[#6B6B6B]">On-Target</span>
-                      <span className="text-white font-bold">
+                      <span className="block text-[11px] text-lab-label">On-Target</span>
+                      <span className="text-lab-peak font-semibold">
                         {cm?.onTargetPct !== null && cm?.onTargetPct !== undefined
                           ? `${cm.onTargetPct.toFixed(1)}%`
                           : '---'}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[#6B6B6B]">Reacquisition</span>
-                      <span className="text-white font-bold">
+                      <span className="block text-[11px] text-lab-label">Reacquisition</span>
+                      <span className="text-lab-peak font-semibold">
                         {cm?.reacquisitionTimeMs !== null && cm?.reacquisitionTimeMs !== undefined
                           ? `${cm.reacquisitionTimeMs}ms`
                           : '---'}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[#6B6B6B]">Lead / Lag Bias</span>
-                      <span className="text-white font-bold">
+                      <span className="block text-[11px] text-lab-label">Lead / Lag Bias</span>
+                      <span className="text-lab-peak font-semibold">
                         {cm?.leadLagBias !== null && cm?.leadLagBias !== undefined
                           ? `${cm.leadLagBias >= 0 ? '+' : ''}${cm.leadLagBias.toFixed(3)}`
                           : '---'}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[#6B6B6B]">Mean Error NDC</span>
-                      <span className="text-white font-bold">
+                      <span className="block text-[11px] text-lab-label">Mean Error NDC</span>
+                      <span className="text-lab-peak font-semibold">
                         {cm?.meanErrorNdc !== null && cm?.meanErrorNdc !== undefined
                           ? cm.meanErrorNdc.toFixed(3)
                           : '---'}
                       </span>
                     </div>
                   </div>
-                </Card>
+                </ChartFrame>
               </div>
               <div className="lg:col-span-5 space-y-4">
-                <Card className="bg-[#0B0B0B]/85 border-[#262932] space-y-3">
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-white">
-                    Motion Smoothness & Endurance
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 text-[11px] font-mono">
-                    <div className="p-3 rounded bg-[#14161B] border border-[#262932]">
-                      <span className="block text-[#6B6B6B]">
+                <ChartFrame title="Motion Smoothness & Endurance">
+                  <div className="grid grid-cols-2 gap-3 text-xs font-mono">
+                    <div className="p-3.5 rounded-sm console-well">
+                      <span className="flex items-center text-[11px] text-lab-label">
                         Smoothness
                         <MetricTooltip metricId="jerkSmoothnessScore" />
                       </span>
-                      <span className="text-lg font-display font-bold text-[#22D3EE]">
+                      <span className="text-xl font-display font-bold text-console-cyan mt-1 block tabular-nums">
                         {cm?.jerkSmoothnessScore !== null && cm?.jerkSmoothnessScore !== undefined
                           ? `${cm.jerkSmoothnessScore}/100`
                           : '---'}
                       </span>
                     </div>
-                    <div className="p-3 rounded bg-[#14161B] border border-[#262932]">
-                      <span className="block text-[#6B6B6B]">Correction Freq</span>
-                      <span className="text-lg font-display font-bold text-white">
+                    <div className="p-3.5 rounded-sm console-well">
+                      <span className="block text-[11px] text-lab-label">Correction Freq</span>
+                      <span className="text-xl font-display font-bold text-lab-peak mt-1 block tabular-nums">
                         {cm?.correctionFreqHz !== null && cm?.correctionFreqHz !== undefined
                           ? `${cm.correctionFreqHz.toFixed(1)} Hz`
                           : '---'}
                       </span>
                     </div>
-                    <div className="p-3 rounded bg-[#14161B] border border-[#262932]">
-                      <span className="block text-[#6B6B6B]">Aligned Time</span>
-                      <span className="text-lg font-display font-bold text-white">
+                    <div className="p-3.5 rounded-sm console-well">
+                      <span className="block text-[11px] text-lab-label">Aligned Time</span>
+                      <span className="text-xl font-display font-bold text-lab-peak mt-1 block tabular-nums">
                         {legacyMetrics.trackingTimeSec ?? 0}s
                       </span>
                     </div>
-                    <div className="p-3 rounded bg-[#14161B] border border-[#262932]">
-                      <span className="block text-[#6B6B6B]">Tracking Breaks</span>
-                      <span className="text-lg font-display font-bold text-white">
+                    <div className="p-3.5 rounded-sm console-well">
+                      <span className="block text-[11px] text-lab-label">Tracking Breaks</span>
+                      <span className="text-xl font-display font-bold text-lab-peak mt-1 block tabular-nums">
                         {legacyMetrics.trackingBreaks ?? 0}
                       </span>
                     </div>
                   </div>
-                </Card>
+                </ChartFrame>
               </div>
             </>
           ) : (
             <>
               <div className="lg:col-span-6 space-y-4">
-                <Card className="bg-[#0B0B0B]/85 border-[#262932]">
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-white mb-2 flex items-center">
-                    <Crosshair className="w-3.5 h-3.5 text-[#22D3EE] mr-1.5" />
-                    Shot Scatter & Quadrant Miss Map
-                  </div>
+                <ChartFrame
+                  title="Shot Scatter & Quadrant Miss Map"
+                  icon={<Crosshair className="w-4 h-4" />}
+                >
                   {shotPoints.length > 0 ? (
                     <ArenaHeatmapScatter
                       shotPoints={shotPoints}
                       missesByQuadrant={cm?.missesByQuadrant}
                     />
                   ) : (
-                    <div className="h-44 flex items-center justify-center text-xs font-mono text-[#6B6B6B] border border-dashed border-[#262932] rounded">
+                    <div className="h-52 flex items-center justify-center text-xs font-mono text-lab-label border border-dashed border-lab-rule rounded-sm">
                       No shot coordinates recorded for this run.
                     </div>
                   )}
-                </Card>
+                </ChartFrame>
 
-                <Card className="bg-[#0B0B0B]/85 border-[#262932] space-y-3">
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-white">
-                    Flick Deceleration Breakdown
-                    <MetricTooltip metricId="overflickRatePct" />
-                  </div>
+                <ChartFrame
+                  title="Flick Deceleration Breakdown"
+                  tooltipTitle={METRIC_DEFINITIONS.overflickRatePct.label}
+                  tooltipContent={METRIC_DEFINITIONS.overflickRatePct.definition}
+                >
                   <OverflickUnderflickBar
                     overflickPct={cm?.overflickRatePct ?? null}
                     underflickPct={cm?.underflickRatePct ?? null}
                   />
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-[#1E2129]">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 mt-3 border-t border-lab-rule font-mono tabular-nums">
                     <div>
-                      <div className="text-[10px] font-mono text-[#6B6B6B]">
+                      <div className="text-[11px] text-lab-label flex items-center">
                         Center Offset
                         <MetricTooltip metricId="meanCenterOffsetPct" />
                       </div>
-                      <div className="text-sm font-mono font-bold text-white">
+                      <div className="text-sm font-bold text-lab-peak mt-0.5">
                         {cm?.meanCenterOffsetPct !== null && cm?.meanCenterOffsetPct !== undefined
                           ? `${cm.meanCenterOffsetPct.toFixed(1)}%`
                           : '---'}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] font-mono text-[#6B6B6B]">
+                      <div className="text-[11px] text-lab-label flex items-center">
                         Bullseye
                         <MetricTooltip metricId="centerHitRatePct" />
                       </div>
-                      <div className="text-sm font-mono font-bold text-[#22D3EE]">
+                      <div className="text-sm font-bold text-console-cyan mt-0.5">
                         {cm?.centerHitRatePct !== null && cm?.centerHitRatePct !== undefined
                           ? `${cm.centerHitRatePct.toFixed(1)}%`
                           : '---'}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] font-mono text-[#6B6B6B]">
+                      <div className="text-[11px] text-lab-label flex items-center">
                         Path Eff.
                         <MetricTooltip metricId="pathEfficiency" />
                       </div>
-                      <div className="text-sm font-mono font-bold text-white">
+                      <div className="text-sm font-bold text-lab-peak mt-0.5">
                         {cm?.pathEfficiency !== null && cm?.pathEfficiency !== undefined
                           ? `${cm.pathEfficiency.toFixed(0)}%`
                           : '---'}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] font-mono text-[#6B6B6B]">
+                      <div className="text-[11px] text-lab-label flex items-center">
                         Smoothness
                         <MetricTooltip metricId="jerkSmoothnessScore" />
                       </div>
-                      <div className="text-sm font-mono font-bold text-white">
+                      <div className="text-sm font-bold text-lab-peak mt-0.5">
                         {cm?.jerkSmoothnessScore !== null && cm?.jerkSmoothnessScore !== undefined
                           ? `${cm.jerkSmoothnessScore}/100`
                           : '---'}
                       </div>
                     </div>
                   </div>
-                </Card>
+                </ChartFrame>
               </div>
 
               <div className="lg:col-span-6 space-y-4">
-                <Card className="bg-[#0B0B0B]/85 border-[#262932]">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-white flex items-center">
-                      TTK Distribution
-                      <MetricTooltip metricId="medianTtkMs" />
-                    </span>
-                    {medianTtkVal !== null && (
-                      <span className="text-[10px] font-mono text-[#22D3EE]">
-                        Median: {medianTtkVal}ms
-                      </span>
-                    )}
-                  </div>
+                <ChartFrame
+                  title="TTK Distribution"
+                  tooltipTitle={METRIC_DEFINITIONS.medianTtkMs.label}
+                  tooltipContent={METRIC_DEFINITIONS.medianTtkMs.definition}
+                  headerRight={
+                    medianTtkVal !== null ? (
+                      <BracketChip tone="cyan">Median {medianTtkVal}ms</BracketChip>
+                    ) : undefined
+                  }
+                >
                   <TtkHistogramSvg ttksMs={ttkSamples} medianMs={medianTtkVal} />
-                </Card>
+                </ChartFrame>
 
-                {/* Category-Specific Diagnostics */}
-                <Card className="bg-[#0B0B0B]/85 border-[#262932] space-y-3">
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-white">
-                    {categoryDef.label} Mechanics
-                  </div>
-
+                <ChartFrame title={`${categoryDef.label} Mechanics`}>
                   {categoryDef.id === 'switching' && (
-                <div className="grid grid-cols-3 gap-2 text-[11px] font-mono">
-                  <div>
-                    <span className="block text-[#6B6B6B]">Switch Time</span>
-                    <span className="text-white font-bold">
-                      {cm?.switchTimeMs !== null && cm?.switchTimeMs !== undefined
-                        ? `${cm.switchTimeMs}ms`
-                        : '---'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-[#6B6B6B]">
-                      1st-Shot Switch
-                      <MetricTooltip metricId="firstShotSwitchAccPct" />
-                    </span>
-                    <span className="text-[#22D3EE] font-bold">
-                      {cm?.firstShotSwitchAccPct !== null && cm?.firstShotSwitchAccPct !== undefined
-                        ? `${cm.firstShotSwitchAccPct.toFixed(1)}%`
-                        : '---'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-[#6B6B6B]">Wrong Picks</span>
-                    <span className="text-white font-bold">{legacyMetrics.wrongSelections ?? 0}</span>
-                  </div>
-                </div>
-              )}
+                    <div className="grid grid-cols-3 gap-3 text-xs font-mono tabular-nums">
+                      <div className="p-3 rounded-sm console-well">
+                        <span className="block text-[11px] text-lab-label">Switch Time</span>
+                        <span className="text-base font-bold text-lab-peak mt-0.5 block">
+                          {cm?.switchTimeMs !== null && cm?.switchTimeMs !== undefined
+                            ? `${cm.switchTimeMs}ms`
+                            : '---'}
+                        </span>
+                      </div>
+                      <div className="p-3 rounded-sm console-well">
+                        <span className="flex items-center text-[11px] text-lab-label">
+                          1st-Shot Switch
+                          <MetricTooltip metricId="firstShotSwitchAccPct" />
+                        </span>
+                        <span className="text-base font-bold text-console-cyan mt-0.5 block">
+                          {cm?.firstShotSwitchAccPct !== null && cm?.firstShotSwitchAccPct !== undefined
+                            ? `${cm.firstShotSwitchAccPct.toFixed(1)}%`
+                            : '---'}
+                        </span>
+                      </div>
+                      <div className="p-3 rounded-sm console-well">
+                        <span className="block text-[11px] text-lab-label">Wrong Picks</span>
+                        <span className="text-base font-bold text-lab-peak mt-0.5 block">
+                          {legacyMetrics.wrongSelections ?? 0}
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
-              {categoryDef.id === 'reaction' && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
-                  <div>
-                    <span className="block text-[#6B6B6B]">
-                      Click Median
-                      <MetricTooltip metricId="reactionMedianMs" />
-                    </span>
-                    <span className="text-[#22D3EE] font-bold">
-                      {cm?.reactionMedianMs !== null && cm?.reactionMedianMs !== undefined
-                        ? `${cm.reactionMedianMs}ms`
-                        : '---'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-[#6B6B6B]">Spread (IQR)</span>
-                    <span className="text-white font-bold">
-                      {cm?.reactionIqrMs !== null && cm?.reactionIqrMs !== undefined
-                        ? `${cm.reactionIqrMs}ms`
-                        : '---'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-[#6B6B6B]">Anticipations</span>
-                    <span className="text-white font-bold">{cm?.anticipationCount ?? 0}</span>
-                  </div>
-                  <div>
-                    <span className="block text-[#6B6B6B]">Slow Lapses</span>
-                    <span className="text-white font-bold">{cm?.lapseCount ?? 0}</span>
-                  </div>
-                </div>
-              )}
+                  {categoryDef.id === 'reaction' && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono tabular-nums">
+                      <div className="p-3 rounded-sm console-well">
+                        <span className="flex items-center text-[11px] text-lab-label">
+                          Click Median
+                          <MetricTooltip metricId="reactionMedianMs" />
+                        </span>
+                        <span className="text-base font-bold text-console-cyan mt-0.5 block">
+                          {cm?.reactionMedianMs !== null && cm?.reactionMedianMs !== undefined
+                            ? `${cm.reactionMedianMs}ms`
+                            : '---'}
+                        </span>
+                      </div>
+                      <div className="p-3 rounded-sm console-well">
+                        <span className="block text-[11px] text-lab-label">Spread (IQR)</span>
+                        <span className="text-base font-bold text-lab-peak mt-0.5 block">
+                          {cm?.reactionIqrMs !== null && cm?.reactionIqrMs !== undefined
+                            ? `${cm.reactionIqrMs}ms`
+                            : '---'}
+                        </span>
+                      </div>
+                      <div className="p-3 rounded-sm console-well">
+                        <span className="block text-[11px] text-lab-label">Anticipations</span>
+                        <span className="text-base font-bold text-lab-peak mt-0.5 block">
+                          {cm?.anticipationCount ?? 0}
+                        </span>
+                      </div>
+                      <div className="p-3 rounded-sm console-well">
+                        <span className="block text-[11px] text-lab-label">Slow Lapses</span>
+                        <span className="text-base font-bold text-lab-peak mt-0.5 block">
+                          {cm?.lapseCount ?? 0}
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
-              {categoryDef.id === 'survival' && (
-                <div className="grid grid-cols-3 gap-2 text-[11px] font-mono">
-                  <div>
-                    <span className="block text-[#6B6B6B]">Survival Time</span>
-                    <span className="text-white font-bold">
-                      {cm?.survivalSec !== null && cm?.survivalSec !== undefined
-                        ? `${cm.survivalSec.toFixed(1)}s`
-                        : `${result.config.duration}s`}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-[#6B6B6B]">
-                      Pressure Acc
-                      <MetricTooltip metricId="accuracyUnderPressurePct" />
-                    </span>
-                    <span className="text-[#22D3EE] font-bold">
-                      {cm?.accuracyUnderPressurePct !== null &&
-                      cm?.accuracyUnderPressurePct !== undefined
-                        ? `${cm.accuracyUnderPressurePct.toFixed(1)}%`
-                        : '---'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-[#6B6B6B]">Escaped</span>
-                    <span className="text-white font-bold">{legacyMetrics.targetsEscaped ?? 0}</span>
-                  </div>
-                </div>
-              )}
+                  {categoryDef.id === 'survival' && (
+                    <div className="grid grid-cols-3 gap-3 text-xs font-mono tabular-nums">
+                      <div className="p-3 rounded-sm console-well">
+                        <span className="block text-[11px] text-lab-label">Survival Time</span>
+                        <span className="text-base font-bold text-lab-peak mt-0.5 block">
+                          {cm?.survivalSec !== null && cm?.survivalSec !== undefined
+                            ? `${cm.survivalSec.toFixed(1)}s`
+                            : `${result.config.duration}s`}
+                        </span>
+                      </div>
+                      <div className="p-3 rounded-sm console-well">
+                        <span className="flex items-center text-[11px] text-lab-label">
+                          Pressure Acc
+                          <MetricTooltip metricId="accuracyUnderPressurePct" />
+                        </span>
+                        <span className="text-base font-bold text-console-cyan mt-0.5 block">
+                          {cm?.accuracyUnderPressurePct !== null &&
+                          cm?.accuracyUnderPressurePct !== undefined
+                            ? `${cm.accuracyUnderPressurePct.toFixed(1)}%`
+                            : '---'}
+                        </span>
+                      </div>
+                      <div className="p-3 rounded-sm console-well">
+                        <span className="block text-[11px] text-lab-label">Escaped</span>
+                        <span className="text-base font-bold text-lab-peak mt-0.5 block">
+                          {legacyMetrics.targetsEscaped ?? 0}
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
-              {categoryDef.id === 'flick' && (
-                <div className="grid grid-cols-3 gap-2 text-[11px] font-mono">
-                  <div>
-                    <span className="block text-[#6B6B6B]">Dispersion (NDC)</span>
-                    <span className="text-white font-bold">
-                      {cm?.shotDispersionNdc !== null && cm?.shotDispersionNdc !== undefined
-                        ? cm.shotDispersionNdc.toFixed(3)
-                        : '---'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-[#6B6B6B]">Corrections / Kill</span>
-                    <span className="text-white font-bold">
-                      {cm?.directionReversalsPerKill !== null &&
-                      cm?.directionReversalsPerKill !== undefined
-                        ? cm.directionReversalsPerKill.toFixed(1)
-                        : '---'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-[#6B6B6B]">Mean Overshoot</span>
-                    <span className="text-white font-bold">
-                      {cm?.meanOvershootMag !== null && cm?.meanOvershootMag !== undefined
-                        ? cm.meanOvershootMag.toFixed(3)
-                        : '---'}
-                    </span>
-                  </div>
-                </div>
-              )}
-            </Card>
-          </div>
+                  {categoryDef.id === 'flick' && (
+                    <div className="grid grid-cols-3 gap-3 text-xs font-mono tabular-nums">
+                      <div className="p-3 rounded-sm console-well">
+                        <span className="block text-[11px] text-lab-label">Dispersion (NDC)</span>
+                        <span className="text-base font-bold text-lab-peak mt-0.5 block">
+                          {cm?.shotDispersionNdc !== null && cm?.shotDispersionNdc !== undefined
+                            ? cm.shotDispersionNdc.toFixed(3)
+                            : '---'}
+                        </span>
+                      </div>
+                      <div className="p-3 rounded-sm console-well">
+                        <span className="block text-[11px] text-lab-label">Corrections / Kill</span>
+                        <span className="text-base font-bold text-lab-peak mt-0.5 block">
+                          {cm?.directionReversalsPerKill !== null &&
+                          cm?.directionReversalsPerKill !== undefined
+                            ? cm.directionReversalsPerKill.toFixed(1)
+                            : '---'}
+                        </span>
+                      </div>
+                      <div className="p-3 rounded-sm console-well">
+                        <span className="block text-[11px] text-lab-label">Mean Overshoot</span>
+                        <span className="text-base font-bold text-lab-peak mt-0.5 block">
+                          {cm?.meanOvershootMag !== null && cm?.meanOvershootMag !== undefined
+                            ? cm.meanOvershootMag.toFixed(3)
+                            : '---'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </ChartFrame>
+              </div>
             </>
           )}
         </div>
       )}
 
       {activeTab === 'progress' && (
-        <Card className="bg-[#0B0B0B]/85 border-[#262932] space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <InstrumentPanel variant="surface" className="p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-lab-rule">
             <div>
-              <div className="text-xs font-mono uppercase tracking-wider text-white">
+              <div className="text-xs font-mono uppercase tracking-wider text-lab-peak font-semibold">
                 Session Comparability Log
               </div>
-              <p className="text-[11px] font-mono text-[#6B6B6B]">
-                Matched by mode ({result.config.mode}), duration ({result.config.duration}s), shape, diameter & preset.
+              <p className="text-[13px] font-sans text-lab-label">
+                Matched by mode ({result.config.mode}), duration ({result.config.duration}s),
+                shape, diameter &amp; preset.
               </p>
             </div>
-            <label className="inline-flex items-center gap-2 text-[11px] font-mono text-[#9FA4AE] cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2 text-xs font-mono text-lab-ink cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={includeOtherConfigs}
                 onChange={(e) => setIncludeOtherConfigs(e.target.checked)}
-                className="accent-[#22D3EE]"
+                className="accent-[#00F0FF]"
               />
               Show other durations/configs
             </label>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs font-mono border-collapse">
+            <table className="w-full text-left text-xs font-mono border-collapse tabular-nums">
               <thead>
-                <tr className="border-b border-[#22252D] text-[#6B6B6B] uppercase text-[10px]">
-                  <th className="py-2 pr-3">Run</th>
-                  <th className="py-2 pr-3">Score</th>
-                  <th className="py-2 pr-3">Rating</th>
-                  <th className="py-2 pr-3">Accuracy</th>
-                  <th className="py-2 pr-3">Hits/s</th>
-                  <th className="py-2 pr-3">Config</th>
+                <tr className="border-b border-lab-rule text-lab-label uppercase text-[11px]">
+                  <th className="py-2.5 pr-4">Run</th>
+                  <th className="py-2.5 pr-4">Score</th>
+                  <th className="py-2.5 pr-4">Rating</th>
+                  <th className="py-2.5 pr-4">Accuracy</th>
+                  <th className="py-2.5 pr-4">Hits/s</th>
+                  <th className="py-2.5 pr-4">Config</th>
                 </tr>
               </thead>
               <tbody>
@@ -1106,33 +1082,31 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
                   return (
                     <tr
                       key={row.id}
-                      className={`border-b border-[#191C23] ${
-                        isCurrent ? 'bg-[#14161B] text-white' : 'text-[#D9D9D9]'
+                      className={`border-b border-lab-rule/60 ${
+                        isCurrent ? 'bg-lab-chassis text-lab-peak' : 'text-lab-ink'
                       }`}
                     >
-                      <td className="py-2 pr-3 whitespace-nowrap">
+                      <td className="py-2.5 pr-4 whitespace-nowrap">
                         {isCurrent ? (
-                          <span className="text-[#22D3EE] font-semibold">Current Run</span>
+                          <BracketChip tone="cyan">Current Run</BracketChip>
                         ) : (
                           new Date(row.createdAt).toLocaleDateString()
                         )}
                       </td>
-                      <td className="py-2 pr-3 font-bold">
+                      <td className="py-2.5 pr-4 font-bold">
                         {row.score.toLocaleString()}{' '}
-                        <span className="text-[10px] font-normal text-[#6B6B6B]">v{rowSv}</span>
+                        <span className="text-[11px] font-normal text-lab-label">v{rowSv}</span>
                       </td>
-                      <td className="py-2 pr-3">
-                        {rInfo.rating} <span className="text-[#6B6B6B]">({rInfo.tier})</span>
+                      <td className="py-2.5 pr-4">
+                        {rInfo.rating} <span className="text-lab-label">({rInfo.tier})</span>
                       </td>
-                      <td className="py-2 pr-3">{row.accuracy}%</td>
-                      <td className="py-2 pr-3">{hps.toFixed(2)}</td>
-                      <td className="py-2 pr-3">
+                      <td className="py-2.5 pr-4">{row.accuracy}%</td>
+                      <td className="py-2.5 pr-4">{hps.toFixed(2)}</td>
+                      <td className="py-2.5 pr-4">
                         {sameConfig ? (
-                          <span className="text-[#6B6B6B]">Exact match</span>
+                          <BracketChip tone="ok">Exact match</BracketChip>
                         ) : (
-                          <span className="px-1.5 py-0.5 rounded bg-[#1A1A1A] border border-[#333333] text-[10px] text-amber-300">
-                            Different config ({row.config.duration}s)
-                          </span>
+                          <BracketChip tone="warn">Different ({row.config.duration}s)</BracketChip>
                         )}
                       </td>
                     </tr>
@@ -1141,7 +1115,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
               </tbody>
             </table>
           </div>
-        </Card>
+        </InstrumentPanel>
       )}
 
       {activeTab === 'coach' && (
@@ -1199,6 +1173,6 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
           View History
         </Button>
       </div>
-    </div>
+    </PageFrame>
   );
 };

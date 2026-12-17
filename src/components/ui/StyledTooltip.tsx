@@ -83,7 +83,7 @@ export const StyledTooltip: React.FC<StyledTooltipProps> = ({
         <span
           id={tooltipId}
           role="tooltip"
-          className={`pointer-events-auto z-50 w-64 px-3 py-2.5 rounded bg-[#141414] border border-lab-bevel text-left text-xs font-sans text-lab-ink leading-relaxed shadow-[0_12px_30px_rgba(0,0,0,0.75)] ${posClass}`}
+          className={`absolute pointer-events-auto z-[70] w-64 whitespace-normal normal-case tracking-normal px-3 py-2.5 rounded bg-[#141414] border border-lab-bevel text-left text-xs font-sans text-lab-ink leading-relaxed shadow-[0_12px_30px_rgba(0,0,0,0.85)] ${posClass}`}
         >
           {label && (
             <span className="block font-mono text-[11px] uppercase tracking-wider text-console-cyan mb-1">

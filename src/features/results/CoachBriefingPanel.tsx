@@ -22,8 +22,10 @@ import {
   saveLocalCoachMessages,
   StoredCoachChatEntry,
 } from '../../services/coachService';
-import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { InstrumentPanel } from '../../components/ui/InstrumentPanel';
+import { SectionHeader } from '../../components/ui/SectionHeader';
+import { BracketChip } from '../../components/ui/BracketChip';
 
 interface CoachBriefingPanelProps {
   result: SessionResult;
@@ -43,6 +45,12 @@ const STARTER_PROMPTS = [
   'Should I speed up or focus on center confirmation next run?',
 ];
 
+/**
+ * Hero AI Coach Surface:
+ * - Narrative diagnosis lead + evidence telemetry chips + prominent Enhance Briefing trigger.
+ * - Actionable 3-drill prescription cards.
+ * - Polished conversational Coach Chat dock with RLS disclosure & Gemini/Deterministic badges.
+ */
 export const CoachBriefingPanel: React.FC<CoachBriefingPanelProps> = ({
   result,
   ratingBreakdown,
@@ -156,31 +164,44 @@ export const CoachBriefingPanel: React.FC<CoachBriefingPanelProps> = ({
     }
   };
 
+  const cm = result.computedMetrics;
+  const leadFocus =
+    coachSummary.insights.find((n) => n.kind === 'focus') ?? coachSummary.insights[0];
+  const evidenceChips = [
+    {
+      label: 'Pace',
+      value: `${(cm?.hitsPerSec ?? result.hits / Math.max(1, result.config.duration)).toFixed(2)} hits/s`,
+    },
+    { label: 'Accuracy', value: `${(cm?.accuracyPct ?? result.accuracy).toFixed(1)}%` },
+    ...(cm?.overflickRatePct !== null && cm?.overflickRatePct !== undefined
+      ? [{ label: 'Overflicks', value: `${cm.overflickRatePct.toFixed(0)}%` }]
+      : []),
+    ...(cm?.onTargetPct !== null && cm?.onTargetPct !== undefined
+      ? [{ label: 'On-Target', value: `${cm.onTargetPct.toFixed(1)}%` }]
+      : []),
+    ...(cm?.reactionTimeMs !== null && cm?.reactionTimeMs !== undefined
+      ? [{ label: 'Move React', value: `${cm.reactionTimeMs}ms` }]
+      : []),
+  ];
+
   return (
-    <div className="space-y-4">
-      {/* 1. Deterministic Diagnostics + Lazy Enhance Action */}
-      <Card className="bg-[#0B0B0B]/85 border-[#262932] space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E2129] pb-3">
-          <div className="flex items-center gap-2">
-            <Bot className="w-4 h-4 text-[#22D3EE]" />
-            <div>
-              <h2 className="text-xs font-mono uppercase tracking-wider text-white">
-                Deterministic Diagnostics Briefing
-              </h2>
-              <p className="text-[10px] font-mono text-[#6B6B6B]">
-                Rule-based telemetry analysis renders immediately. Enhance lazily with your configured AI provider when needed.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded bg-[#14161B] border border-[#333333] text-[10px] font-mono uppercase text-[#9FA4AE]">
-              Metrics {metricsVersionLabel}
-            </span>
+    <div className="space-y-5">
+      {/* 1. HERO NARRATIVE BRIEFING + LAZY AI ENHANCE */}
+      <InstrumentPanel variant="hero" className="overflow-hidden">
+        <SectionHeader
+          index="COACH"
+          eyebrow="Performance Diagnostics"
+          title={leadFocus ? leadFocus.title : 'Session Telemetry Briefing'}
+          description={leadFocus?.detail}
+          statusLabel="METRICS"
+          statusValue={metricsVersionLabel}
+          ruler
+          headerAction={
             <Button
-              variant="secondary"
+              variant={enhancedState && !enhancedState.fallbackUsed ? 'secondary' : 'primary'}
               size="sm"
               disabled={isEnhancing}
-              icon={<Sparkles className="w-3.5 h-3.5 text-[#22D3EE]" />}
+              icon={<Sparkles className="w-3.5 h-3.5" />}
               onClick={() => void handleEnhanceBriefing()}
             >
               {isEnhancing
@@ -191,110 +212,124 @@ export const CoachBriefingPanel: React.FC<CoachBriefingPanelProps> = ({
                     : `Enhanced (${enhancedState.provider})`
                   : 'Enhance Briefing'}
             </Button>
-          </div>
-        </div>
+          }
+        />
 
-        <div className="rounded bg-[#14161B] border border-[#262932] px-3.5 py-2 text-[11px] font-mono text-[#9FA4AE]">
-          {coachSummary.calibrationNotice}
-        </div>
-
-        {restingBanner && (
-          <div className="rounded bg-[#14161B] border border-amber-500/40 px-3.5 py-2 text-[11px] font-mono text-amber-300 flex items-center gap-2">
-            <Moon className="w-3.5 h-3.5 shrink-0" />
-            <span>{restingBanner}</span>
-          </div>
-        )}
-
-        {/* AI Enhanced Summary Box (rendered only after user clicks Enhance) */}
-        {enhancedState && (
-          <div className="p-3.5 rounded-lg bg-[#14161B] border border-[#22D3EE]/40 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono uppercase">
-              <span className="text-[#22D3EE] flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
-                {enhancedState.fallbackUsed
-                  ? 'Validated Fallback Synthesis'
-                  : `AI Coach Synthesis (${enhancedState.provider} / ${enhancedState.model})`}
-              </span>
-              <span className="text-[#6B6B6B]">
-                {enhancedState.cached
-                  ? 'Cached (0 tokens)'
-                  : enhancedState.fallbackReason
-                    ? `${enhancedState.payloadHash} · ${enhancedState.fallbackReason}`
-                    : `Hash ${enhancedState.payloadHash}`}
-              </span>
-            </div>
-            <div className="text-xs font-mono font-semibold text-white">
-              {enhancedState.output.headline}
-            </div>
-            <p className="text-[11px] font-mono text-[#D9D9D9] leading-relaxed">
-              {enhancedState.output.diagnosisSummary}
-            </p>
-            {enhancedState.output.actionCues.length > 0 && (
-              <div className="pt-1 flex flex-wrap gap-1.5">
-                {enhancedState.output.actionCues.map((cue, idx) => (
-                  <span
-                    key={idx}
-                    className="px-2 py-1 rounded bg-[#0B0B0B] border border-[#262932] text-[10px] font-mono text-[#22D3EE]"
-                  >
-                    {cue}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {coachSummary.insights.map((note) => (
-            <div
-              key={note.id}
-              className="p-3.5 rounded-lg bg-[#14161B] border border-[#262932] flex flex-col justify-between space-y-2"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="text-xs font-mono font-semibold text-white flex items-center gap-2">
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        note.kind === 'positive'
-                          ? 'bg-[#22D3EE]'
-                          : note.kind === 'focus'
-                            ? 'bg-amber-400'
-                            : 'bg-[#6B6B6B]'
-                      }`}
-                    />
-                    {note.title}
-                  </div>
-                  {note.metricTag && (
-                    <span className="px-1.5 py-0.5 rounded bg-[#0B0B0B] border border-[#262932] text-[10px] font-mono text-[#22D3EE] shrink-0">
-                      {note.metricTag}
-                    </span>
-                  )}
+        <div className="p-5 space-y-4">
+          {/* Evidence chips + calibration note */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {evidenceChips.map((chip) => (
+                <div
+                  key={chip.label}
+                  className="px-3 py-1 rounded-sm console-well flex items-center gap-2 text-xs font-mono"
+                >
+                  <span className="text-lab-label uppercase">{chip.label}</span>
+                  <span className="text-lab-peak font-semibold tabular-nums">{chip.value}</span>
                 </div>
-                <p className="text-[11px] font-mono text-[#9FA4AE] leading-relaxed">
-                  {note.detail}
-                </p>
+              ))}
+            </div>
+            <BracketChip tone="neutral">Provisional Calibration</BracketChip>
+          </div>
+
+          <p className="text-[13px] font-sans text-lab-label leading-relaxed">
+            {coachSummary.calibrationNotice}
+          </p>
+
+          {restingBanner && (
+            <div className="rounded-sm bg-signal-warn-dim border border-[var(--signal-warn-border)] px-4 py-2.5 text-xs font-sans text-signal-warn flex items-center gap-2.5">
+              <Moon className="w-4 h-4 shrink-0" />
+              <span>{restingBanner}</span>
+            </div>
+          )}
+
+          {/* AI Enhanced Synthesis Panel */}
+          {enhancedState && (
+            <div className="p-4 rounded-md bg-lab-recess border border-console-cyan/45 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono uppercase">
+                <span className="text-console-cyan flex items-center gap-1.5 font-semibold">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  {enhancedState.fallbackUsed
+                    ? 'Validated Fallback Synthesis'
+                    : `AI Coach Synthesis (${enhancedState.provider} / ${enhancedState.model})`}
+                </span>
+                <span className="text-lab-label">
+                  {enhancedState.cached
+                    ? 'Cached (0 tokens)'
+                    : enhancedState.fallbackReason
+                      ? `${enhancedState.payloadHash} · ${enhancedState.fallbackReason}`
+                      : `Hash ${enhancedState.payloadHash}`}
+                </span>
               </div>
-              {note.cue && (
-                <div className="text-[10px] font-mono text-[#D9D9D9] bg-[#0B0B0B] border border-[#22252D] rounded px-2.5 py-1.5">
-                  Cue: {note.cue}
+              <div className="text-base font-display font-bold uppercase tracking-wide text-lab-peak">
+                {enhancedState.output.headline}
+              </div>
+              <p className="text-[13px] font-sans text-lab-ink leading-relaxed">
+                {enhancedState.output.diagnosisSummary}
+              </p>
+              {enhancedState.output.actionCues.length > 0 && (
+                <div className="pt-1 flex flex-wrap gap-2">
+                  {enhancedState.output.actionCues.map((cue, idx) => (
+                    <BracketChip key={idx} tone="cyan">
+                      {cue}
+                    </BracketChip>
+                  ))}
                 </div>
               )}
             </div>
-          ))}
-        </div>
-      </Card>
+          )}
 
-      {/* 2. Personalized 3-Drill Prescribed Practice Block */}
-      <Card className="bg-[#0B0B0B]/85 border-[#262932] space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E2129] pb-3">
-          <div>
-            <div className="text-xs font-mono uppercase tracking-wider text-white flex items-center gap-1.5">
-              <Target className="w-4 h-4 text-[#22D3EE]" />
+          {/* Diagnostic Observation Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {coachSummary.insights.map((note) => (
+              <div
+                key={note.id}
+                className="p-4 rounded-md lab-surface-hairline flex flex-col justify-between gap-2.5"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-sm font-sans font-semibold text-lab-peak flex items-center gap-2">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          note.kind === 'positive'
+                            ? 'bg-console-cyan'
+                            : note.kind === 'focus'
+                              ? 'bg-signal-warn'
+                              : 'bg-lab-muted'
+                        }`}
+                      />
+                      <span>{note.title}</span>
+                    </div>
+                    {note.metricTag && (
+                      <BracketChip tone={note.kind === 'focus' ? 'warn' : 'cyan'}>
+                        {note.metricTag}
+                      </BracketChip>
+                    )}
+                  </div>
+                  <p className="text-[13px] font-sans text-lab-ink/85 leading-relaxed">
+                    {note.detail}
+                  </p>
+                </div>
+                {note.cue && (
+                  <div className="text-xs font-mono text-console-cyan bg-lab-void border border-lab-rule rounded-sm px-3 py-2">
+                    Cue: {note.cue}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </InstrumentPanel>
+
+      {/* 2. PRESCRIBED 3-DRILL ACTION CARDS */}
+      <InstrumentPanel variant="surface" className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lab-rule pb-3">
+          <div className="space-y-0.5">
+            <div className="text-xs font-mono uppercase tracking-wider text-lab-peak font-semibold flex items-center gap-2">
+              <Target className="w-4 h-4 text-console-cyan" />
               {prescription.headline}
             </div>
-            <p className="text-[11px] font-mono text-[#9FA4AE] mt-0.5">
-              {prescription.rationale}
-            </p>
+            <p className="text-[13px] font-sans text-lab-label">{prescription.rationale}</p>
           </div>
           {onStartPrescribedBlock && (
             <Button
@@ -308,68 +343,68 @@ export const CoachBriefingPanel: React.FC<CoachBriefingPanelProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
           {prescription.slots.map((slot) => (
             <div
               key={slot.slotIndex}
-              className="p-3.5 rounded-lg bg-[#14161B] border border-[#262932] flex flex-col justify-between space-y-3"
+              className="p-4 rounded-md console-well flex flex-col justify-between gap-3"
             >
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[10px] font-mono uppercase">
-                  <span className="text-[#22D3EE]">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono uppercase">
+                  <span className="text-console-cyan font-semibold">
                     0{slot.slotIndex} / {slot.role}
                   </span>
-                  <span className="text-[#6B6B6B]">
-                    {slot.duration}s • {slot.difficulty}
+                  <span className="text-lab-label tabular-nums">
+                    {slot.duration}s &bull; {slot.difficulty}
                   </span>
                 </div>
-                <div className="text-sm font-display font-bold uppercase text-white">
+                <div className="text-base font-display font-bold uppercase text-lab-peak">
                   {slot.modeName}
                 </div>
-                <p className="text-[11px] font-mono text-[#9FA4AE] leading-snug">
+                <p className="text-[13px] font-sans text-lab-ink/85 leading-snug">
                   {slot.reason}
                 </p>
-                <div className="text-[10px] font-mono text-[#D9D9D9] pt-1 border-t border-[#1E2129]">
-                  Goal: {slot.focusGoal}
+                <div className="text-xs font-mono text-lab-label pt-2 border-t border-lab-rule">
+                  Goal: <span className="text-lab-ink">{slot.focusGoal}</span>
                 </div>
               </div>
 
               {onLaunchDrill && (
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  fullWidth
+                  icon={<Play className="w-3.5 h-3.5" />}
                   onClick={() => onLaunchDrill(slot)}
-                  className="w-full py-1.5 px-2.5 rounded bg-[#0B0B0B] border border-[#333333] hover:border-[#22D3EE] text-[11px] font-mono uppercase text-[#D9D9D9] hover:text-[#22D3EE] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <Play className="w-3 h-3" />
                   Launch {slot.modeName}
-                </button>
+                </Button>
               )}
             </div>
           ))}
         </div>
-      </Card>
+      </InstrumentPanel>
 
-      {/* 3. Interactive AI Coach Chat (Lazy, Grounded, RLS-Isolated in Supabase) */}
-      <Card className="bg-[#0B0B0B]/85 border-[#262932] space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2129] pb-2.5">
-          <span className="text-[11px] font-mono uppercase tracking-wider text-white flex items-center gap-1.5">
-            <MessageSquare className="w-3.5 h-3.5 text-[#22D3EE]" />
+      {/* 3. INTERACTIVE COACH CHAT DOCK */}
+      <InstrumentPanel variant="surface" className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-lab-rule pb-3">
+          <span className="text-xs font-mono uppercase tracking-wider text-lab-peak font-semibold flex items-center gap-2">
+            <MessageSquare className="w-4 h-4 text-console-cyan" />
             Ask Aim Coach About This Run
           </span>
-          <span className="text-[10px] font-mono text-[#6B6B6B]">
+          <span className="text-[11px] font-mono text-lab-label">
             Messages are user-isolated via Supabase Row-Level Security (not client-encrypted)
           </span>
         </div>
 
-        {/* Starter Prompts */}
         {chatMessages.length === 0 && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {STARTER_PROMPTS.map((prompt) => (
               <button
                 key={prompt}
                 type="button"
                 onClick={() => void handleSendChat(prompt)}
-                className="px-2.5 py-1 rounded bg-[#14161B] border border-[#262932] hover:border-[#22D3EE] text-[10px] font-mono text-[#D9D9D9] hover:text-[#22D3EE] cursor-pointer transition-colors"
+                className="px-3 py-1.5 rounded-sm bg-lab-void border border-lab-rule hover:border-console-cyan text-xs font-sans text-lab-ink hover:text-console-cyan cursor-pointer transition-colors console-focus"
               >
                 {prompt}
               </button>
@@ -377,86 +412,83 @@ export const CoachBriefingPanel: React.FC<CoachBriefingPanelProps> = ({
           </div>
         )}
 
-        {/* Chat Thread */}
         {chatMessages.length > 0 && (
-          <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+          <div className="max-h-72 overflow-y-auto space-y-2.5 pr-1">
             {chatMessages.map((msg) => (
               <div
                 key={msg.id}
-                className={`p-2.5 rounded text-[11px] font-mono ${
+                className={`p-3.5 rounded-md ${
                   msg.role === 'user'
-                    ? 'bg-[#1A1A1A] border border-[#333333] text-white ml-8'
-                    : 'bg-[#14161B] border border-[#262932] text-[#D9D9D9] mr-8'
+                    ? 'bg-lab-chassis border border-lab-bevel text-lab-peak ml-6 sm:ml-12'
+                    : 'bg-lab-void border border-lab-rule text-lab-ink mr-6 sm:mr-12'
                 }`}
               >
-                <div className="text-[9px] uppercase tracking-wider text-[#6B6B6B] mb-0.5 flex items-center justify-between">
-                  <span>{msg.role === 'user' ? 'You' : 'Aim Coach'}</span>
+                <div className="text-[11px] font-mono uppercase tracking-wider text-lab-label mb-1 flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5">
+                    {msg.role === 'assistant' && <Bot className="w-3.5 h-3.5 text-console-cyan" />}
+                    {msg.role === 'user' ? 'You' : 'Aim Coach'}
+                  </span>
                   {msg.provider && (
-                    <span className={msg.provider !== 'deterministic' ? 'text-[#22D3EE]' : 'text-amber-300/80'}>
+                    <span
+                      className={
+                        msg.provider !== 'deterministic' ? 'text-console-cyan' : 'text-signal-warn'
+                      }
+                    >
                       {msg.provider}
                       {msg.fallbackReason ? ` (${msg.fallbackReason})` : ''}
                     </span>
                   )}
                 </div>
-                <p className="leading-relaxed">{msg.content}</p>
+                <p className="text-[13px] font-sans leading-relaxed">{msg.content}</p>
               </div>
             ))}
           </div>
         )}
 
-        {/* Composer */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void handleSendChat();
           }}
-          className="flex items-center gap-2"
+          className="flex items-center gap-2.5"
         >
           <input
             type="text"
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
             maxLength={400}
-            placeholder="Ask about your speed/accuracy tradeoff, misses, or next drill..."
-            className="flex-1 bg-[#14161B] border border-[#333333] focus:border-[#22D3EE] rounded px-3 py-2 text-xs font-mono text-white placeholder-[#6B6B6B] outline-none"
+            aria-label="Ask Aim Coach a question"
+            placeholder="Ask about your speed/accuracy tradeoff, misses, sensitivity, or next drill..."
+            className="flex-1 bg-lab-void border border-lab-bevel focus:border-console-cyan rounded-sm px-3.5 py-2.5 text-[13px] font-sans text-lab-peak placeholder-lab-muted outline-none"
           />
           <Button
             type="submit"
             variant="primary"
-            size="sm"
+            size="md"
             disabled={isSendingChat || !chatInput.trim()}
             icon={<Send className="w-3.5 h-3.5" />}
           >
             {isSendingChat ? 'Sending...' : 'Ask'}
           </Button>
         </form>
-      </Card>
+      </InstrumentPanel>
 
-      {/* 4. Matched Knowledge Rules */}
-      <Card className="bg-[#0B0B0B]/85 border-[#262932] space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-mono uppercase tracking-wider text-white flex items-center gap-1.5">
-            <BookOpen className="w-3.5 h-3.5 text-[#22D3EE]" />
-            Mechanics Reference Cues
-          </span>
+      {/* 4. MECHANICS REFERENCE CUES */}
+      <InstrumentPanel variant="surface" className="p-5 space-y-3">
+        <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-lab-peak font-semibold">
+          <BookOpen className="w-4 h-4 text-console-cyan" />
+          <span>Mechanics Reference Cues</span>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {coachSummary.matchedRules.map((rule) => (
-            <div
-              key={rule.id}
-              className="p-3 rounded bg-[#14161B] border border-[#22252D] space-y-1"
-            >
-              <div className="text-[11px] font-mono font-semibold text-white">
-                {rule.title}
-              </div>
-              <p className="text-[10px] font-mono text-[#22D3EE]">{rule.cue}</p>
-              <p className="text-[10px] font-mono text-[#6B6B6B] leading-snug">
-                {rule.rationale}
-              </p>
+            <div key={rule.id} className="p-3.5 rounded-sm console-well space-y-1.5">
+              <div className="text-xs font-mono font-semibold text-lab-peak">{rule.title}</div>
+              <p className="text-xs font-mono text-console-cyan">{rule.cue}</p>
+              <p className="text-[13px] font-sans text-lab-label leading-snug">{rule.rationale}</p>
             </div>
           ))}
         </div>
-      </Card>
+      </InstrumentPanel>
     </div>
   );
 };
