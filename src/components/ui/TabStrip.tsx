@@ -39,9 +39,9 @@ export function TabStrip<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(item.id)}
-            className={`group tactile-press lock-on-card inline-flex items-center gap-2 px-3.5 py-2 rounded-sm text-xs font-mono font-medium uppercase tracking-wider border cursor-pointer shrink-0 console-focus ${
+            className={`group apple-hover lock-on-card inline-flex items-center gap-2 px-3.5 py-2 rounded-sm text-xs font-mono font-medium uppercase tracking-wider border cursor-pointer shrink-0 console-focus ${
               active
-                ? 'bg-lab-chassis border-lab-bevel text-lab-peak'
+                ? 'apple-tab-shiny text-lab-peak'
                 : 'bg-lab-void/70 border-lab-rule text-lab-label hover:text-lab-peak hover:border-lab-bevel'
             }`}
           >

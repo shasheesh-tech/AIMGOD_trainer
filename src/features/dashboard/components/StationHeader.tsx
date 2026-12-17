@@ -21,6 +21,7 @@ export const StationHeader: React.FC<StationHeaderProps> = ({
   statusLabel,
   statusValue,
   headerAction,
+  titleClassName,
 }) => {
   const parts = eyebrow.split('/').map((s) => s.trim());
   const index = parts.length > 1 ? parts[0] : undefined;
@@ -35,6 +36,7 @@ export const StationHeader: React.FC<StationHeaderProps> = ({
       statusLabel={statusLabel}
       statusValue={statusValue}
       headerAction={headerAction}
+      titleClassName={titleClassName}
       ruler
     />
   );

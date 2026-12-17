@@ -107,6 +107,70 @@ function difficultyTone(tier: DifficultyTier): SignalTone {
   }
 }
 
+function categoryTitleClass(id: TrainingCategory): string {
+  switch (id) {
+    case 'flick':
+      return 'title-flick';
+    case 'tracking':
+      return 'title-tracking';
+    case 'switching':
+      return 'title-switching';
+    case 'reaction':
+      return 'title-reaction';
+    case 'survival':
+      return 'title-survival';
+  }
+}
+
+function categoryIconClass(id: TrainingCategory): string {
+  switch (id) {
+    case 'flick':
+      return 'text-cyan-400';
+    case 'tracking':
+      return 'text-emerald-400';
+    case 'switching':
+      return 'text-blue-400';
+    case 'reaction':
+      return 'text-amber-400';
+    case 'survival':
+      return 'text-rose-400';
+  }
+}
+
+function categoryIconHoverClass(id: TrainingCategory): string {
+  switch (id) {
+    case 'flick':
+      return 'text-lab-label group-hover:text-cyan-400';
+    case 'tracking':
+      return 'text-lab-label group-hover:text-emerald-400';
+    case 'switching':
+      return 'text-lab-label group-hover:text-blue-400';
+    case 'reaction':
+      return 'text-lab-label group-hover:text-amber-400';
+    case 'survival':
+      return 'text-lab-label group-hover:text-rose-400';
+  }
+}
+
+function categoryCardShade(id: TrainingCategory): string {
+  return `cat-card-${id}`;
+}
+
+function categorySkillBarClass(id: TrainingCategory): string {
+  switch (id) {
+    case 'flick':
+      return 'bg-cyan-400';
+    case 'tracking':
+      return 'bg-emerald-400';
+    case 'switching':
+      return 'bg-blue-400';
+    case 'reaction':
+      return 'bg-amber-400';
+    case 'survival':
+      return 'bg-rose-400';
+  }
+}
+
 function getTopSkillEmphasis(mode: ShootingMode): { short: string; pct: number }[] {
   const row = MODE_SKILL_MATRIX[mode];
   if (!row) return [];
@@ -164,13 +228,14 @@ export const StationDrill: React.FC<StationDrillProps> = ({
       <StationHeader
         eyebrow="01 / DRILL SELECTION"
         title="Training Mode Library"
+        titleClassName={categoryTitleClass(selectedCategory)}
         description={`Browse 5 training disciplines and ${TRAINING_MODES.length} real-time 3D shooting scenarios.`}
         statusLabel="ACTIVE DRILL"
         statusValue={`${activeModeDef.name}${activeDifficulty !== 'standard' ? ` · ${activeDifficulty.toUpperCase()}` : ''}`}
       />
 
       <div className="p-5 space-y-5">
-        {/* 5 Discipline Tabs (Zero truncated titles via clean 2-line hierarchy) */}
+        {/* 5 Interactive Category Tabs with Category Color Shades + Apple Glass Hover */}
         <div
           role="tablist"
           aria-label="Training categories"
@@ -188,24 +253,26 @@ export const StationDrill: React.FC<StationDrillProps> = ({
                 aria-selected={isCatActive}
                 type="button"
                 onClick={() => onSelectCategory(cat.id)}
-                className={`group lock-on-card interactive-tile px-3 py-2.5 rounded-sm text-left cursor-pointer flex items-center justify-between gap-2 console-focus ${
+                className={`group lock-on-card apple-hover ${categoryCardShade(cat.id)} px-3 py-2.5 rounded-sm text-left cursor-pointer flex items-center justify-between gap-2 console-focus ${
                   isCatActive
-                    ? 'console-card-selected'
+                    ? 'apple-tab-shiny'
                     : 'console-card hover:border-lab-bevel'
                 }`}
               >
                 <div className="flex items-start gap-2.5 min-w-0">
                   <span
-                    className={`mt-0.5 shrink-0 ${
-                      isCatActive ? 'text-console-cyan' : 'text-lab-label group-hover:text-lab-peak'
+                    className={`mt-0.5 shrink-0 symbol-interactive ${
+                      isCatActive
+                        ? `${categoryIconClass(cat.id)} symbol-active-spring`
+                        : categoryIconHoverClass(cat.id)
                     }`}
                   >
                     <CategoryIcon id={cat.id} />
                   </span>
                   <div className="min-w-0">
                     <div
-                      className={`font-sans font-semibold text-xs leading-snug ${
-                        isCatActive ? 'text-lab-peak' : 'text-lab-ink'
+                      className={`font-display font-bold text-xs uppercase tracking-wider leading-snug ${
+                        isCatActive ? categoryTitleClass(cat.id) : `${categoryTitleClass(cat.id)} opacity-85 group-hover:opacity-100`
                       }`}
                     >
                       {cat.label}
@@ -217,7 +284,7 @@ export const StationDrill: React.FC<StationDrillProps> = ({
                 </div>
                 {hasSelectedMode && (
                   <span
-                    className="w-2 h-2 rounded-full bg-console-cyan shrink-0"
+                    className="w-2 h-2 rounded-full bg-console-cyan shrink-0 shadow-[0_0_8px_rgba(0,240,255,0.85)]"
                     title="Active drill discipline"
                   />
                 )}
@@ -232,9 +299,9 @@ export const StationDrill: React.FC<StationDrillProps> = ({
             <button
               type="button"
               onClick={() => setSelectedSubcategory('all')}
-              className={`px-2.5 py-1 rounded-sm text-[11px] font-mono uppercase cursor-pointer border transition-colors ${
+              className={`apple-hover px-2.5 py-1 rounded-sm text-[11px] font-mono uppercase cursor-pointer border ${
                 selectedSubcategory === 'all'
-                  ? 'bg-lab-chassis border-console-cyan/60 text-console-cyan font-semibold'
+                  ? 'apple-tab-shiny text-console-cyan font-semibold'
                   : 'bg-lab-void border-lab-rule text-lab-label hover:text-lab-peak'
               }`}
             >
@@ -247,9 +314,9 @@ export const StationDrill: React.FC<StationDrillProps> = ({
                   key={sub.id}
                   type="button"
                   onClick={() => setSelectedSubcategory(sub.id)}
-                  className={`px-2.5 py-1 rounded-sm text-[11px] font-mono uppercase cursor-pointer border transition-colors ${
+                  className={`apple-hover px-2.5 py-1 rounded-sm text-[11px] font-mono uppercase cursor-pointer border ${
                     active
-                      ? 'bg-lab-chassis border-console-cyan/60 text-console-cyan font-semibold'
+                      ? 'apple-tab-shiny text-console-cyan font-semibold'
                       : 'bg-lab-void border-lab-rule text-lab-label hover:text-lab-peak'
                   }`}
                 >
@@ -273,9 +340,9 @@ export const StationDrill: React.FC<StationDrillProps> = ({
                       key={preset}
                       type="button"
                       onClick={() => onSelectDifficulty(preset)}
-                      className={`px-2.5 py-1 rounded-sm text-[11px] font-mono uppercase cursor-pointer transition-colors ${
+                      className={`apple-hover px-2.5 py-1 rounded-sm text-[11px] font-mono uppercase cursor-pointer ${
                         active
-                          ? 'bg-lab-chassis text-console-cyan border border-console-cyan/50 font-semibold'
+                          ? 'apple-tab-shiny text-console-cyan border font-semibold'
                           : 'text-lab-label hover:text-lab-peak border border-transparent'
                       }`}
                     >
@@ -315,7 +382,7 @@ export const StationDrill: React.FC<StationDrillProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-8 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-              <span className="text-xs font-display font-bold uppercase tracking-wider text-lab-peak">
+              <span className={`text-xs font-display font-extrabold uppercase tracking-wider ${categoryTitleClass(selectedCategory)}`}>
                 {categoryDef.label}
               </span>
               <span className="text-[13px] font-sans text-lab-label">
@@ -335,9 +402,9 @@ export const StationDrill: React.FC<StationDrillProps> = ({
                     type="button"
                     onClick={() => onSelectMode(mode.id)}
                     aria-pressed={isSelected}
-                    className={`group lock-on-card interactive-tile h-full p-4 rounded-md text-left flex flex-col justify-between gap-3 cursor-pointer console-focus ${
+                    className={`group lock-on-card apple-hover ${categoryCardShade(mode.category)} h-full p-4 rounded-md text-left flex flex-col justify-between gap-3 cursor-pointer console-focus ${
                       isSelected
-                        ? 'console-card-selected'
+                        ? 'console-card-selected apple-tab-shiny'
                         : 'console-card hover:border-lab-bevel'
                     }`}
                   >
@@ -345,15 +412,19 @@ export const StationDrill: React.FC<StationDrillProps> = ({
                       <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1.5">
                         <div className="flex items-start gap-2.5 min-w-0">
                           <span
-                            className={`mt-0.5 p-1.5 rounded-sm border shrink-0 transition-colors ${
+                            className={`symbol-interactive mt-0.5 p-1.5 rounded-sm border shrink-0 transition-colors ${
                               isSelected
-                                ? 'bg-lab-void border-console-cyan/60 text-console-cyan'
-                                : 'bg-lab-void border-lab-rule text-lab-label group-hover:text-lab-peak'
+                                ? `bg-lab-void border-console-cyan/60 ${categoryIconClass(mode.category)} symbol-active-spring`
+                                : `bg-lab-void border-lab-rule ${categoryIconHoverClass(mode.category)}`
                             }`}
                           >
                             <ModeIcon id={mode.id} />
                           </span>
-                          <span className="font-display font-bold text-sm uppercase tracking-wide text-lab-peak leading-snug break-words">
+                          <span
+                            className={`font-display font-bold text-sm uppercase tracking-wide leading-snug break-words ${
+                              isSelected ? categoryTitleClass(mode.category) : `${categoryTitleClass(mode.category)} opacity-90 group-hover:opacity-100`
+                            }`}
+                          >
                             {mode.name}
                           </span>
                         </div>
@@ -376,7 +447,9 @@ export const StationDrill: React.FC<StationDrillProps> = ({
                               <span>{ax.short}</span>
                               <span className="w-10 h-1 rounded-full bg-lab-rule overflow-hidden">
                                 <span
-                                  className={`block h-full ${isSelected ? 'bg-console-cyan' : 'bg-lab-ink/70'}`}
+                                  className={`block h-full transition-colors ${
+                                    isSelected ? categorySkillBarClass(mode.category) : 'bg-lab-ink/70 group-hover:bg-lab-peak'
+                                  }`}
                                   style={{ width: `${Math.min(100, ax.pct)}%` }}
                                 />
                               </span>
@@ -417,7 +490,7 @@ export const StationDrill: React.FC<StationDrillProps> = ({
                   <div className="text-[11px] font-mono uppercase tracking-wider text-lab-label">
                     Selected Specification
                   </div>
-                  <h3 className="font-display font-bold text-base uppercase tracking-wide text-lab-peak mt-0.5">
+                  <h3 className={`font-display font-extrabold text-base uppercase tracking-wide mt-0.5 ${categoryTitleClass(activeModeDef.category)}`}>
                     {activeModeDef.name}
                   </h3>
                 </div>

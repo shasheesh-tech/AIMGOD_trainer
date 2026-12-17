@@ -243,7 +243,7 @@ export const MissionRail: React.FC<MissionRailProps> = ({
               )}
             </div>
 
-            <h1 className="text-xl sm:text-2xl font-display font-bold uppercase tracking-wide text-lab-peak leading-tight">
+            <h1 className={`text-xl sm:text-2xl font-display font-bold uppercase tracking-wide leading-tight title-${categoryDef.id}`}>
               {modeDef.name}
             </h1>
 
@@ -278,7 +278,7 @@ export const MissionRail: React.FC<MissionRailProps> = ({
                   key={`${row.id}-${pulseKey[row.id] ?? 0}`}
                   type="button"
                   onClick={row.onClick}
-                  className={`group w-full px-3 py-2 rounded-sm console-well hover:border-lab-bevel text-left flex items-center justify-between gap-2 cursor-pointer transition-colors console-focus ${
+                  className={`group apple-hover w-full px-3 py-2 rounded-sm console-well hover:border-lab-bevel text-left flex items-center justify-between gap-2 cursor-pointer console-focus ${
                     pulseKey[row.id] ? 'animate-rail-pulse' : ''
                   }`}
                 >
@@ -318,9 +318,9 @@ export const MissionRail: React.FC<MissionRailProps> = ({
                     type="button"
                     onClick={() => onUpdateConfig({ duration: d.value })}
                     aria-pressed={sel}
-                    className={`lock-on-card tactile-press py-1.5 px-0.5 rounded-sm border text-center cursor-pointer console-focus ${
+                    className={`lock-on-card apple-hover py-1.5 px-0.5 rounded-sm border text-center cursor-pointer console-focus ${
                       sel
-                        ? 'bg-lab-chassis border-lab-peak text-lab-peak font-semibold'
+                        ? 'apple-tab-shiny text-lab-peak font-semibold'
                         : 'bg-lab-void border-lab-rule text-lab-label hover:text-lab-peak hover:border-lab-bevel'
                     }`}
                   >

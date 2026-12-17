@@ -194,9 +194,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                     type="button"
                     onClick={() => setActiveStation(st.id)}
                     onKeyDown={(e) => handleStationTabKeyDown(e, idx)}
-                    className={`group lock-on-card interactive-tile min-w-0 px-2.5 sm:px-4 py-2.5 sm:py-3 rounded-md text-left cursor-pointer flex items-center justify-between gap-2 sm:gap-3 console-focus ${
+                    className={`group lock-on-card apple-hover min-w-0 px-2.5 sm:px-4 py-2.5 sm:py-3 rounded-md text-left cursor-pointer flex items-center justify-between gap-2 sm:gap-3 console-focus ${
                       isActive
-                        ? 'console-card-selected'
+                        ? 'console-card-selected apple-tab-shiny'
                         : 'console-card hover:border-lab-bevel'
                     }`}
                   >

@@ -140,9 +140,9 @@ export const StationRange: React.FC<StationRangeProps> = ({
                     type="button"
                     onClick={() => onUpdateConfig({ arenaTheme: t.id })}
                     aria-pressed={sel}
-                    className={`group lock-on-card interactive-tile rounded-sm border overflow-hidden text-left cursor-pointer flex flex-col console-focus ${
+                    className={`group lock-on-card apple-hover rounded-sm border overflow-hidden text-left cursor-pointer flex flex-col console-focus ${
                       sel
-                        ? 'border-lab-peak bg-lab-chassis'
+                        ? 'apple-tab-shiny'
                         : 'border-lab-rule bg-lab-void hover:border-lab-bevel'
                     }`}
                   >

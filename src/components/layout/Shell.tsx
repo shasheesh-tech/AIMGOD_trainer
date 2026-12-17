@@ -27,10 +27,10 @@ export const Shell: React.FC<ShellProps> = ({ children, screen = 'dashboard' }) 
       {!isGameplay && (
         <>
           <SpaceParticleBackground intensity={bgIntensity} />
-          {/* Neutral radial readability scrim & soft outer vignette */}
+          {/* Light readability vignette letting glowing cyan/emerald waves shine cleanly */}
           <div
             aria-hidden="true"
-            className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(ellipse_at_50%_42%,rgba(11,11,11,0.44)_0%,rgba(11,11,11,0.62)_58%,rgba(6,6,6,0.82)_100%)]"
+            className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(ellipse_at_50%_42%,rgba(11,11,11,0.10)_0%,rgba(11,11,11,0.22)_58%,rgba(6,6,6,0.44)_100%)]"
           />
         </>
       )}

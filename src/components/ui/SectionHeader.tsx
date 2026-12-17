@@ -9,6 +9,7 @@ interface SectionHeaderProps {
   statusValue?: string;
   ruler?: boolean;
   headerAction?: React.ReactNode;
+  titleClassName?: string;
   className?: string;
 }
 
@@ -26,6 +27,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   statusValue,
   ruler = false,
   headerAction,
+  titleClassName = '',
   className = '',
 }) => {
   return (
@@ -42,7 +44,9 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
             {eyebrow && <span>{eyebrow}</span>}
           </div>
         )}
-        <h2 className="text-lg sm:text-xl font-display font-bold uppercase tracking-wide text-lab-peak leading-tight">
+        <h2
+          className={`text-lg sm:text-xl font-display font-bold uppercase tracking-wide text-lab-peak leading-tight ${titleClassName}`}
+        >
           {title}
         </h2>
         {description && (

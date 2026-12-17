@@ -59,9 +59,9 @@ export const StationArmory: React.FC<StationArmoryProps> = ({
                   type="button"
                   onClick={() => onUpdateConfig({ weapon: w.id })}
                   aria-pressed={selected}
-                  className={`group lock-on-card interactive-tile h-full text-left p-4 rounded-md flex flex-col justify-between gap-3 cursor-pointer console-focus ${
+                  className={`group lock-on-card apple-hover h-full text-left p-4 rounded-md flex flex-col justify-between gap-3 cursor-pointer console-focus ${
                     selected
-                      ? 'console-card-selected'
+                      ? 'console-card-selected apple-tab-shiny'
                       : 'console-card hover:border-lab-bevel'
                   }`}
                 >
@@ -71,7 +71,7 @@ export const StationArmory: React.FC<StationArmoryProps> = ({
                         <div className="text-[11px] font-mono uppercase tracking-wider text-lab-label">
                           {w.category}
                         </div>
-                        <div className="font-display font-bold text-sm uppercase tracking-wide text-lab-peak mt-0.5 leading-snug">
+                        <div className={`font-display font-bold text-sm uppercase tracking-wide mt-0.5 leading-snug ${selected ? 'title-cyan-chrome' : 'title-chrome'}`}>
                           {w.name}
                         </div>
                       </div>

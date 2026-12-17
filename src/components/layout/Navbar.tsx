@@ -51,11 +51,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={() => onNavigate(item.screen)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`group tactile-press flex items-center gap-2 px-3.5 py-1.5 rounded-sm text-xs font-mono tracking-wider font-semibold uppercase cursor-pointer border console-focus ${
-                  isActive
-                    ? 'bg-lab-chassis text-lab-peak border-lab-bevel shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-lab-label hover:text-lab-peak hover:bg-lab-chassis/50 border-transparent'
-                }`}
+                className={`group apple-hover flex items-center gap-2 px-3.5 py-1.5 rounded-sm text-xs font-mono tracking-wider font-semibold uppercase cursor-pointer border console-focus ${isActive
+                    ? 'apple-tab-shiny text-lab-peak'
+                    : 'text-lab-label hover:text-lab-peak hover:bg-lab-chassis/55 hover:border-lab-bevel border-transparent'
+                  }`}
               >
                 {isActive && (
                   <span className="w-1.5 h-1.5 rounded-full bg-console-cyan shrink-0" />
@@ -118,9 +117,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('auth')}
-            className={`p-2 rounded-sm bg-lab-recess hover:bg-lab-chassis border border-lab-rule hover:border-lab-bevel text-lab-ink hover:text-lab-peak transition-colors cursor-pointer console-focus ${
-              user.isLoggedIn ? 'inline-flex' : 'hidden sm:inline-flex'
-            }`}
+            className={`p-2 rounded-sm bg-lab-recess hover:bg-lab-chassis border border-lab-rule hover:border-lab-bevel text-lab-ink hover:text-lab-peak transition-colors cursor-pointer console-focus ${user.isLoggedIn ? 'inline-flex' : 'hidden sm:inline-flex'
+              }`}
             title="Open Operative Authentication Terminal"
             aria-label="Open Operative Authentication Terminal"
           >
@@ -140,9 +138,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               key={item.screen}
               type="button"
               onClick={() => onNavigate(item.screen)}
-              className={`group tactile-press flex items-center justify-center gap-1 px-1 py-1.5 rounded-sm text-[10px] font-mono uppercase tracking-normal console-focus min-w-0 ${
-                isActive ? 'text-lab-peak bg-lab-chassis border border-lab-bevel font-semibold' : 'text-lab-label'
-              }`}
+              className={`group tactile-press flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-sm text-[11px] font-mono uppercase tracking-wide console-focus min-w-0 ${isActive ? 'text-lab-peak bg-lab-chassis border border-lab-bevel font-semibold' : 'text-lab-label'
+                }`}
             >
               <span className={`inline-flex shrink-0 ${isActive ? 'text-console-cyan' : ''}`}>
                 {item.icon}
