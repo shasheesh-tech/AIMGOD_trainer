@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Check, Upload, RotateCcw, Sliders } from 'lucide-react';
+import { BracketChip } from '../../components/ui/BracketChip';
 import {
   ArenaTheme,
   CrosshairStyle,
@@ -110,35 +111,33 @@ const ConfigGalleryModal: React.FC<ModalShellProps> = ({
     >
       <div
         ref={dialogRef}
-        className="lab-panel console-panel w-full max-w-5xl max-h-[88vh] flex flex-col rounded-xl overflow-hidden animate-station-enter"
+        className="lab-hero-frame bg-[#0E0E0E] w-full max-w-5xl max-h-[88vh] flex flex-col rounded-md overflow-hidden animate-station-enter"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 sm:px-6 py-4 border-b border-console-raised bg-[#121212] flex items-start justify-between gap-4 shrink-0">
+        <div className="px-5 sm:px-6 py-4 border-b border-lab-rule lab-header-ruler bg-[#121212] flex items-start justify-between gap-4 shrink-0">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
-              <span className="px-2 py-0.5 rounded bg-console-base border border-console-cyan/35 text-[10px] font-mono uppercase tracking-widest text-console-cyan">
-                {badgeText}
-              </span>
+              <BracketChip tone="cyan">{badgeText}</BracketChip>
             </div>
-            <h2 className="text-lg sm:text-xl font-display font-extrabold uppercase tracking-wide title-cyan-chrome">
+            <h2 className="text-lg sm:text-xl font-display font-bold uppercase tracking-wide text-lab-peak pt-0.5">
               {title}
             </h2>
-            <p className="text-xs text-console-text/85">{subtitle}</p>
+            <p className="text-[13px] font-sans text-lab-ink/85">{subtitle}</p>
           </div>
           <button
             ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Close selector"
-            className="p-2 rounded-md border border-console-raised bg-console-base text-console-text hover:text-console-bright hover:border-console-muted transition-colors cursor-pointer shrink-0 console-focus"
+            className="p-2 rounded-md border border-lab-bevel bg-console-well text-lab-label hover:text-lab-peak hover:border-console-cyan/60 transition-colors cursor-pointer shrink-0 console-focus"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Scrollable Gallery Content */}
-        <div className="flex-1 min-h-0 p-5 sm:p-6 overflow-y-auto space-y-5 bg-[#0F0F0F]">
+        <div className="flex-1 min-h-0 p-5 sm:p-6 overflow-y-auto space-y-5 bg-[#0B0B0B]">
           {children}
         </div>
       </div>
@@ -177,10 +176,10 @@ export const ArenaThemeGalleryModal: React.FC<{
                 onClose();
               }}
               aria-pressed={isSelected}
-              className={`group interactive-tile text-left rounded-lg p-3 cursor-pointer flex flex-col gap-3 console-focus ${
+              className={`group lock-on-card tactile-press text-left rounded-md p-3 cursor-pointer flex flex-col gap-3 console-focus ${
                 isSelected
-                  ? 'console-card-selected shadow-[0_0_20px_rgba(0,240,255,0.14)]'
-                  : 'console-card hover:border-console-muted'
+                  ? 'console-card-selected'
+                  : 'lab-surface-hairline hover:border-lab-bevel'
               }`}
             >
               <ArenaViewportPreview
@@ -203,32 +202,33 @@ export const ArenaThemeGalleryModal: React.FC<{
                     className="w-2.5 h-2.5 rounded-full border border-white/25"
                     style={{ backgroundColor: spec.room.tileLineColor }}
                   />
-                  <span className="text-[9px] font-mono uppercase text-console-text">
+                  <span className="text-[11px] font-mono uppercase text-lab-ink">
                     {spec.contrastRating}
                   </span>
                 </div>
 
                 {isSelected && (
-                  <div className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-console-bright text-console-base font-mono font-bold text-[9px] uppercase">
-                    <span className="w-1.5 h-1.5 rounded-full bg-console-cyan" />
-                    <Check className="w-2.5 h-2.5" /> ACTIVE
+                  <div className="absolute top-2.5 right-2.5">
+                    <BracketChip tone="cyan" dot>
+                      <Check className="w-2.5 h-2.5" /> ACTIVE
+                    </BracketChip>
                   </div>
                 )}
               </ArenaViewportPreview>
 
               <div className="space-y-1 px-0.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-mono uppercase tracking-widest text-console-text/75">
+                  <span className="text-[11px] font-mono uppercase tracking-widest text-lab-label">
                     {spec.archetypeLabel}
                   </span>
-                  <span className="text-[10px] font-mono text-console-text/80">
+                  <span className="text-[11px] font-mono text-lab-label">
                     {spec.lightingProfile}
                   </span>
                 </div>
-                <div className={`font-display font-bold text-sm uppercase tracking-wide ${isSelected ? 'title-cyan-chrome' : 'title-chrome'}`}>
+                <div className={`font-display font-bold text-sm uppercase tracking-wide ${isSelected ? 'text-console-cyan' : 'text-lab-peak'}`}>
                   {spec.label}
                 </div>
-                <p className="text-xs text-console-text/85 leading-relaxed">{spec.tagline}</p>
+                <p className="text-xs font-sans text-lab-ink/85 leading-relaxed">{spec.tagline}</p>
               </div>
             </button>
           );
@@ -286,10 +286,10 @@ export const TargetShapeGalleryModal: React.FC<{
               type="button"
               onClick={() => onUpdateConfig({ targetShape: spec.id })}
               aria-pressed={isSelected}
-              className={`group interactive-tile text-left rounded-lg p-3.5 cursor-pointer flex flex-col gap-3 console-focus ${
+              className={`group lock-on-card tactile-press text-left rounded-md p-3.5 cursor-pointer flex flex-col gap-3 console-focus ${
                 isSelected
-                  ? 'console-card-selected shadow-[0_0_20px_rgba(0,240,255,0.14)]'
-                  : 'console-card hover:border-console-muted'
+                  ? 'console-card-selected'
+                  : 'lab-surface-hairline hover:border-lab-bevel'
               }`}
             >
               <div className="h-24 rounded-md console-well flex items-center justify-center relative">
@@ -300,20 +300,21 @@ export const TargetShapeGalleryModal: React.FC<{
                   active={isSelected}
                 />
                 {isSelected && (
-                  <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-console-bright text-console-base font-mono font-bold text-[9px] uppercase">
-                    <span className="w-1.5 h-1.5 rounded-full bg-console-cyan animate-pulse" />
-                    <Check className="w-2.5 h-2.5" /> ON
+                  <span className="absolute top-2 right-2">
+                    <BracketChip tone="cyan" dot>
+                      <Check className="w-2.5 h-2.5" /> ON
+                    </BracketChip>
                   </span>
                 )}
               </div>
               <div className="space-y-0.5">
-                <div className="text-[10px] font-mono uppercase tracking-widest text-console-text/75">
+                <div className="text-[11px] font-mono uppercase tracking-widest text-lab-label">
                   {spec.geometryType}
                 </div>
-                <div className={`font-display font-bold text-sm uppercase ${isSelected ? 'title-cyan-chrome' : 'title-chrome'}`}>
+                <div className={`font-display font-bold text-sm uppercase ${isSelected ? 'text-console-cyan' : 'text-lab-peak'}`}>
                   {spec.label}
                 </div>
-                <p className="text-[11px] text-console-text/85 leading-snug">{spec.desc}</p>
+                <p className="text-xs font-sans text-lab-ink/85 leading-snug">{spec.desc}</p>
               </div>
             </button>
           );
@@ -476,10 +477,10 @@ export const CrosshairGalleryModal: React.FC<{
                 onClose();
               }}
               aria-pressed={isSelected}
-              className={`group interactive-tile text-left rounded-lg p-3.5 cursor-pointer flex flex-col gap-3 console-focus ${
+              className={`group lock-on-card tactile-press text-left rounded-md p-3.5 cursor-pointer flex flex-col gap-3 console-focus ${
                 isSelected
-                  ? 'console-card-selected shadow-[0_0_20px_rgba(0,240,255,0.14)]'
-                  : 'console-card hover:border-console-muted'
+                  ? 'console-card-selected'
+                  : 'lab-surface-hairline hover:border-lab-bevel'
               }`}
             >
               <ArenaViewportPreview
@@ -493,18 +494,19 @@ export const CrosshairGalleryModal: React.FC<{
                 </div>
 
                 {isSelected && (
-                  <div className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-console-bright text-console-base font-mono font-bold text-[9px] uppercase">
-                    <span className="w-1.5 h-1.5 rounded-full bg-console-cyan animate-pulse" />
-                    <Check className="w-2.5 h-2.5" /> ACTIVE
+                  <div className="absolute top-2.5 right-2.5">
+                    <BracketChip tone="cyan" dot>
+                      <Check className="w-2.5 h-2.5" /> ACTIVE
+                    </BracketChip>
                   </div>
                 )}
               </ArenaViewportPreview>
 
               <div className="space-y-0.5 px-0.5">
-                <div className={`font-display font-bold text-sm uppercase tracking-wide ${isSelected ? 'title-cyan-chrome' : 'title-chrome'}`}>
+                <div className={`font-display font-bold text-sm uppercase tracking-wide ${isSelected ? 'text-console-cyan' : 'text-lab-peak'}`}>
                   {opt.label}
                 </div>
-                <div className="text-xs font-mono text-console-text/85">{opt.desc}</div>
+                <div className="text-xs font-mono text-lab-label">{opt.desc}</div>
               </div>
             </button>
           );

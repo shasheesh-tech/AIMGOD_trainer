@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   ListChecks,
@@ -31,6 +31,7 @@ import {
 } from '../../../engine/playlists';
 import { getModeDefinition, TRAINING_MODES } from '../../../engine/modes';
 import { Button } from '../../../components/ui/Button';
+import { BracketChip } from '../../../components/ui/BracketChip';
 
 interface BenchmarkPlaylistModalProps {
   open: boolean;
@@ -69,6 +70,18 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
     [tier, bestScoresByMode]
   );
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const tierMeta = PROVISIONAL_BENCHMARK_TIERS[tier];
@@ -106,29 +119,29 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl max-h-[88vh] rounded-lg console-panel border border-console-raised flex flex-col overflow-hidden shadow-2xl"
+        className="w-full max-w-4xl max-h-[88vh] rounded-md lab-hero-frame bg-[#0E0E0E] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-console-raised flex items-center justify-between gap-4 bg-[#0D0E12]">
+        <div className="px-5 py-4 border-b border-lab-rule lab-header-ruler flex items-center justify-between gap-4 bg-[#121212]">
           <div>
-            <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-console-cyan">
+            <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-console-cyan">
               ASSESSMENT &amp; ROUTINES
             </div>
-            <h2 className="text-lg sm:text-xl font-display font-extrabold uppercase tracking-wide title-cyan-chrome">
+            <h2 className="text-lg sm:text-xl font-display font-bold uppercase tracking-wide text-lab-peak">
               Benchmarks &amp; Training Playlists
             </h2>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex p-0.5 rounded bg-console-base border border-console-raised">
+            <div className="flex p-0.5 rounded-md bg-console-well border border-lab-rule">
               <button
                 type="button"
                 onClick={() => setTab('benchmarks')}
-                className={`px-3 py-1.5 rounded-sm text-xs font-display font-bold uppercase cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-sm text-xs font-mono font-semibold uppercase cursor-pointer flex items-center gap-1.5 transition-colors ${
                   tab === 'benchmarks'
-                    ? 'bg-console-panel text-console-cyan border border-console-cyan/50'
-                    : 'text-console-text hover:text-console-bright'
+                    ? 'bg-console-surface text-console-cyan border border-console-cyan/50'
+                    : 'text-lab-label hover:text-lab-peak'
                 }`}
               >
                 <Award className="w-3.5 h-3.5" />
@@ -137,10 +150,10 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
               <button
                 type="button"
                 onClick={() => setTab('playlists')}
-                className={`px-3 py-1.5 rounded-sm text-xs font-display font-bold uppercase cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-sm text-xs font-mono font-semibold uppercase cursor-pointer flex items-center gap-1.5 transition-colors ${
                   tab === 'playlists'
-                    ? 'bg-console-panel text-console-cyan border border-console-cyan/50'
-                    : 'text-console-text hover:text-console-bright'
+                    ? 'bg-console-surface text-console-cyan border border-console-cyan/50'
+                    : 'text-lab-label hover:text-lab-peak'
                 }`}
               >
                 <ListChecks className="w-3.5 h-3.5" />
@@ -151,7 +164,7 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="p-1.5 rounded bg-console-base border border-console-raised text-console-text hover:text-console-bright cursor-pointer"
+              className="p-2 rounded-md bg-console-well border border-lab-bevel text-lab-label hover:text-lab-peak hover:border-console-cyan/60 cursor-pointer console-focus"
             >
               <X className="w-4 h-4" />
             </button>
@@ -159,7 +172,7 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 overflow-y-auto space-y-5">
+        <div className="p-5 overflow-y-auto space-y-5 bg-[#0B0B0B]">
           {tab === 'benchmarks' ? (
             <>
               {/* Tier Switcher + Provisional Disclaimer */}
@@ -170,45 +183,45 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
                       key={t}
                       type="button"
                       onClick={() => setTier(t)}
-                      className={`px-3 py-1.5 rounded text-xs font-mono uppercase cursor-pointer border transition-colors ${
+                      className={`px-3 py-1.5 rounded-md text-xs font-mono uppercase cursor-pointer border transition-colors ${
                         tier === t
-                          ? 'bg-console-panel border-console-cyan/60 text-console-cyan font-bold'
-                          : 'bg-console-base border-console-raised text-console-text hover:text-console-bright'
+                          ? 'bg-console-surface border-console-cyan/65 text-console-cyan font-bold'
+                          : 'bg-console-well border-lab-rule text-lab-label hover:text-lab-peak'
                       }`}
                     >
                       {t}
                     </button>
                   ))}
                 </div>
-                <span className="px-2.5 py-1 rounded bg-console-base border border-brand-amber/40 text-[10px] font-mono text-brand-amber uppercase">
+                <BracketChip tone="warn" dot>
                   Provisional Thresholds • 60s Standard
-                </span>
+                </BracketChip>
               </div>
 
-              <p className="text-[11px] font-mono text-console-text/80 bg-console-base border border-console-raised rounded px-3.5 py-2.5">
+              <p className="text-xs font-mono text-lab-ink/85 bg-console-well border border-lab-rule rounded-md px-3.5 py-2.5">
                 {BENCHMARK_CONFIG_STATUS.notice}
               </p>
 
               {/* Overall Harmonic Mean Rank Summary */}
-              <div className="p-4 rounded-lg console-well flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-md console-well flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <div className="text-[10px] font-mono uppercase tracking-widest text-console-text/75">
+                  <div className="text-[11px] font-mono uppercase tracking-widest text-lab-label">
                     {tierMeta.label} • {tierMeta.subtitle}
                   </div>
-                  <div className="text-2xl font-display font-extrabold uppercase title-cyan-chrome mt-0.5">
+                  <div className="text-2xl font-display font-bold uppercase text-lab-peak mt-0.5">
                     {evaluation.overallRank}
                   </div>
                 </div>
                 <div className="flex items-center gap-5 font-mono">
                   <div className="text-right">
-                    <div className="text-[10px] text-console-text/75 uppercase">Harmonic Energy</div>
+                    <div className="text-[11px] text-lab-label uppercase">Harmonic Energy</div>
                     <div className="text-xl font-bold text-console-cyan tabular-nums">
                       {evaluation.harmonicEnergy}
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-[10px] text-console-text/75 uppercase">Coverage</div>
-                    <div className="text-xl font-bold text-console-bright tabular-nums">
+                    <div className="text-[11px] text-lab-label uppercase">Coverage</div>
+                    <div className="text-xl font-bold text-lab-peak tabular-nums">
                       {evaluation.completedSubcategories}/{evaluation.totalSubcategories}
                     </div>
                   </div>
@@ -223,30 +236,30 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
                   return (
                     <div
                       key={`${tier}_${sub.mode}`}
-                      className="p-3.5 rounded-lg console-card flex flex-col justify-between gap-2.5"
+                      className="p-4 rounded-md lab-surface-hairline flex flex-col justify-between gap-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="text-[10px] font-mono uppercase text-console-cyan/85">
+                          <div className="text-[11px] font-mono uppercase text-console-cyan">
                             {sub.subcategory.replace('_', ' ')}
                           </div>
-                          <div className="text-sm font-display font-bold uppercase text-console-bright">
+                          <div className="text-sm font-display font-bold uppercase text-lab-peak">
                             {sub.label}
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded bg-console-base border border-console-raised text-[10px] font-mono uppercase text-console-cyan">
+                        <BracketChip tone="cyan">
                           {sub.rank} • {sub.energy}E
-                        </span>
+                        </BracketChip>
                       </div>
 
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[10px] font-mono text-console-text/80">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] font-mono text-lab-label tabular-nums">
                           <span>Best Score: {sub.bestScore > 0 ? sub.bestScore.toLocaleString() : '—'}</span>
                           <span>{pct}% of {tierMeta.id} cap</span>
                         </div>
-                        <div className="h-1.5 rounded-full bg-console-base overflow-hidden">
+                        <div className="h-2 rounded-sm bg-console-well border border-lab-rule overflow-hidden">
                           <div
-                            className="h-full bg-console-cyan transition-all duration-300"
+                            className="h-full bg-console-cyan/85 transition-all duration-300"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -272,7 +285,7 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
             <>
               {/* Routines Toolbar */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <label className="inline-flex items-center gap-2 text-xs font-mono text-console-text cursor-pointer select-none">
+                <label className="inline-flex items-center gap-2 text-xs font-mono text-lab-ink cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={shuffleOrder}
@@ -295,7 +308,7 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
 
               {/* Inline Custom Playlist Creator */}
               {creatingCustom && (
-                <div className="p-4 rounded-lg console-well border border-console-cyan/40 space-y-3">
+                <div className="p-4 rounded-md console-well border border-console-cyan/40 space-y-3">
                   <div className="text-xs font-display font-bold uppercase text-console-cyan">
                     Build Custom Routine
                   </div>
@@ -304,7 +317,7 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
                     value={customName}
                     onChange={(e) => setCustomName(e.target.value)}
                     placeholder="Routine name (e.g. Valorant Crisp Warmup)"
-                    className="w-full bg-console-base border border-console-raised focus:border-console-cyan rounded px-3 py-2 text-xs font-mono text-console-bright outline-none"
+                    className="w-full bg-lab-void border border-lab-bevel focus:border-console-cyan rounded-md px-3 py-2 text-xs font-mono text-lab-peak outline-none"
                   />
 
                   <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
@@ -317,7 +330,7 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
                             next[idx] = { ...step, mode: e.target.value as ShootingMode };
                             setCustomSteps(next);
                           }}
-                          className="col-span-6 bg-console-base border border-console-raised rounded px-2 py-1.5 text-xs font-mono text-console-bright"
+                          className="col-span-6 bg-lab-void border border-lab-bevel rounded-md px-2 py-1.5 text-xs font-mono text-lab-peak"
                         >
                           {TRAINING_MODES.map((m) => (
                             <option key={m.id} value={m.id}>
@@ -335,7 +348,7 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
                             };
                             setCustomSteps(next);
                           }}
-                          className="col-span-2 bg-console-base border border-console-raised rounded px-2 py-1.5 text-xs font-mono text-console-bright"
+                          className="col-span-2 bg-lab-void border border-lab-bevel rounded-md px-2 py-1.5 text-xs font-mono text-lab-peak"
                         >
                           {([15, 30, 60, 90, 120, 180] as SessionDuration[]).map((d) => (
                             <option key={d} value={d}>
@@ -353,7 +366,7 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
                             };
                             setCustomSteps(next);
                           }}
-                          className="col-span-3 bg-console-base border border-console-raised rounded px-2 py-1.5 text-xs font-mono text-console-bright"
+                          className="col-span-3 bg-lab-void border border-lab-bevel rounded-md px-2 py-1.5 text-xs font-mono text-lab-peak"
                         >
                           <option value="easy">Easy</option>
                           <option value="standard">Standard</option>
@@ -364,7 +377,7 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
                           onClick={() =>
                             setCustomSteps((prev) => prev.filter((_, i) => i !== idx))
                           }
-                          className="col-span-1 p-1.5 text-console-text hover:text-brand-rose cursor-pointer"
+                          className="col-span-1 p-1.5 text-lab-label hover:text-signal-danger cursor-pointer"
                           aria-label="Remove step"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -404,22 +417,22 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
                 {allPlaylists.map((pl) => (
                   <div
                     key={pl.id}
-                    className="p-4 rounded-lg console-card flex flex-col justify-between gap-3"
+                    className="p-4 rounded-md lab-surface-hairline flex flex-col justify-between gap-3"
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-display font-bold text-sm uppercase text-console-bright">
+                        <span className="font-display font-bold text-sm uppercase text-lab-peak">
                           {pl.name}
                         </span>
                         <div className="flex items-center gap-1.5">
-                          <span className="px-2 py-0.5 rounded bg-console-base border border-console-raised text-[10px] font-mono text-console-cyan">
+                          <BracketChip tone="cyan">
                             {pl.steps.length} drills • ~{getPlaylistTotalMinutes(pl)}m
-                          </span>
+                          </BracketChip>
                           {pl.isCustom && (
                             <button
                               type="button"
                               onClick={() => handleDeleteCustom(pl.id)}
-                              className="p-1 text-console-text hover:text-brand-rose cursor-pointer"
+                              className="p-1 text-lab-label hover:text-signal-danger cursor-pointer"
                               title="Delete custom playlist"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -427,18 +440,18 @@ export const BenchmarkPlaylistModal: React.FC<BenchmarkPlaylistModalProps> = ({
                           )}
                         </div>
                       </div>
-                      <p className="text-xs text-console-text/80">{pl.tagline}</p>
-                      <div className="flex flex-wrap gap-1 pt-1">
+                      <p className="text-[13px] font-sans text-lab-ink/85">{pl.tagline}</p>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
                         {pl.steps.slice(0, 6).map((s, idx) => (
                           <span
                             key={idx}
-                            className="px-1.5 py-0.5 rounded bg-console-base border border-console-raised text-[9px] font-mono text-console-text/85"
+                            className="px-2 py-0.5 rounded-sm bg-console-well border border-lab-rule text-[11px] font-mono text-lab-ink"
                           >
                             {getModeDefinition(s.mode).name}
                           </span>
                         ))}
                         {pl.steps.length > 6 && (
-                          <span className="px-1.5 py-0.5 text-[9px] font-mono text-console-text/70">
+                          <span className="px-1.5 py-0.5 text-[11px] font-mono text-lab-label">
                             +{pl.steps.length - 6} more
                           </span>
                         )}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Code2, Play, X } from 'lucide-react';
 import { DifficultyPreset, ShootingMode } from '../../../types';
 import { getAllScenarios, getScenarioModifiers } from '../../../engine/scenarios/registry';
@@ -28,6 +28,18 @@ export const ScenarioInspectorModal: React.FC<ScenarioInspectorModalProps> = ({
   const [preset, setPreset] = useState<DifficultyPreset>(currentDifficulty);
   const [seedInput, setSeedInput] = useState<string>('1337');
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const active = scenarios.find((s) => s.id === selectedId) ?? scenarios[0];
@@ -42,10 +54,10 @@ export const ScenarioInspectorModal: React.FC<ScenarioInspectorModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl max-h-[86vh] rounded-lg console-panel border border-console-cyan/50 flex flex-col overflow-hidden"
+        className="w-full max-w-3xl max-h-[86vh] rounded-md lab-hero-frame bg-[#0E0E0E] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-3.5 border-b border-console-raised flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-lab-rule lab-header-ruler bg-[#121212] flex items-center justify-between">
           <div className="flex items-center gap-2 text-console-cyan font-mono text-xs uppercase tracking-wider font-bold">
             <Code2 className="w-4 h-4" />
             <span>DEV SCENARIO INSPECTOR ({scenarios.length} SCENARIOS)</span>
@@ -53,18 +65,19 @@ export const ScenarioInspectorModal: React.FC<ScenarioInspectorModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-console-text hover:text-console-bright cursor-pointer"
+            aria-label="Close inspector"
+            className="p-1.5 rounded-md border border-lab-bevel bg-console-well text-lab-label hover:text-lab-peak cursor-pointer console-focus"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-4">
+        <div className="p-5 overflow-y-auto space-y-4 bg-[#0B0B0B]">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <select
               value={selectedId}
               onChange={(e) => setSelectedId(e.target.value as ShootingMode)}
-              className="bg-console-base border border-console-raised rounded px-3 py-2 text-xs font-mono text-console-bright"
+              className="bg-console-well border border-lab-bevel focus:border-console-cyan rounded-md px-3 py-2 text-xs font-mono text-lab-peak outline-none"
             >
               {scenarios.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -76,7 +89,7 @@ export const ScenarioInspectorModal: React.FC<ScenarioInspectorModalProps> = ({
             <select
               value={preset}
               onChange={(e) => setPreset(e.target.value as DifficultyPreset)}
-              className="bg-console-base border border-console-raised rounded px-3 py-2 text-xs font-mono text-console-bright"
+              className="bg-console-well border border-lab-bevel focus:border-console-cyan rounded-md px-3 py-2 text-xs font-mono text-lab-peak outline-none"
             >
               <option value="easy">Preset: Easy</option>
               <option value="standard">Preset: Standard</option>
@@ -88,7 +101,7 @@ export const ScenarioInspectorModal: React.FC<ScenarioInspectorModalProps> = ({
               value={seedInput}
               onChange={(e) => setSeedInput(e.target.value.replace(/[^0-9]/g, ''))}
               placeholder="Deterministic seed (optional)"
-              className="bg-console-base border border-console-raised rounded px-3 py-2 text-xs font-mono text-console-bright"
+              className="bg-console-well border border-lab-bevel focus:border-console-cyan rounded-md px-3 py-2 text-xs font-mono text-lab-peak outline-none"
             />
           </div>
 
