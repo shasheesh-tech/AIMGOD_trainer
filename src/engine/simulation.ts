@@ -1,13 +1,19 @@
 import {
+  CUSTOM_SIZE_DEFAULT_MM,
   DifficultyPreset,
   ModeMetrics,
   SessionConfig,
   SessionResult,
+  SIZE_PRESETS,
 } from '../types';
+import { ANALYTICS_CONFIG } from '../config/analyticsConfig';
 import { getScenarioDefinition, getScenarioModifiers } from './scenarios/registry';
 import type { ScenarioDefinition } from './scenarios/types';
 import { SeededRng } from './scenarios/prng';
 import { TelemetryRecorder } from './scenarios/telemetry';
+import { TelemetryCaptureSession, type CapturedTelemetryPayload } from './telemetry/capture';
+import { computeSessionMetrics } from './metrics/computeMetrics';
+import { computeSessionRating, getSpeedBonusWindowMs } from './rating/thresholds';
 import { EngineTarget, TargetPool } from './TargetPool';
 
 export type { EngineTarget };
@@ -67,6 +73,9 @@ export class AimSimulation {
   private rng: SeededRng;
   private pool: TargetPool;
   private telemetry: TelemetryRecorder;
+  private capture: TelemetryCaptureSession;
+  private ndcProjector?: (pos: [number, number, number]) => [number, number];
+  private viewportSize = { width: 1440, height: 900 };
 
   public targets: EngineTarget[] = [];
   public positions = new Map<string, [number, number, number]>();
@@ -123,6 +132,82 @@ export class AimSimulation {
     this.rng = new SeededRng(config.seed);
     this.pool = new TargetPool(28);
     this.telemetry = new TelemetryRecorder();
+    this.capture = this.createCaptureSession();
+  }
+
+  private createCaptureSession(): TelemetryCaptureSession {
+    const rawMm =
+      this.config.targetSize === 'custom'
+        ? this.config.customSizeMm ?? CUSTOM_SIZE_DEFAULT_MM
+        : SIZE_PRESETS[this.config.targetSize];
+    const effectiveDiameterMm = Math.round(
+      rawMm * this.scenario.radiusScale * this.modifiers.sizeMult
+    );
+    const viewport =
+      typeof window !== 'undefined'
+        ? { width: window.innerWidth, height: window.innerHeight }
+        : this.viewportSize;
+    this.viewportSize = viewport;
+
+    return new TelemetryCaptureSession({
+      mode: this.config.mode,
+      category: this.scenario.category,
+      difficulty: this.preset,
+      durationSec: this.config.duration,
+      targetShape: this.config.targetShape,
+      targetDiameterMm: rawMm,
+      effectiveDiameterMm,
+      weapon: this.config.weapon,
+      arenaTheme: this.config.arenaTheme,
+      crosshair: this.config.crosshair,
+      viewport,
+    });
+  }
+
+  private fallbackProjectNdc(pos: [number, number, number]): [number, number] {
+    if (this.ndcProjector) return this.ndcProjector(pos);
+    const camZ = 7.5;
+    const dist = Math.max(0.5, camZ - pos[2]);
+    const tanHalfFov = Math.tan((50 * Math.PI) / 360);
+    const aspect =
+      this.viewportSize.height > 0
+        ? this.viewportSize.width / this.viewportSize.height
+        : 16 / 9;
+    const ndcY = pos[1] / (dist * tanHalfFov);
+    const ndcX = pos[0] / (dist * tanHalfFov * aspect);
+    return [Number(ndcX.toFixed(4)), Number(ndcY.toFixed(4))];
+  }
+
+  private estimateRadiusNdc(zWorld: number, radiusScale = 1): number {
+    const camZ = 7.5;
+    const dist = Math.max(0.5, camZ - zWorld);
+    const tanHalfFov = Math.tan((50 * Math.PI) / 360);
+    return Number(((this.effectiveRadius * radiusScale) / (dist * tanHalfFov)).toFixed(4));
+  }
+
+  public setNdcProjector(fn?: (pos: [number, number, number]) => [number, number]): void {
+    this.ndcProjector = fn;
+  }
+
+  public setPointerType(pointerType: string): void {
+    this.capture.setPointerType(pointerType);
+  }
+
+  public markPauseStart(wallMs: number, reason: 'manual' | 'blur' | 'visibility'): void {
+    this.capture.markPauseStart(wallMs, reason);
+  }
+
+  public markPauseEnd(wallMs: number): void {
+    this.capture.markPauseEnd(wallMs);
+  }
+
+  public markInterrupted(): void {
+    this.capture.markInterrupted();
+  }
+
+  public sampleCursorFrame(ndcX: number, ndcY: number, dtSec: number): void {
+    this.capture.recordFrameDelta(dtSec);
+    this.capture.sampleCursor(this.activeTimeMs, ndcX, ndcY);
   }
 
   public getEffectiveRadius(): number {
@@ -154,6 +239,7 @@ export class AimSimulation {
     this.rng = new SeededRng(this.config.seed);
     this.pool.releaseAll();
     this.telemetry.reset(this.rng.initialSeed);
+    this.capture = this.createCaptureSession();
 
     this.targets = [];
     this.positions.clear();
@@ -296,10 +382,21 @@ export class AimSimulation {
       phaseSeed: this.rng.next() * Math.PI * 2,
       ...overrides,
     });
+    const ndc = this.fallbackProjectNdc(t.position);
+    const radNdc = this.estimateRadiusNdc(t.position[2], t.radiusScale);
     this.telemetry.recordSpawn(
       this.activeTimeMs,
       t.id,
       t.position,
+      t.variant ?? 'standard'
+    );
+    this.capture.recordTargetSpawn(
+      t.id,
+      this.activeTimeMs,
+      t.position,
+      ndc,
+      this.effectiveRadius * t.radiusScale,
+      radNdc,
       t.variant ?? 'standard'
     );
     return t;
@@ -691,10 +788,16 @@ export class AimSimulation {
         const t = this.targets[i];
         if (t.expiresAt !== undefined && nowMs >= t.expiresAt) {
           this.targets.splice(i, 1);
+          this.capture.recordTargetEnd(
+            t.id,
+            nowMs,
+            mode === 'shrinking_time' ? 'escaped' : 'expired'
+          );
           // Decoys are expected to expire without shooting! Only penalize missed valid targets.
           if (t.variant !== 'decoy') {
             this.telemetry.recordExpiry(nowMs, t.id);
             if (mode === 'shrinking_time') {
+              this.capture.recordSurvivalEvent({ tMs: nowMs, kind: 'escape' });
               this.targetsEscaped++;
               this.misses++;
               this.currentStreak = 0;
@@ -899,6 +1002,8 @@ export class AimSimulation {
           t.position[0] += dir * spd * 1.15 * dt;
           if ((dir >= 0 && t.position[0] >= homeX) || (dir < 0 && t.position[0] <= homeX)) {
             this.targets.splice(i, 1);
+            this.capture.recordTargetEnd(t.id, nowMs, 'expired');
+            this.capture.recordSurvivalEvent({ tMs: nowMs, kind: 'escape' });
             this.telemetry.recordExpiry(nowMs, t.id);
             this.missedOpportunities++;
             this.misses++;
@@ -916,6 +1021,8 @@ export class AimSimulation {
         t.position[1] += t.velocity[1] * dt;
         if (Math.hypot(t.position[0], t.position[1] + 0.1) <= DANGER_ZONE_RADIUS) {
           this.targets.splice(i, 1);
+          this.capture.recordTargetEnd(t.id, nowMs, 'escaped');
+          this.capture.recordSurvivalEvent({ tMs: nowMs, kind: 'escape' });
           this.telemetry.recordExpiry(nowMs, t.id);
           this.targetsEscaped++;
           this.misses++;
@@ -933,6 +1040,8 @@ export class AimSimulation {
         }
         if (t.position[1] < -2.45) {
           this.targets.splice(i, 1);
+          this.capture.recordTargetEnd(t.id, nowMs, 'escaped');
+          this.capture.recordSurvivalEvent({ tMs: nowMs, kind: 'escape' });
           this.telemetry.recordExpiry(nowMs, t.id);
           this.targetsEscaped++;
           this.misses++;
@@ -947,6 +1056,8 @@ export class AimSimulation {
         t.position[2] += t.velocity[2] * dt;
         if (t.position[2] >= 3.2) {
           this.targets.splice(i, 1);
+          this.capture.recordTargetEnd(t.id, nowMs, 'escaped');
+          this.capture.recordSurvivalEvent({ tMs: nowMs, kind: 'escape' });
           this.telemetry.recordExpiry(nowMs, t.id);
           this.targetsEscaped++;
           this.misses++;
@@ -955,6 +1066,11 @@ export class AimSimulation {
           this.callbacks.onFeedback('miss', nowMs);
           structureChanged = true;
         }
+      }
+      // Sample surviving moving target paths into telemetry (~10 Hz internal throttle)
+      if (this.targets[i] === t) {
+        const moveNdc = this.fallbackProjectNdc(t.position);
+        this.capture.sampleTargetPosition(t.id, nowMs, moveNdc[0], moveNdc[1]);
       }
     }
 
@@ -971,7 +1087,8 @@ export class AimSimulation {
     alignedTargetId: string | null,
     dtRaw: number,
     _nowMs?: number,
-    distanceFromTarget: number | null = null
+    distanceFromTarget: number | null = null,
+    pointerNdc?: [number, number]
   ): void {
     const dt = Math.min(0.05, Math.max(0, dtRaw));
     if (!this.scenario.isTracking) return;
@@ -979,6 +1096,31 @@ export class AimSimulation {
     const nowMs = this.activeTimeMs;
     this.trackingTotalSec += dt;
     this.telemetry.recordTrackingSample(Boolean(alignedTargetId), distanceFromTarget);
+
+    // Record compact ~30 Hz tracking telemetry sample for velocity lead/lag & smoothness
+    const primaryTarget =
+      (alignedTargetId ? this.targets.find((t) => t.id === alignedTargetId) : undefined) ??
+      this.targets[0];
+    if (primaryTarget) {
+      const tNdc = this.fallbackProjectNdc(primaryTarget.position);
+      const pNdc = pointerNdc ?? tNdc;
+      const errVec: [number, number] = [pNdc[0] - tNdc[0], pNdc[1] - tNdc[1]];
+      const velEnd: [number, number, number] = [
+        primaryTarget.position[0] + primaryTarget.velocity[0],
+        primaryTarget.position[1] + primaryTarget.velocity[1],
+        primaryTarget.position[2] + primaryTarget.velocity[2],
+      ];
+      const velEndNdc = this.fallbackProjectNdc(velEnd);
+      const velNdc: [number, number] = [velEndNdc[0] - tNdc[0], velEndNdc[1] - tNdc[1]];
+      this.capture.sampleTracking({
+        tMs: nowMs,
+        aligned: Boolean(alignedTargetId),
+        errorNdc: distanceFromTarget ?? Math.hypot(errVec[0], errVec[1]),
+        errVec,
+        targetVelNdc: velNdc,
+        targetNdc: tNdc,
+      });
+    }
     let structureChanged = false;
 
     for (const t of this.targets) {
@@ -1008,6 +1150,7 @@ export class AimSimulation {
         if (target.hp <= 0) {
           this.hits++;
           this.score += this.scenario.scoring.killBonus ?? 100;
+          this.capture.recordTargetEnd(target.id, nowMs, 'hit');
           this.telemetry.recordHit(
             nowMs,
             target.id,
@@ -1086,6 +1229,23 @@ export class AimSimulation {
       this.currentStreak = 0;
       this.score = Math.max(0, this.score - (this.scenario.scoring.decoyPenalty || 120));
       this.telemetry.recordDecoyHit(nowMs, hitTarget.id);
+      const decoyNdc = targetNdc ?? this.fallbackProjectNdc(hitTarget.position);
+      const shotNdc = pointerNdc ?? decoyNdc;
+      const radNdc = Math.max(0.005, this.estimateRadiusNdc(hitTarget.position[2], hitTarget.radiusScale));
+      this.capture.recordShot({
+        tMs: nowMs,
+        ndcX: shotNdc[0],
+        ndcY: shotNdc[1],
+        targetId: hitTarget.id,
+        targetCenterNdc: decoyNdc,
+        hit: false,
+        wrongSelection: true,
+        decoyHit: true,
+        offsetNormByRadius: Number((Math.hypot(shotNdc[0] - decoyNdc[0], shotNdc[1] - decoyNdc[1]) / radNdc).toFixed(3)),
+        distToNearestTargetNdc: 0,
+        prevAnchorNdc: this.prevTargetNdc,
+      });
+      this.capture.recordTargetEnd(hitTarget.id, nowMs, 'decoy_hit');
       this.callbacks.onTargetKilled({
         id: `${hitTarget.id}_decoy`,
         position: [...hitTarget.position],
@@ -1129,6 +1289,10 @@ export class AimSimulation {
     const reactionMs = Math.max(1, Math.round(nowMs - hitTarget.spawnTime));
     this.reactionTimes.push(reactionMs);
 
+    const prevHitTimeMs = this.lastHitTimeMs ?? 0;
+    const decisionStartMs = Math.max(hitTarget.spawnTime, prevHitTimeMs);
+    const decisionIntervalMs = Math.max(1, Math.round(nowMs - decisionStartMs));
+
     let hitIntervalMs: number | null = null;
     if (this.lastHitTimeMs !== null) {
       hitIntervalMs = Math.round(nowMs - this.lastHitTimeMs);
@@ -1148,11 +1312,41 @@ export class AimSimulation {
         : 1;
     if (multiplier > this.maxComboMultiplier) this.maxComboMultiplier = multiplier;
 
-    const { errorUnits, overflickDot } = this.computeFlickTelemetry(pointerNdc, targetNdc);
-    if (targetNdc) {
-      this.prevTargetNdc = targetNdc;
-      this.activeAnchorNdc = targetNdc;
+    const resolvedTargetNdc = targetNdc ?? this.fallbackProjectNdc(hitTarget.position);
+    const resolvedPointerNdc = pointerNdc ?? resolvedTargetNdc;
+    const radNdc = Math.max(0.005, this.estimateRadiusNdc(hitTarget.position[2], hitTarget.radiusScale));
+    const centerDist = Math.hypot(
+      resolvedPointerNdc[0] - resolvedTargetNdc[0],
+      resolvedPointerNdc[1] - resolvedTargetNdc[1]
+    );
+    const offsetNormByRadius = Number(Math.min(1.5, centerDist / radNdc).toFixed(3));
+    const pressureRatio =
+      this.scenario.category === 'survival'
+        ? Math.min(1, this.targets.length / Math.max(1, this.targetCount()))
+        : undefined;
+
+    this.capture.recordShot({
+      tMs: nowMs,
+      ndcX: resolvedPointerNdc[0],
+      ndcY: resolvedPointerNdc[1],
+      targetId: hitTarget.id,
+      targetCenterNdc: resolvedTargetNdc,
+      hit: true,
+      wrongSelection: false,
+      decoyHit: false,
+      offsetNormByRadius,
+      distToNearestTargetNdc: Number(centerDist.toFixed(4)),
+      prevAnchorNdc: this.prevTargetNdc,
+      pressureRatio,
+    });
+    this.capture.recordTargetEnd(hitTarget.id, nowMs, 'hit');
+    if (this.scenario.category === 'survival') {
+      this.capture.recordSurvivalEvent({ tMs: nowMs, kind: 'hit' });
     }
+
+    const { errorUnits, overflickDot } = this.computeFlickTelemetry(resolvedPointerNdc, resolvedTargetNdc);
+    this.prevTargetNdc = resolvedTargetNdc;
+    this.activeAnchorNdc = resolvedTargetNdc;
     this.telemetry.recordHit(
       nowMs,
       hitTarget.id,
@@ -1163,13 +1357,12 @@ export class AimSimulation {
       multiplier
     );
 
-    const speedBonus = Math.max(
-      0,
-      Math.min(
-        this.scenario.scoring.speedBonusMax,
-        Math.round((600 - reactionMs) * 0.4)
-      )
-    );
+    const { fastMs, slowMs } = getSpeedBonusWindowMs(this.config.mode);
+    const speedFrac =
+      slowMs > fastMs
+        ? Math.min(1, Math.max(0, (slowMs - decisionIntervalMs) / (slowMs - fastMs)))
+        : 0;
+    const speedBonus = Math.round(this.scenario.scoring.speedBonusMax * speedFrac);
     let comboPts = 0;
     if (
       this.scenario.scoring.comboWindowMs &&
@@ -1265,9 +1458,34 @@ export class AimSimulation {
     this.misses++;
     this.currentStreak = 0;
 
+    const resolvedPointer = pointerNdc ?? [0, 0];
+    const nearest = nearestTargetNdc ?? this.activeAnchorNdc ?? undefined;
+    const distNearest = nearest
+      ? Number(Math.hypot(resolvedPointer[0] - nearest[0], resolvedPointer[1] - nearest[1]).toFixed(4))
+      : null;
+    const pressureRatio =
+      this.scenario.category === 'survival'
+        ? Math.min(1, this.targets.length / Math.max(1, this.targetCount()))
+        : undefined;
+
+    this.capture.recordShot({
+      tMs: nowMs,
+      ndcX: resolvedPointer[0],
+      ndcY: resolvedPointer[1],
+      targetId: null,
+      targetCenterNdc: nearest ?? null,
+      hit: false,
+      wrongSelection: false,
+      decoyHit: false,
+      offsetNormByRadius: null,
+      distToNearestTargetNdc: distNearest,
+      prevAnchorNdc: this.prevTargetNdc,
+      pressureRatio,
+    });
+
     const { errorUnits, overflickDot } = this.computeFlickTelemetry(
       pointerNdc,
-      nearestTargetNdc ?? this.activeAnchorNdc ?? undefined
+      nearest
     );
     this.telemetry.recordMiss(nowMs, errorUnits, overflickDot);
 
@@ -1362,6 +1580,12 @@ export class AimSimulation {
     return this.telemetry.getEvents();
   }
 
+  public getLastCapturedPayload(): CapturedTelemetryPayload | null {
+    return this.lastCapturedPayload;
+  }
+
+  private lastCapturedPayload: CapturedTelemetryPayload | null = null;
+
   public buildResult(): SessionResult {
     const def = this.scenario;
     const totalShots = this.hits + this.misses;
@@ -1388,6 +1612,80 @@ export class AimSimulation {
     }
 
     const telemetrySummary = this.telemetry.buildSummary();
+    const captured = this.capture.finalize(this.activeTimeMs, Date.now());
+    this.lastCapturedPayload = captured;
+
+    const computedMetrics = computeSessionMetrics({
+      score: Math.round(this.score),
+      hits: this.hits,
+      misses: this.misses,
+      durationSec: this.config.duration,
+      isTracking: def.isTracking,
+      category: def.category,
+      wrongSelections: this.wrongSelections,
+      decoyHits: this.decoyHits,
+      targetsEscaped: this.targetsEscaped,
+      bestStreak: this.peakStreak,
+      trackingAccuracyPct: accuracy,
+      telemetry: captured,
+    });
+
+    const rawScore = Math.round(this.score);
+    const ratingInfo = computeSessionRating({
+      mode: this.config.mode,
+      hits: this.hits,
+      misses: this.misses,
+      durationSec: this.config.duration,
+      accuracyPct: accuracy,
+      targetDiameterMm: captured.configSnapshot.targetDiameterMm,
+      difficulty: this.preset,
+      onTargetPct: computedMetrics.onTargetPct ?? (def.isTracking ? accuracy : null),
+      meanErrorNdc: computedMetrics.meanErrorNdc,
+    });
+
+    const shotPoints = captured.shots.slice(0, 350).map((s) => {
+      const tgt = s.targetId ? captured.targets.find((t) => t.id === s.targetId) : undefined;
+      const ttkMs =
+        tgt && tgt.endTimeMs !== null ? Math.round(tgt.endTimeMs - tgt.spawnTimeMs) : undefined;
+      let overflick: number | undefined;
+      if (s.prevAnchorNdc && s.targetCenterNdc) {
+        const mx = s.targetCenterNdc[0] - s.prevAnchorNdc[0];
+        const my = s.targetCenterNdc[1] - s.prevAnchorNdc[1];
+        const len = Math.hypot(mx, my);
+        if (len > 0.04) {
+          overflick = Number(
+            (((s.ndcX - s.targetCenterNdc[0]) * mx + (s.ndcY - s.targetCenterNdc[1]) * my) / len).toFixed(3)
+          );
+        }
+      }
+      return {
+        x: Number(s.ndcX.toFixed(3)),
+        y: Number(s.ndcY.toFixed(3)),
+        hit: s.hit,
+        offsetPct: s.offsetNormByRadius !== null ? Math.round(s.offsetNormByRadius * 100) : undefined,
+        ttkMs,
+        overflick,
+      };
+    });
+
+    const trackingTrace =
+      def.isTracking && captured.trackingSamples.length > 0
+        ? captured.trackingSamples
+            .filter((_, idx) => idx % Math.max(1, Math.floor(captured.trackingSamples.length / 90)) === 0)
+            .map((ts) => ({
+              tSec: Number((ts.tMs / 1000).toFixed(1)),
+              aligned: ts.aligned,
+              errorNdc: Number(ts.errorNdc.toFixed(3)),
+            }))
+        : undefined;
+
+    const survivalEvents =
+      def.category === 'survival' && captured.survivalEvents.length > 0
+        ? captured.survivalEvents.slice(0, 120).map((se) => ({
+            tSec: Number((se.tMs / 1000).toFixed(1)),
+            kind: se.kind,
+          }))
+        : undefined;
 
     const modeMetrics: ModeMetrics = {
       peakStreak: telemetrySummary.peakStreak,
@@ -1433,7 +1731,12 @@ export class AimSimulation {
       difficulty: this.preset,
       seed: this.rng.initialSeed,
       isBenchmark: Boolean(this.config.isBenchmark),
-      score: Math.round(this.score),
+      interrupted: captured.interrupted,
+      scoringVersion: ANALYTICS_CONFIG.SCORING_VERSION,
+      score: rawScore,
+      modeRating: ratingInfo.rating,
+      modeTier: ratingInfo.tier,
+      metricsVersion: ANALYTICS_CONFIG.METRICS_VERSION,
       accuracy,
       hits: this.hits,
       misses: this.misses,
@@ -1441,6 +1744,13 @@ export class AimSimulation {
       avgReactionTimeMs: avgReaction,
       modeMetrics,
       telemetrySummary,
+      computedMetrics,
+      telemetryMeta: captured.meta,
+      telemetrySnapshot: {
+        shotPoints,
+        trackingTrace,
+        survivalEvents,
+      },
     };
   }
 }

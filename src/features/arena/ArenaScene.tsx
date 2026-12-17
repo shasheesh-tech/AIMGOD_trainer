@@ -148,11 +148,25 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
     return [TMP_VEC.x, TMP_VEC.y];
   };
 
-  // Drive simulation movement & continuous tracking raycast inside R3F frame loop
+  useEffect(() => {
+    const sim = simulationRef.current;
+    if (sim) {
+      sim.setNdcProjector((pos) => {
+        TMP_VEC.set(pos[0], pos[1], pos[2]).project(camera);
+        return [TMP_VEC.x, TMP_VEC.y];
+      });
+    }
+    return () => {
+      simulationRef.current?.setNdcProjector(undefined);
+    };
+  }, [simulationRef, camera, targets.length]);
+
+  // Drive simulation movement, cursor trajectory capture & continuous tracking inside R3F frame loop
   useFrame((state, delta) => {
     const sim = simulationRef.current;
     if (!sim || !isPlayingRef.current || isPausedRef.current) return;
 
+    sim.sampleCursorFrame(state.pointer.x, state.pointer.y, delta);
     sim.tick(delta);
     simTimeMsRef.current = sim.activeTimeMs;
     positionsMapRef.current = sim.positions;
@@ -178,7 +192,10 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
       }
 
       trackingAlignedIdRef.current = alignedId;
-      sim.handleTrackingFrame(alignedId, delta, undefined, minDist);
+      sim.handleTrackingFrame(alignedId, delta, undefined, minDist, [
+        state.pointer.x,
+        state.pointer.y,
+      ]);
       hpRatiosMapRef.current = sim.hpRatios;
     }
   });

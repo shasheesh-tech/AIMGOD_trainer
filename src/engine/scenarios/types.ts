@@ -70,6 +70,10 @@ export interface RespawnRule {
 export interface ScoringRule {
   baseHitPoints: number;
   speedBonusMax: number;
+  /** Decision/reaction interval <= fastMs earns 100% of speedBonusMax */
+  speedBonusFastMs?: number;
+  /** Decision/reaction interval >= slowMs earns 0% of speedBonusMax */
+  speedBonusSlowMs?: number;
   speedBonusWindowMs?: number;
   missPenalty: number;
   decoyPenalty: number;

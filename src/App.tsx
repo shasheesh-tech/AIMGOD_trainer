@@ -602,6 +602,7 @@ export const App: React.FC = () => {
           {currentScreen === 'results' && (
             <ResultsScreen
               result={lastResult}
+              history={activeHistory}
               bestScoreForMode={lastResult ? (bestScoresByMode[lastResult.config.mode] ?? lastResult.score) : 0}
               isSyncing={isSyncingResult}
               syncError={syncError}
@@ -621,6 +622,21 @@ export const App: React.FC = () => {
                   : null
               }
               onNextPlaylistStep={handleNextPlaylistStep}
+              onLaunchDrill={(slot) => {
+                setActivePlaylist(null);
+                handleUpdateConfig({
+                  mode: slot.mode,
+                  duration: slot.duration,
+                  difficulty: slot.difficulty,
+                  targetSize: slot.targetSize,
+                  isBenchmark: false,
+                  playlistId: undefined,
+                  seed: undefined,
+                });
+                setArenaSessionKey((k) => k + 1);
+                setCurrentScreen('arena_ready');
+              }}
+              onStartPrescribedBlock={handleStartPlaylist}
               onRetrySync={
                 lastResult && isCloudAuthenticated
                   ? () => void syncSessionToCloud(user, lastResult)
@@ -657,6 +673,10 @@ export const App: React.FC = () => {
                 onChangeModeFilter={handleChangeHistoryModeFilter}
                 onLoadMore={handleLoadMoreHistory}
                 onDeleteSession={handleDeleteCloudSession}
+                onInspectSession={(session) => {
+                  setLastResult(session);
+                  setCurrentScreen('results');
+                }}
                 onStartNewSession={handleReturnDashboard}
               />
             </ProtectedRoute>

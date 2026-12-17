@@ -1,6 +1,8 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
   ArenaTheme,
+  CapturedTelemetrySummaryMeta,
+  ComputedMetricsSummary,
   CrosshairStyle,
   ModeMetrics,
   SessionConfig,
@@ -64,6 +66,13 @@ interface DbTrainingSessionRow {
   targets_missed: number;
   total_shots: number;
   completed_at: string;
+  mode_rating?: number | string | null;
+  mode_tier?: string | null;
+  metrics_version?: string | null;
+  scoring_version?: number | null;
+  interrupted?: boolean | null;
+  summary_metrics?: ComputedMetricsSummary | Record<string, unknown> | null;
+  config_snapshot?: CapturedTelemetrySummaryMeta | Record<string, unknown> | null;
   session_metrics: DbSessionMetricsRow | DbSessionMetricsRow[] | null;
 }
 
@@ -145,6 +154,45 @@ function mapDbRowToSessionResult(row: DbTrainingSessionRow): SessionResult {
   const resolvedBenchmark =
     row.is_benchmark ?? (typeof extra.isBenchmark === 'boolean' ? extra.isBenchmark : false);
 
+  const summaryFromColumn =
+    row.summary_metrics && typeof row.summary_metrics === 'object' && Object.keys(row.summary_metrics).length > 0
+      ? (row.summary_metrics as ComputedMetricsSummary)
+      : undefined;
+  const summaryFromExtra =
+    extra.computedMetrics && typeof extra.computedMetrics === 'object'
+      ? (extra.computedMetrics as ComputedMetricsSummary)
+      : undefined;
+  const computedMetrics = summaryFromColumn ?? summaryFromExtra;
+
+  const modeRatingRaw =
+    row.mode_rating !== undefined && row.mode_rating !== null
+      ? Number(row.mode_rating)
+      : typeof extra.modeRating === 'number'
+        ? extra.modeRating
+        : undefined;
+  const modeTier =
+    row.mode_tier ?? (typeof extra.modeTier === 'string' ? extra.modeTier : undefined);
+  const metricsVersion =
+    row.metrics_version ??
+    (typeof extra.metricsVersion === 'string' ? extra.metricsVersion : undefined) ??
+    computedMetrics?.metricsVersion;
+  const scoringVersion =
+    row.scoring_version ??
+    (typeof extra.scoringVersion === 'number' ? extra.scoringVersion : 1);
+  const interrupted = Boolean(
+    row.interrupted ?? (typeof extra.interrupted === 'boolean' ? extra.interrupted : false)
+  );
+  const telemetryMeta =
+    row.config_snapshot && typeof row.config_snapshot === 'object' && Object.keys(row.config_snapshot).length > 0
+      ? (row.config_snapshot as CapturedTelemetrySummaryMeta)
+      : extra.telemetryMeta && typeof extra.telemetryMeta === 'object'
+        ? (extra.telemetryMeta as CapturedTelemetrySummaryMeta)
+        : undefined;
+  const telemetrySnapshot =
+    extra.telemetrySnapshot && typeof extra.telemetrySnapshot === 'object'
+      ? (extra.telemetrySnapshot as SessionResult['telemetrySnapshot'])
+      : undefined;
+
   return {
     id: row.id,
     clientSubmissionId: row.client_submission_id ?? undefined,
@@ -153,6 +201,14 @@ function mapDbRowToSessionResult(row: DbTrainingSessionRow): SessionResult {
     difficulty: resolvedDifficulty,
     seed: resolvedSeed,
     isBenchmark: resolvedBenchmark,
+    interrupted,
+    scoringVersion,
+    modeRating: modeRatingRaw,
+    modeTier,
+    metricsVersion,
+    computedMetrics,
+    telemetryMeta,
+    telemetrySnapshot,
     config: {
       mode: row.training_mode as ShootingMode,
       duration: row.session_duration as SessionDuration,
@@ -238,6 +294,14 @@ export async function submitTrainingSession(
     isBenchmark: Boolean(result.isBenchmark ?? result.config.isBenchmark),
     ...(result.seed !== undefined ? { seedUsed: result.seed } : {}),
     ...(result.telemetrySummary ?? {}),
+    ...(result.interrupted ? { interrupted: true } : {}),
+    ...(result.modeRating !== undefined ? { modeRating: result.modeRating } : {}),
+    ...(result.modeTier ? { modeTier: result.modeTier } : {}),
+    ...(result.metricsVersion ? { metricsVersion: result.metricsVersion } : {}),
+    scoringVersion: result.scoringVersion ?? 2,
+    ...(result.computedMetrics ? { computedMetrics: result.computedMetrics } : {}),
+    ...(result.telemetryMeta ? { telemetryMeta: result.telemetryMeta } : {}),
+    ...(result.telemetrySnapshot ? { telemetrySnapshot: result.telemetrySnapshot } : {}),
   };
 
   const baseRpcArgs = {
@@ -287,12 +351,40 @@ export async function submitTrainingSession(
     p_extra_metrics: extraMetricsPayload,
   };
 
-  let { data, error } = await supabase.rpc('submit_training_session', {
+  const v2Args = {
     ...baseRpcArgs,
     p_difficulty_preset: result.difficulty ?? result.config.difficulty ?? 'standard',
     p_is_benchmark: Boolean(result.isBenchmark ?? result.config.isBenchmark),
     p_seed: result.seed ?? result.config.seed ?? null,
+  };
+
+  const telemetryJson = result.telemetrySnapshot
+    ? {
+        shotPoints: result.telemetrySnapshot.shotPoints.slice(0, 300),
+        trackingTrace: result.telemetrySnapshot.trackingTrace?.slice(0, 240),
+        survivalEvents: result.telemetrySnapshot.survivalEvents?.slice(0, 120),
+      }
+    : null;
+  const telemetryByteSize = telemetryJson ? JSON.stringify(telemetryJson).length : 0;
+
+  let { data, error } = await supabase.rpc('submit_training_session_v3', {
+    ...v2Args,
+    p_mode_rating: result.modeRating ?? null,
+    p_mode_tier: result.modeTier ?? null,
+    p_metrics_version: result.metricsVersion ?? null,
+    p_interrupted: Boolean(result.interrupted),
+    p_summary_metrics: (result.computedMetrics ?? {}) as Record<string, unknown>,
+    p_config_snapshot: (result.telemetryMeta ?? {}) as Record<string, unknown>,
+    p_compressed_telemetry: telemetryByteSize <= 240000 ? telemetryJson : null,
+    p_telemetry_byte_size: telemetryByteSize <= 240000 ? telemetryByteSize : 0,
   });
+
+  // Graceful fallback if migration 003 hasn't been executed in Supabase yet
+  if (error && /submit_training_session_v3/i.test(error.message)) {
+    const retryV2 = await supabase.rpc('submit_training_session', v2Args);
+    data = retryV2.data;
+    error = retryV2.error;
+  }
 
   // Fallback for DBs where migration 002_scenario_engine.sql hasn't been executed yet
   if (error && /submit_training_session/i.test(error.message)) {
@@ -334,57 +426,115 @@ export async function fetchTrainingHistoryPage(options?: {
   const from = page * pageSize;
   const to = from + pageSize - 1;
 
-  let query = supabase
-    .from('training_sessions')
-    .select(
-      `
-        id,
-        client_submission_id,
-        training_mode,
-        training_category,
-        weapon_type,
-        arena_environment,
-        target_shape,
-        target_size,
-        target_diameter_mm,
-        crosshair_style,
-        session_duration,
-        total_score,
-        accuracy,
-        targets_hit,
-        targets_missed,
-        total_shots,
-        completed_at,
-        session_metrics (
-          average_reaction_time_ms,
-          fastest_reaction_ms,
-          average_hit_interval_ms,
-          target_acquisition_speed,
-          tracking_accuracy,
-          tracking_time_sec,
-          wrong_selections,
-          missed_opportunities,
-          targets_eliminated,
-          targets_escaped,
-          peak_difficulty,
-          extra_metrics
-        )
-      `,
-      { count: 'exact' }
+  const selectV3 = `
+    id,
+    client_submission_id,
+    training_mode,
+    training_category,
+    difficulty_preset,
+    is_benchmark,
+    seed,
+    weapon_type,
+    arena_environment,
+    target_shape,
+    target_size,
+    target_diameter_mm,
+    crosshair_style,
+    session_duration,
+    total_score,
+    accuracy,
+    targets_hit,
+    targets_missed,
+    total_shots,
+    completed_at,
+    mode_rating,
+    mode_tier,
+    metrics_version,
+    scoring_version,
+    interrupted,
+    summary_metrics,
+    config_snapshot,
+    session_metrics (
+      average_reaction_time_ms,
+      fastest_reaction_ms,
+      average_hit_interval_ms,
+      target_acquisition_speed,
+      tracking_accuracy,
+      tracking_time_sec,
+      wrong_selections,
+      missed_opportunities,
+      targets_eliminated,
+      targets_escaped,
+      peak_difficulty,
+      extra_metrics
     )
-    .order('completed_at', { ascending: false })
-    .order('id', { ascending: false })
-    .range(from, to);
+  `;
 
-  if (options?.categoryFilter && options.categoryFilter !== 'all') {
-    query = query.eq('training_category', options.categoryFilter);
+  const selectLegacy = `
+    id,
+    client_submission_id,
+    training_mode,
+    training_category,
+    weapon_type,
+    arena_environment,
+    target_shape,
+    target_size,
+    target_diameter_mm,
+    crosshair_style,
+    session_duration,
+    total_score,
+    accuracy,
+    targets_hit,
+    targets_missed,
+    total_shots,
+    completed_at,
+    session_metrics (
+      average_reaction_time_ms,
+      fastest_reaction_ms,
+      average_hit_interval_ms,
+      target_acquisition_speed,
+      tracking_accuracy,
+      tracking_time_sec,
+      wrong_selections,
+      missed_opportunities,
+      targets_eliminated,
+      targets_escaped,
+      peak_difficulty,
+      extra_metrics
+    )
+  `;
+
+  const runHistoryQuery = (selectCols: string) => {
+    let q = supabase!
+      .from('training_sessions')
+      .select(selectCols, { count: 'exact' })
+      .order('completed_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, to);
+
+    if (options?.categoryFilter && options.categoryFilter !== 'all') {
+      q = q.eq('training_category', options.categoryFilter);
+    }
+
+    if (options?.modeFilter && options.modeFilter !== 'all') {
+      q = q.eq('training_mode', options.modeFilter);
+    }
+    return q;
+  };
+
+  let { data, error, count } = await runHistoryQuery(selectV3);
+  if (error && /scoring_version/i.test(error.message)) {
+    const retryNoV4 = await runHistoryQuery(selectV3.replace(/\n\s*scoring_version,/, ''));
+    data = retryNoV4.data;
+    error = retryNoV4.error;
+    count = retryNoV4.count;
   }
-
-  if (options?.modeFilter && options.modeFilter !== 'all') {
-    query = query.eq('training_mode', options.modeFilter);
+  if (error && /(mode_rating|summary_metrics|difficulty_preset)/i.test(error.message)) {
+    const fallbackRes = await runHistoryQuery(selectLegacy);
+    data = fallbackRes.data;
+    error = fallbackRes.error;
+    count = fallbackRes.count;
   }
-
-  const { data, error, count } = await query;
 
   if (error) {
     return { ok: false, error: error.message };

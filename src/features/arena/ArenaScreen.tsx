@@ -139,19 +139,28 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
 
   // Escape & Tab-Blur / Visibility Pause Guard (prevents timer & reaction drift)
   useEffect(() => {
+    const triggerPause = (reason: 'manual' | 'blur' | 'visibility') => {
+      simulationRef.current?.markPauseStart(performance.now(), reason);
+      setIsPaused(true);
+    };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isPlayingRef.current && !hasEndedRef.current) {
-        setIsPaused((prev) => !prev);
+        if (isPausedRef.current) {
+          simulationRef.current?.markPauseEnd(performance.now());
+          setIsPaused(false);
+        } else {
+          triggerPause('manual');
+        }
       }
     };
     const handleVisibility = () => {
       if (document.hidden && isPlayingRef.current && !hasEndedRef.current) {
-        setIsPaused(true);
+        triggerPause('visibility');
       }
     };
     const handleBlur = () => {
       if (isPlayingRef.current && !hasEndedRef.current) {
-        setIsPaused(true);
+        triggerPause('blur');
       }
     };
 
@@ -272,6 +281,11 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
     <div
       className="relative w-full h-[calc(100vh-8.5rem)] rounded-2xl overflow-hidden bg-dark-950 border border-[#35383E] shadow-2xl select-none"
       onContextMenu={handleContextMenu}
+      onPointerDownCapture={(e) => {
+        if (e.pointerType) {
+          simulationRef.current?.setPointerType(e.pointerType);
+        }
+      }}
     >
       <ArenaHUD
         mode={config.mode}
@@ -288,10 +302,19 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
         countdown={countdown}
         isPaused={isPaused}
         lastFeedback={lastFeedback}
-        onPause={() => setIsPaused(true)}
-        onResume={() => setIsPaused(false)}
+        onPause={() => {
+          simulationRef.current?.markPauseStart(performance.now(), 'manual');
+          setIsPaused(true);
+        }}
+        onResume={() => {
+          simulationRef.current?.markPauseEnd(performance.now());
+          setIsPaused(false);
+        }}
         onRestart={handleRestart}
-        onAbort={onExit}
+        onAbort={() => {
+          simulationRef.current?.markInterrupted();
+          onExit();
+        }}
       />
 
       <div

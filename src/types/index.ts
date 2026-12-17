@@ -172,6 +172,115 @@ export interface ModeMetrics {
   trackingBreaks?: number;
 }
 
+export interface PaceBucket5s {
+  bucketIndex: number;
+  startSec: number;
+  endSec: number;
+  hits: number;
+  shots: number;
+  hitsPerSec: number;
+  accuracyPct: number | null;
+}
+
+export interface QuadrantMissCounts {
+  tl: number;
+  tr: number;
+  bl: number;
+  br: number;
+}
+
+export interface ComputedMetricsSummary {
+  metricsVersion: string;
+  // Universal
+  score: number;
+  hits: number;
+  shots: number;
+  accuracyPct: number | null;
+  hitsPerSec: number;
+  killsPerMin: number;
+  scorePerMin: number;
+  medianTtkMs: number | null;
+  meanTtkMs: number | null;
+  medianHitIntervalMs: number | null;
+  timeToFirstShotMs: number | null;
+  bestStreak: number;
+  missesByQuadrant: QuadrantMissCounts;
+
+  // Precision
+  meanCenterOffsetPct: number | null;
+  centerHitRatePct: number | null;
+  shotDispersionNdc: number | null;
+
+  // Movement
+  reactionTimeMs: number | null; // spawn -> first intentional movement toward target
+  acquisitionTimeMs: number | null; // spawn -> crosshair enters target radius
+  overflickRatePct: number | null;
+  underflickRatePct: number | null;
+  meanOvershootMag: number | null;
+  pathEfficiency: number | null; // straight-line / cursor traveled [0..1]
+  directionReversalsPerKill: number | null;
+  jerkSmoothnessScore: number | null; // 0..100 higher is smoother
+
+  // Consistency & Endurance
+  interHitCv: number | null;
+  firstVsLastThirdPaceDeltaPct: number | null;
+  firstVsLastThirdAccDeltaPct: number | null;
+  paceBuckets5s: PaceBucket5s[];
+
+  // Mode-specific
+  onTargetPct: number | null;
+  meanErrorNdc: number | null;
+  leadLagBias: number | null; // + lead ahead of velocity, - lag behind velocity
+  reacquisitionTimeMs: number | null;
+  correctionFreqHz: number | null;
+
+  switchTimeMs: number | null;
+  firstShotSwitchAccPct: number | null;
+  wastedShotsPerSwitch: number | null;
+
+  reactionMedianMs: number | null;
+  reactionIqrMs: number | null;
+  anticipationCount: number;
+  lapseCount: number;
+
+  survivalSec: number | null;
+  accuracyUnderPressurePct: number | null;
+}
+
+export interface CapturedTelemetrySummaryMeta {
+  telemetryVersion: string;
+  metricsVersion: string;
+  interrupted: boolean;
+  pauseCount: number;
+  totalPausedMs: number;
+  cursorSampleCount: number;
+  refreshRateHz: number | null;
+  viewport: { width: number; height: number };
+  pointerType: string;
+}
+
+export interface RatingBreakdown {
+  method: 'fitts_rate' | 'tracking_alignment';
+  observedLabel: string;
+  observedValue: number;
+  accuracyPct: number;
+  accuracyFactor: number;
+  targetDiameterMm: number;
+  effectiveDiameterMm: number;
+  difficultyPreset: DifficultyPreset;
+  fittsIdRef: number;
+  fittsIdActual: number;
+  sizeDiffMult: number;
+  speedDiffMult: number;
+  ttlDiffMult: number;
+  difficultyMultiplier: number;
+  adjustedValue: number;
+  adjustedLabel: string;
+  rating: number;
+  tier: string;
+  theoreticalCeiling60s?: number;
+}
+
 export interface SessionResult {
   id: string;
   clientSubmissionId?: string;
@@ -181,7 +290,13 @@ export interface SessionResult {
   difficulty?: DifficultyPreset;
   seed?: number;
   isBenchmark?: boolean;
+  interrupted?: boolean;
+  /** 1 = legacy spawn-age speed bonus; 2 = active decision-interval speed bonus */
+  scoringVersion?: number;
   score: number;
+  modeRating?: number; // 0..100 interpolated difficulty-aware rating
+  modeTier?: string; // Iron .. Celestial
+  metricsVersion?: string;
   accuracy: number; // percentage, e.g. 84.5
   hits: number;
   misses: number;
@@ -189,6 +304,14 @@ export interface SessionResult {
   avgReactionTimeMs: number;
   modeMetrics?: ModeMetrics;
   telemetrySummary?: TelemetrySessionSummary;
+  computedMetrics?: ComputedMetricsSummary;
+  telemetryMeta?: CapturedTelemetrySummaryMeta;
+  /** Compact serialized telemetry snapshot kept for local Results Analysis charts */
+  telemetrySnapshot?: {
+    shotPoints: { x: number; y: number; hit: boolean; offsetPct?: number; ttkMs?: number; overflick?: number }[];
+    trackingTrace?: { tSec: number; aligned: boolean; errorNdc: number }[];
+    survivalEvents?: { tSec: number; kind: 'escape' | 'hit' }[];
+  };
   syncStatus?: 'synced' | 'guest_local' | 'pending_retry';
 }
 

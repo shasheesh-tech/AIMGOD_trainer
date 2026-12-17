@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "test:calibration": "node scripts/verify-calibration.mjs",
+    "test:coach": "node scripts/eval-coach.mjs",
+    "build": "npm run test:calibration && tsc -b && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
