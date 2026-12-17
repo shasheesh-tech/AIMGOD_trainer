@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Copy, Download, RotateCcw, Sliders } from 'lucide-react';
+import { Copy, Download, RotateCcw } from 'lucide-react';
 import { ReferenceRateProfile } from '../../config/analyticsConfig';
 import { getAllScenarios } from '../../engine/scenarios/registry';
 import {
@@ -8,7 +8,10 @@ import {
   getReferenceProfile,
 } from '../../engine/rating/thresholds';
 import { SessionResult, ShootingMode } from '../../types';
-import { Card } from '../../components/ui/Card';
+import { InstrumentPanel } from '../../components/ui/InstrumentPanel';
+import { SectionHeader } from '../../components/ui/SectionHeader';
+import { BracketChip } from '../../components/ui/BracketChip';
+import { Button } from '../../components/ui/Button';
 import { downloadCalibrationCsv, downloadCalibrationJson } from './exportSessions';
 
 interface CalibrationPanelProps {
@@ -64,45 +67,43 @@ export const CalibrationPanel: React.FC<CalibrationPanelProps> = ({ sessions }) 
 
   return (
     <div className="space-y-4">
-      <Card className="bg-[#0B0B0B]/90 border-[#262932] space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E2129] pb-3">
-          <div>
-            <div className="text-xs font-mono uppercase tracking-wider text-[#22D3EE] flex items-center gap-1.5">
-              <Sliders className="w-3.5 h-3.5" />
-              Dev Calibration Sandbox & Session Export
+      <InstrumentPanel variant="surface" className="p-5 space-y-5">
+        <SectionHeader
+          eyebrow="DEV TELEMETRY LAB"
+          title="Dev Calibration Sandbox & Session Export"
+          description="Adjust rate/alignment thresholds locally against stored runs without altering raw scores, then copy into src/config/analyticsConfig.ts."
+          ruler
+          className="-mx-5 -mt-5"
+          headerAction={
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                icon={<Download className="w-3.5 h-3.5 text-console-cyan" />}
+                onClick={() => downloadCalibrationCsv(sessions)}
+                disabled={sessions.length === 0}
+              >
+                Export CSV ({sessions.length})
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                icon={<Download className="w-3.5 h-3.5 text-lab-ink" />}
+                onClick={() => downloadCalibrationJson(sessions)}
+                disabled={sessions.length === 0}
+              >
+                Export JSON
+              </Button>
             </div>
-            <p className="text-[11px] font-mono text-[#6B6B6B]">
-              Adjust rate/alignment thresholds locally against your stored sessions without altering raw scores, then copy the snippet into src/config/analyticsConfig.ts.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => downloadCalibrationCsv(sessions)}
-              disabled={sessions.length === 0}
-              className="px-2.5 py-1.5 rounded bg-[#14161B] border border-[#333333] hover:border-[#22D3EE] text-[11px] font-mono text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
-            >
-              <Download className="w-3.5 h-3.5 text-[#22D3EE]" />
-              Export CSV ({sessions.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => downloadCalibrationJson(sessions)}
-              disabled={sessions.length === 0}
-              className="px-2.5 py-1.5 rounded bg-[#14161B] border border-[#333333] hover:border-[#22D3EE] text-[11px] font-mono text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
-            >
-              <Download className="w-3.5 h-3.5 text-[#D9D9D9]" />
-              Export JSON
-            </button>
-          </div>
-        </div>
+          }
+        />
 
-        {/* Mode Selector & Profile Sliders */}
+        {/* Mode Selector & Profile Inputs */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
           <div className="lg:col-span-4">
             <label
               htmlFor="calib-mode-select"
-              className="block text-[10px] font-mono uppercase text-[#9FA4AE] mb-1"
+              className="block text-[11px] font-mono uppercase tracking-wider text-lab-label mb-1.5"
             >
               Mode to Calibrate
             </label>
@@ -110,7 +111,7 @@ export const CalibrationPanel: React.FC<CalibrationPanelProps> = ({ sessions }) 
               id="calib-mode-select"
               value={selectedMode}
               onChange={(e) => handleSelectMode(e.target.value as ShootingMode)}
-              className="w-full bg-[#14161B] border border-[#333333] focus:border-[#22D3EE] rounded px-2.5 py-2 text-xs font-mono text-white outline-none"
+              className="w-full bg-console-well border border-lab-bevel focus:border-console-cyan rounded-md px-3 py-2 text-xs font-mono text-lab-peak outline-none cursor-pointer console-focus"
             >
               {scenarios.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -131,7 +132,7 @@ export const CalibrationPanel: React.FC<CalibrationPanelProps> = ({ sessions }) 
               ] as const
             ).map((f) => (
               <div key={f.key}>
-                <label className="block text-[9px] font-mono uppercase text-[#6B6B6B] mb-1">
+                <label className="block text-[11px] font-mono uppercase text-lab-label mb-1 truncate">
                   {f.label}
                 </label>
                 <input
@@ -139,7 +140,7 @@ export const CalibrationPanel: React.FC<CalibrationPanelProps> = ({ sessions }) 
                   step={isTracking ? 1 : 0.05}
                   value={draftProfile[f.key]}
                   onChange={(e) => handleFieldChange(f.key, e.target.value)}
-                  className="w-full bg-[#14161B] border border-[#333333] focus:border-[#22D3EE] rounded px-2 py-1.5 text-xs font-mono text-white outline-none"
+                  className="w-full bg-console-well border border-lab-bevel focus:border-console-cyan rounded-md px-2.5 py-1.5 text-xs font-mono tabular-nums text-lab-peak outline-none console-focus"
                 />
               </div>
             ))}
@@ -147,65 +148,68 @@ export const CalibrationPanel: React.FC<CalibrationPanelProps> = ({ sessions }) 
         </div>
 
         {/* Tier Ladder Preview Strip + Copy Snippet */}
-        <div className="p-3 rounded bg-[#14161B] border border-[#22252D] space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
-            <span className="text-[#9FA4AE] uppercase">
+        <InstrumentPanel variant="recess" className="p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+            <span className="text-lab-label uppercase tracking-wider">
               Tier Ladder ({isTracking ? 'Adj. On-Target %' : 'Effective Hits/Sec'})
             </span>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<RotateCcw className="w-3 h-3" />}
                 onClick={() => setDraftProfile(baseProfile)}
-                className="inline-flex items-center gap-1 text-[#9FA4AE] hover:text-white cursor-pointer"
               >
-                <RotateCcw className="w-3 h-3" /> Reset
-              </button>
-              <button
-                type="button"
+                Reset
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Copy className="w-3 h-3 text-console-cyan" />}
                 onClick={handleCopySnippet}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0B0B0B] border border-[#333333] hover:border-[#22D3EE] text-[#22D3EE] cursor-pointer"
               >
-                <Copy className="w-3 h-3" />
                 {copied ? 'Copied!' : 'Copy Config Snippet'}
-              </button>
+              </Button>
             </div>
           </div>
-          <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 text-center text-[10px] font-mono">
+
+          <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 text-center text-[11px] font-mono">
             {previewBands.map((b) => (
-              <div key={b.tier} className="p-2 rounded bg-[#0B0B0B] border border-[#262932]">
-                <div className="text-[#6B6B6B] uppercase">{b.tier}</div>
-                <div className="text-white font-bold mt-0.5">
+              <div key={b.tier} className="p-2.5 rounded-md bg-lab-void border border-lab-rule">
+                <div className="text-lab-label uppercase">{b.tier}</div>
+                <div className="text-lab-peak font-bold tabular-nums mt-0.5">
                   {b.thresholdValue}
                   {b.unit === '%' ? '%' : '/s'}
                 </div>
-                <div className="text-[9px] text-[#22D3EE]">{b.ratingValue} pts</div>
+                <div className="text-[11px] text-console-cyan tabular-nums">{b.ratingValue} pts</div>
               </div>
             ))}
           </div>
-          <code className="block text-[10px] font-mono text-[#9FA4AE] bg-[#0B0B0B] px-2.5 py-1.5 rounded border border-[#22252D] overflow-x-auto">
+
+          <code className="block text-[11px] font-mono text-lab-label bg-lab-void px-3 py-2 rounded-md border border-lab-rule overflow-x-auto">
             {snippetText}
           </code>
-        </div>
+        </InstrumentPanel>
 
         {/* Recorded Sessions Recomputed Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs font-mono border-collapse">
             <thead>
-              <tr className="border-b border-[#22252D] text-[#6B6B6B] uppercase text-[10px]">
-                <th className="py-2 pr-3">Date</th>
-                <th className="py-2 pr-3">Config</th>
-                <th className="py-2 pr-3">Raw Score</th>
-                <th className="py-2 pr-3">Rate / Align</th>
-                <th className="py-2 pr-3">Diff Mult</th>
-                <th className="py-2 pr-3">Eff. Metric</th>
-                <th className="py-2 pr-3">Current Rating</th>
-                <th className="py-2 pr-3 text-[#22D3EE]">Preview Rating</th>
+              <tr className="border-b border-lab-rule text-lab-label uppercase text-[11px]">
+                <th className="py-2.5 pr-3">Date</th>
+                <th className="py-2.5 pr-3">Config</th>
+                <th className="py-2.5 pr-3">Raw Score</th>
+                <th className="py-2.5 pr-3">Rate / Align</th>
+                <th className="py-2.5 pr-3">Diff Mult</th>
+                <th className="py-2.5 pr-3">Eff. Metric</th>
+                <th className="py-2.5 pr-3">Current Rating</th>
+                <th className="py-2.5 pr-3 text-console-cyan">Preview Rating</th>
               </tr>
             </thead>
             <tbody>
               {modeSessions.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-6 text-center text-[#6B6B6B]">
+                  <td colSpan={8} className="py-6 text-center text-lab-label">
                     No stored sessions found for {selectedMode}.
                   </td>
                 </tr>
@@ -214,30 +218,34 @@ export const CalibrationPanel: React.FC<CalibrationPanelProps> = ({ sessions }) 
                   const cur = computeRatingFromSession(s);
                   const prev = computeRatingFromSession(s, draftProfile);
                   return (
-                    <tr key={s.id} className="border-b border-[#191C23] text-[#D9D9D9]">
-                      <td className="py-2 pr-3 whitespace-nowrap">
+                    <tr key={s.id} className="border-b border-lab-rule/60 text-lab-ink">
+                      <td className="py-2.5 pr-3 whitespace-nowrap text-lab-label">
                         {new Date(s.createdAt).toLocaleDateString()}
                       </td>
-                      <td className="py-2 pr-3 whitespace-nowrap">
-                        {s.config.duration}s • {cur.breakdown.targetDiameterMm}mm • {cur.breakdown.difficultyPreset}
+                      <td className="py-2.5 pr-3 whitespace-nowrap tabular-nums">
+                        {s.config.duration}s &bull; {cur.breakdown.targetDiameterMm}mm &bull;{' '}
+                        {cur.breakdown.difficultyPreset}
                       </td>
-                      <td className="py-2 pr-3">
-                        {s.score.toLocaleString()} (v{s.scoringVersion ?? 1})
+                      <td className="py-2.5 pr-3 tabular-nums">
+                        {s.score.toLocaleString()}{' '}
+                        <BracketChip tone="neutral">v{s.scoringVersion ?? 1}</BracketChip>
                       </td>
-                      <td className="py-2 pr-3">
+                      <td className="py-2.5 pr-3 tabular-nums">
                         {cur.breakdown.method === 'tracking_alignment'
                           ? `${cur.breakdown.observedValue.toFixed(1)}%`
                           : `${cur.breakdown.observedValue.toFixed(2)}/s (${cur.breakdown.accuracyPct.toFixed(1)}%)`}
                       </td>
-                      <td className="py-2 pr-3">{cur.breakdown.difficultyMultiplier.toFixed(2)}x</td>
-                      <td className="py-2 pr-3 font-semibold text-white">
+                      <td className="py-2.5 pr-3 tabular-nums">
+                        {cur.breakdown.difficultyMultiplier.toFixed(2)}x
+                      </td>
+                      <td className="py-2.5 pr-3 font-semibold text-lab-peak tabular-nums">
                         {cur.breakdown.adjustedValue.toFixed(2)}
                         {cur.breakdown.method === 'tracking_alignment' ? '%' : '/s'}
                       </td>
-                      <td className="py-2 pr-3">
+                      <td className="py-2.5 pr-3 tabular-nums">
                         {cur.rating}/100 ({cur.tier})
                       </td>
-                      <td className="py-2 pr-3 font-bold text-[#22D3EE]">
+                      <td className="py-2.5 pr-3 font-bold text-console-cyan tabular-nums">
                         {prev.rating}/100 ({prev.tier})
                       </td>
                     </tr>
@@ -247,7 +255,7 @@ export const CalibrationPanel: React.FC<CalibrationPanelProps> = ({ sessions }) 
             </tbody>
           </table>
         </div>
-      </Card>
+      </InstrumentPanel>
     </div>
   );
 };

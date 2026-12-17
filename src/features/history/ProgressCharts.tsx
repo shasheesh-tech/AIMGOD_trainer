@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BaselineMetricKey,
   BaselineTrendPoint,
@@ -34,24 +34,26 @@ export const BaselineTrendChartSvg: React.FC<BaselineTrendChartSvgProps> = ({
   metric,
   baseline,
 }) => {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
   const validPts = points
     .map((pt) => ({ pt, val: pickMetricValue(pt, metric) }))
     .filter((item): item is { pt: BaselineTrendPoint; val: number } => item.val !== null);
 
   if (validPts.length < 2) {
     return (
-      <div className="h-44 flex items-center justify-center text-xs font-mono text-[#6B6B6B] border border-dashed border-[#262932] rounded bg-[#07080B]">
+      <div className="h-44 flex items-center justify-center text-xs font-mono text-lab-label border border-dashed border-lab-bevel rounded-md bg-console-well px-4 text-center">
         Complete at least 2 comparable non-interrupted runs for this config to plot a trend line.
       </div>
     );
   }
 
-  const width = 560;
-  const height = 188;
-  const padL = 46;
-  const padR = 16;
+  const width = 620;
+  const height = 204;
+  const padL = 50;
+  const padR = 18;
   const padT = 18;
-  const padB = 26;
+  const padB = 28;
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
 
@@ -79,109 +81,175 @@ export const BaselineTrendChartSvg: React.FC<BaselineTrendChartSvgProps> = ({
     return Math.round(v).toLocaleString();
   };
 
+  const formatPrecise = (v: number) => {
+    if (metric === 'hitsPerSec') return `${v.toFixed(2)} /s`;
+    if (metric === 'accuracy') return `${v.toFixed(1)}%`;
+    if (metric === 'medianTtkMs') return `${Math.round(v)} ms`;
+    return Math.round(v).toLocaleString();
+  };
+
   const q1Y = baseline.q1 !== null ? toY(baseline.q1) : null;
   const q3Y = baseline.q3 !== null ? toY(baseline.q3) : null;
   const medY = baseline.median !== null ? toY(baseline.median) : null;
+  const activeItem = hoveredIdx !== null ? validPts[hoveredIdx] ?? null : null;
 
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className="w-full h-48 select-none"
-      role="img"
-      aria-label="Rolling baseline trend chart"
-    >
-      <title>Comparable session trajectory with median and IQR confidence band</title>
+    <div className="space-y-2">
+      <div className="flex items-center justify-between text-[11px] font-mono text-lab-label min-h-[18px]">
+        <span>
+          {activeItem ? (
+            <span className="text-lab-peak">
+              {new Date(activeItem.pt.createdAt).toLocaleString(undefined, {
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}{' '}
+              &bull;{' '}
+              <span className="text-console-cyan font-semibold tabular-nums">
+                {formatPrecise(activeItem.val)}
+              </span>
+              {activeItem.pt.isPb ? ' • Personal Best' : ''}
+            </span>
+          ) : (
+            'Hover or focus any session node to inspect run output'
+          )}
+        </span>
+        <div className="hidden sm:flex items-center gap-3 text-[11px] font-mono text-lab-label">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2 rounded-xs bg-console-cyan/25 border border-console-cyan/40" />
+            IQR Band
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 border-t border-dashed border-lab-label" />
+            Median
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-console-cyan" />
+            PB
+          </span>
+        </div>
+      </div>
 
-      {/* Horizontal reference grid */}
-      {[0, 0.5, 1].map((frac) => {
-        const val = minY + spanY * frac;
-        const y = toY(val);
-        return (
-          <g key={frac}>
-            <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="#1D2028" strokeWidth={1} />
-            <text
-              x={padL - 6}
-              y={y + 3}
-              textAnchor="end"
-              fill="#6B6B6B"
-              fontSize={9}
-              fontFamily="monospace"
-            >
-              {formatY(val)}
-            </text>
-          </g>
-        );
-      })}
-
-      {/* Shaded IQR band (25th - 75th percentile) */}
-      {q1Y !== null && q3Y !== null && (
-        <rect
-          x={padL}
-          y={Math.min(q1Y, q3Y)}
-          width={plotW}
-          height={Math.max(2, Math.abs(q1Y - q3Y))}
-          fill="#22D3EE"
-          fillOpacity={0.07}
-        />
-      )}
-
-      {/* Rolling Median Baseline */}
-      {medY !== null && (
-        <line
-          x1={padL}
-          y1={medY}
-          x2={width - padR}
-          y2={medY}
-          stroke="#6B6B6B"
-          strokeWidth={1.1}
-          strokeDasharray="4 4"
-        />
-      )}
-
-      {/* Trajectory Line */}
-      <polyline
-        fill="none"
-        stroke="#D9D9D9"
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={polylinePts}
-      />
-
-      {/* Data points */}
-      {validPts.map((item, i) => {
-        const cx = toX(i);
-        const cy = toY(item.val);
-        const isLast = i === validPts.length - 1;
-        const dateLabel = new Date(item.pt.createdAt).toLocaleDateString();
-        return (
-          <g key={item.pt.sessionId}>
-            <circle
-              cx={cx}
-              cy={cy}
-              r={item.pt.isPb || isLast ? 4 : 2.8}
-              fill={item.pt.isPb ? '#22D3EE' : isLast ? '#FFFFFF' : '#D9D9D9'}
-              stroke="#0B0B0B"
-              strokeWidth={1.2}
-            >
-              <title>{`${dateLabel}: ${formatY(item.val)}${item.pt.isPb ? ' (PB)' : ''}`}</title>
-            </circle>
-            {(i === 0 || i === validPts.length - 1) && (
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-full h-52 select-none"
+        role="img"
+        aria-label="Rolling baseline trend chart"
+      >
+        {/* Horizontal reference grid */}
+        {[0, 0.5, 1].map((frac) => {
+          const val = minY + spanY * frac;
+          const y = toY(val);
+          return (
+            <g key={frac}>
+              <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="#262626" strokeWidth={1} />
               <text
-                x={cx}
-                y={height - 6}
-                textAnchor={i === 0 ? 'start' : 'end'}
-                fill="#6B6B6B"
-                fontSize={8.5}
+                x={padL - 8}
+                y={y + 3.5}
+                textAnchor="end"
+                fill="#A3A3A3"
+                fontSize={10}
                 fontFamily="monospace"
               >
-                {dateLabel}
+                {formatY(val)}
               </text>
-            )}
-          </g>
-        );
-      })}
-    </svg>
+            </g>
+          );
+        })}
+
+        {/* Shaded IQR band (25th - 75th percentile) */}
+        {q1Y !== null && q3Y !== null && (
+          <rect
+            x={padL}
+            y={Math.min(q1Y, q3Y)}
+            width={plotW}
+            height={Math.max(2, Math.abs(q1Y - q3Y))}
+            fill="#00F0FF"
+            fillOpacity={0.08}
+          />
+        )}
+
+        {/* Rolling Median Baseline */}
+        {medY !== null && (
+          <line
+            x1={padL}
+            y1={medY}
+            x2={width - padR}
+            y2={medY}
+            stroke="#6B6B6B"
+            strokeWidth={1.2}
+            strokeDasharray="4 4"
+          />
+        )}
+
+        {/* Trajectory Line */}
+        <polyline
+          fill="none"
+          stroke="#D9D9D9"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={polylinePts}
+        />
+
+        {/* Interactive Data points */}
+        {validPts.map((item, i) => {
+          const cx = toX(i);
+          const cy = toY(item.val);
+          const isLast = i === validPts.length - 1;
+          const isHovered = hoveredIdx === i;
+          const dateLabel = new Date(item.pt.createdAt).toLocaleDateString();
+          return (
+            <g
+              key={item.pt.sessionId}
+              tabIndex={0}
+              role="button"
+              aria-label={`${dateLabel}: ${formatPrecise(item.val)}${item.pt.isPb ? ' (Personal Best)' : ''}`}
+              onMouseEnter={() => setHoveredIdx(i)}
+              onMouseLeave={() => setHoveredIdx(null)}
+              onFocus={() => setHoveredIdx(i)}
+              onBlur={() => setHoveredIdx(null)}
+              className="cursor-pointer focus:outline-none"
+            >
+              {/* Invisible generous hit target for easy hover */}
+              <circle cx={cx} cy={cy} r={12} fill="transparent" />
+              {isHovered && (
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={7.5}
+                  fill="none"
+                  stroke="#00F0FF"
+                  strokeWidth={1.5}
+                  strokeOpacity={0.85}
+                />
+              )}
+              <circle
+                cx={cx}
+                cy={cy}
+                r={isHovered ? 5 : item.pt.isPb || isLast ? 4.2 : 3}
+                fill={item.pt.isPb ? '#00F0FF' : isLast ? '#FFFFFF' : '#D9D9D9'}
+                stroke="#0B0B0B"
+                strokeWidth={1.4}
+              />
+              {(i === 0 || i === validPts.length - 1) && (
+                <text
+                  x={cx}
+                  y={height - 7}
+                  textAnchor={i === 0 ? 'start' : 'end'}
+                  fill="#A3A3A3"
+                  fontSize={9.5}
+                  fontFamily="monospace"
+                >
+                  {dateLabel}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
   );
 };
 
@@ -208,24 +276,26 @@ export const DisciplineSummaryBars: React.FC<DisciplineSummaryBarsProps> = ({ se
   const maxCount = Math.max(1, ...byCat.map((c) => c.count));
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       {byCat.map((c) => {
         const pct = Math.round((c.count / maxCount) * 100);
         return (
-          <div key={c.id} className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-mono">
-              <span className="text-[#D9D9D9] uppercase">{c.label}</span>
-              <span className="text-[#9FA4AE]">
-                {c.count} runs{' '}
+          <div key={c.id} className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-mono">
+              <span className="text-lab-ink uppercase font-semibold">{c.label}</span>
+              <span className="text-lab-label tabular-nums">
+                {c.count} {c.count === 1 ? 'run' : 'runs'}
                 {c.count > 0 && (
-                  <span className="text-[#22D3EE] ml-1.5">Peak {c.bestRating}/100</span>
+                  <span className="text-console-cyan ml-2 font-semibold">
+                    Peak {c.bestRating}/100
+                  </span>
                 )}
               </span>
             </div>
-            <div className="h-2 rounded bg-[#14161B] border border-[#22252D] overflow-hidden">
+            <div className="h-2.5 rounded-sm bg-console-well border border-lab-rule overflow-hidden">
               <div
                 style={{ width: `${c.count > 0 ? Math.max(6, pct) : 0}%` }}
-                className="h-full bg-[#22D3EE]/80 transition-all duration-300"
+                className="h-full bg-console-cyan/80 transition-all duration-300"
               />
             </div>
           </div>
