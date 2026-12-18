@@ -22,6 +22,7 @@ import { ArenaReadyScreen } from './features/arena/ArenaReadyScreen';
 import { ArenaScreen } from './features/arena/ArenaScreen';
 import { ResultsScreen } from './features/results/ResultsScreen';
 import { HistoryScreen } from './features/history/HistoryScreen';
+import { LeaderboardScreen } from './features/leaderboard/LeaderboardScreen';
 import { AuthPlaceholderScreen } from './features/auth/AuthPlaceholderScreen';
 import { DEFAULT_WEAPON_ID } from './engine/weapons';
 import { getModeDefinition } from './engine/modes';
@@ -815,6 +816,28 @@ export const App: React.FC = () => {
                 onStartNewSession={handleReturnDashboard}
               />
             </ProtectedRoute>
+          )}
+
+          {currentScreen === 'leaderboard' && (
+            <LeaderboardScreen
+              history={activeHistory}
+              userName={user.isLoggedIn ? user.username : 'Guest Operative'}
+              onPlayMode={(mode) => {
+                setActivePlaylist(null);
+                handleUpdateConfig({
+                  mode,
+                  isBenchmark: false,
+                  playlistId: undefined,
+                  seed: undefined,
+                });
+                setArenaSessionKey((k) => k + 1);
+                setCurrentScreen('arena_ready');
+              }}
+              onViewResults={(session) => {
+                setLastResult(session);
+                setCurrentScreen('results');
+              }}
+            />
           )}
 
           {currentScreen === 'auth' && (

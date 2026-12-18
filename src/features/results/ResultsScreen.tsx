@@ -46,6 +46,7 @@ import type { PlaylistStep, TrainingPlaylist } from '../../engine/playlists';
 import { MODE_SKILL_MATRIX } from '../../config/analyticsConfig';
 import { CoachBriefingPanel } from './CoachBriefingPanel';
 import { RunDiagnosticsSection } from './RunDiagnosticsSection';
+import { SessionReplayViewer } from './SessionReplayViewer';
 import {
   CoachServiceResponse,
   requestAiCoachBriefingOrChat,
@@ -61,7 +62,7 @@ import {
   TtkHistogramSvg,
 } from './ResultsCharts';
 
-type ResultsTabId = 'overview' | 'analysis' | 'progress' | 'coach';
+type ResultsTabId = 'overview' | 'analysis' | 'replay' | 'progress' | 'coach';
 
 interface ResultsScreenProps {
   result: SessionResult | null;
@@ -639,6 +640,12 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
         items={[
           { id: 'overview', label: 'Overview', icon: <BarChart3 className="w-3.5 h-3.5" /> },
           { id: 'analysis', label: 'Analysis', icon: <Crosshair className="w-3.5 h-3.5" /> },
+          {
+            id: 'replay',
+            label: 'Replay',
+            badge: result.telemetrySnapshot?.replay ? '2D' : undefined,
+            icon: <Play className="w-3.5 h-3.5" />,
+          },
           { id: 'progress', label: 'Progress', icon: <TrendingUp className="w-3.5 h-3.5" /> },
           { id: 'coach', label: 'AI Coach', badge: 'AIMY', icon: <Bot className="w-3.5 h-3.5" /> },
         ]}
@@ -1077,6 +1084,10 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
             onEnhanceBriefing={() => void handleEnhanceBriefing()}
           />
         </div>
+      )}
+
+      {activeTab === 'replay' && (
+        <SessionReplayViewer result={result} />
       )}
 
       {activeTab === 'progress' && (

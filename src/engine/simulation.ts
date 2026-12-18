@@ -2,7 +2,10 @@ import {
   CUSTOM_SIZE_DEFAULT_MM,
   DifficultyPreset,
   ModeMetrics,
+  ReplayShotEvent,
+  ReplayTargetSpan,
   SessionConfig,
+  SessionReplayData,
   SessionResult,
   SIZE_PRESETS,
 } from '../types';
@@ -1687,6 +1690,83 @@ export class AimSimulation {
           }))
         : undefined;
 
+    // Compact 2D Replay Timeline (~15-25KB bounded JSON, works in localStorage & Supabase extra_metrics)
+    const rawCursor = captured.cursorPacked;
+    const rawCount = Math.floor(rawCursor.length / 3);
+    const maxReplayCursor = 1200;
+    const stride = rawCount > maxReplayCursor ? Math.ceil(rawCount / maxReplayCursor) : 1;
+    const replayCursor: number[] = [];
+    let accDt = 0;
+    for (let i = 0; i < rawCount; i += 1) {
+      const dt = rawCursor[i * 3];
+      accDt += dt;
+      if (i % stride === 0 || i === rawCount - 1) {
+        replayCursor.push(
+          accDt,
+          Math.round((rawCursor[i * 3 + 1] / 10000) * 1000),
+          Math.round((rawCursor[i * 3 + 2] / 10000) * 1000)
+        );
+        accDt = 0;
+      }
+    }
+
+    const replayTargets: ReplayTargetSpan[] = captured.targets.slice(0, 220).map((t) => {
+      const pCount = t.pathNdc.length;
+      const pStride = pCount > 45 ? Math.ceil(pCount / 45) : 1;
+      const sampledPath: [number, number, number][] = [];
+      for (let i = 0; i < pCount; i += 1) {
+        if (i % pStride === 0 || i === pCount - 1) {
+          const [pt, px, py] = t.pathNdc[i];
+          sampledPath.push([Math.round(pt), Number(px.toFixed(3)), Number(py.toFixed(3))]);
+        }
+      }
+      return {
+        id: t.id,
+        sMs: Math.round(t.spawnTimeMs),
+        eMs: Math.round(t.endTimeMs ?? captured.activeDurationMs),
+        rNdc: Number(t.radiusNdc.toFixed(4)),
+        ...(t.variant === 'decoy' ? { decoy: true } : {}),
+        out: t.outcome,
+        path: sampledPath,
+      };
+    });
+
+    const replayShots: ReplayShotEvent[] = captured.shots.slice(0, 400).map((s) => {
+      let overflick: number | undefined;
+      if (s.prevAnchorNdc && s.targetCenterNdc) {
+        const mx = s.targetCenterNdc[0] - s.prevAnchorNdc[0];
+        const my = s.targetCenterNdc[1] - s.prevAnchorNdc[1];
+        const len = Math.hypot(mx, my);
+        if (len > 0.04) {
+          overflick = Number(
+            (((s.ndcX - s.targetCenterNdc[0]) * mx + (s.ndcY - s.targetCenterNdc[1]) * my) / len).toFixed(3)
+          );
+        }
+      }
+      return {
+        tMs: Math.round(s.tMs),
+        x: Number(s.ndcX.toFixed(3)),
+        y: Number(s.ndcY.toFixed(3)),
+        hit: s.hit,
+        ...(s.decoyHit ? { decoy: true } : {}),
+        ...(s.wrongSelection ? { wrong: true } : {}),
+        ...(overflick !== undefined ? { overflick } : {}),
+        ...(s.prevAnchorNdc
+          ? {
+              prevX: Number(s.prevAnchorNdc[0].toFixed(3)),
+              prevY: Number(s.prevAnchorNdc[1].toFixed(3)),
+            }
+          : {}),
+      };
+    });
+
+    const replayData: SessionReplayData = {
+      durationMs: Math.max(1000, Math.round(captured.activeDurationMs)),
+      cursor: replayCursor,
+      targets: replayTargets,
+      shots: replayShots,
+    };
+
     const modeMetrics: ModeMetrics = {
       peakStreak: telemetrySummary.peakStreak,
       maxComboMultiplier: telemetrySummary.maxComboMultiplier,
@@ -1750,6 +1830,7 @@ export class AimSimulation {
         shotPoints,
         trackingTrace,
         survivalEvents,
+        replay: replayData,
       },
     };
   }

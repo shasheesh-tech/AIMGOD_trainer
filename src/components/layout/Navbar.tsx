@@ -72,6 +72,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { screen: 'arena', label: 'Arena', icon: <Target className="w-4 h-4" /> },
     { screen: 'results', label: 'Results', icon: <Trophy className="w-4 h-4" /> },
     { screen: 'history', label: 'History', icon: <History className="w-4 h-4" /> },
+    { screen: 'leaderboard', label: 'Leaderboard', icon: <Award className="w-4 h-4" /> },
   ];
 
   return (
@@ -283,7 +284,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Mobile nav bar */}
-      <div className="md:hidden grid grid-cols-4 gap-1 py-2 border-t border-lab-rule bg-[#0B0B0B]/95 px-2">
+      <div className="md:hidden grid grid-cols-5 gap-1 py-1.5 border-t border-lab-rule bg-[#0B0B0B]/95 px-1.5">
         {navItems.map((item) => {
           const isActive =
             currentScreen === item.screen ||
@@ -293,7 +294,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               key={item.screen}
               type="button"
               onClick={() => onNavigate(item.screen)}
-              className={`group tactile-press flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-sm text-[11px] font-mono uppercase tracking-wide console-focus min-w-0 ${
+              className={`group tactile-press flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-sm text-[9.5px] font-mono uppercase tracking-tight console-focus min-w-0 ${
                 isActive
                   ? 'text-lab-peak bg-lab-chassis border border-lab-bevel font-semibold'
                   : 'text-lab-label'

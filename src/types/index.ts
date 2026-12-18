@@ -1,4 +1,4 @@
-export type Screen = 'dashboard' | 'arena_ready' | 'arena' | 'results' | 'history' | 'auth';
+export type Screen = 'dashboard' | 'arena_ready' | 'arena' | 'results' | 'history' | 'leaderboard' | 'auth';
 
 export type TrainingCategory =
   | 'flick'
@@ -299,6 +299,36 @@ export interface RatingBreakdown {
   theoreticalCeiling60s?: number;
 }
 
+export interface ReplayTargetSpan {
+  id: string;
+  sMs: number;
+  eMs: number;
+  rNdc: number;
+  decoy?: boolean;
+  out: 'hit' | 'expired' | 'escaped' | 'decoy_hit' | 'active_end';
+  path: [number, number, number][];
+}
+
+export interface ReplayShotEvent {
+  tMs: number;
+  x: number;
+  y: number;
+  hit: boolean;
+  decoy?: boolean;
+  wrong?: boolean;
+  overflick?: number;
+  prevX?: number;
+  prevY?: number;
+}
+
+export interface SessionReplayData {
+  durationMs: number;
+  /** Packed cursor tuples: [dtMs, Math.round(xNdc*1000), Math.round(yNdc*1000)] */
+  cursor: number[];
+  targets: ReplayTargetSpan[];
+  shots: ReplayShotEvent[];
+}
+
 export interface SessionResult {
   id: string;
   clientSubmissionId?: string;
@@ -324,11 +354,12 @@ export interface SessionResult {
   telemetrySummary?: TelemetrySessionSummary;
   computedMetrics?: ComputedMetricsSummary;
   telemetryMeta?: CapturedTelemetrySummaryMeta;
-  /** Compact serialized telemetry snapshot kept for local Results Analysis charts */
+  /** Compact serialized telemetry snapshot kept for local Results Analysis charts & Replay */
   telemetrySnapshot?: {
     shotPoints: { x: number; y: number; hit: boolean; offsetPct?: number; ttkMs?: number; overflick?: number }[];
     trackingTrace?: { tSec: number; aligned: boolean; errorNdc: number }[];
     survivalEvents?: { tSec: number; kind: 'escape' | 'hit' }[];
+    replay?: SessionReplayData;
   };
   syncStatus?: 'synced' | 'guest_local' | 'pending_retry';
 }
