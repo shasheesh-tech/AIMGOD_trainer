@@ -160,7 +160,7 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({
               onClick={finishImmediately}
               className="inline-flex items-center justify-center px-6 py-2.5 rounded bg-[#BEC7D7] text-[#181C22] font-display font-bold text-xs uppercase tracking-wider hover:bg-[#E4E2E3] transition-all cursor-pointer"
             >
-              Continue to Dashboard
+              Continue to Sign In
             </button>
           </div>
         </div>

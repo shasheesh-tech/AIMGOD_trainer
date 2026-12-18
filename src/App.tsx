@@ -10,8 +10,10 @@ import {
   TrainingSummary,
   CUSTOM_SIZE_DEFAULT_MM,
   DEFAULT_CROSSHAIR,
+  DEFAULT_CROSSHAIR_SIZE_PX,
+  CrosshairSize,
 } from './types';
-import { Navbar } from './components/layout/Navbar';
+import { Navbar, NavbarPlayerSummary } from './components/layout/Navbar';
 import { Shell } from './components/layout/Shell';
 import { IntroOverlay } from './components/intro/IntroOverlay';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
@@ -23,6 +25,9 @@ import { HistoryScreen } from './features/history/HistoryScreen';
 import { AuthPlaceholderScreen } from './features/auth/AuthPlaceholderScreen';
 import { DEFAULT_WEAPON_ID } from './engine/weapons';
 import { getModeDefinition } from './engine/modes';
+import { computeSkillProfile } from './engine/rating/skillProfile';
+import { computeRatingFromSession } from './engine/rating/thresholds';
+import { clampCrosshairSizePx } from './utils/crosshair';
 import type { PlaylistStep, TrainingPlaylist } from './engine/playlists';
 import { authService, AuthViewMode } from './services/authService';
 import {
@@ -39,7 +44,25 @@ const ArenaPreviewStage = lazy(() => import('./features/arena/ArenaPreviewStage'
 
 const GUEST_STORAGE_KEY = 'aimgod_trainer_guest_sessions_v2';
 const INTRO_SEEN_SESSION_KEY = 'aimgod_intro_seen_v1';
+const GUEST_ENTERED_SESSION_KEY = 'aimgod_guest_entered_v1';
+const CROSSHAIR_SIZE_STORAGE_KEY = 'aimgod_crosshair_size_v1';
 const HISTORY_PAGE_SIZE = 15;
+
+function loadSavedCrosshairSize(): { crosshairSize: CrosshairSize; crosshairSizePx: number } {
+  try {
+    const raw = localStorage.getItem(CROSSHAIR_SIZE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { crosshairSize?: CrosshairSize; crosshairSizePx?: number };
+      return {
+        crosshairSize: parsed.crosshairSize ?? 'medium',
+        crosshairSizePx: clampCrosshairSizePx(parsed.crosshairSizePx ?? DEFAULT_CROSSHAIR_SIZE_PX),
+      };
+    }
+  } catch {
+    // ignore parse errors
+  }
+  return { crosshairSize: 'medium', crosshairSizePx: DEFAULT_CROSSHAIR_SIZE_PX };
+}
 
 function loadGuestHistory(): SessionResult[] {
   try {
@@ -108,21 +131,42 @@ export const App: React.FC = () => {
     setIntroActive(false);
   }, []);
 
-  const [currentScreen, setCurrentScreen] = useState<Screen>('dashboard');
+  const [guestEntered, setGuestEntered] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(GUEST_ENTERED_SESSION_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const [currentScreen, setCurrentScreen] = useState<Screen>(() => {
+    try {
+      return sessionStorage.getItem(GUEST_ENTERED_SESSION_KEY) === 'true'
+        ? 'dashboard'
+        : 'auth';
+    } catch {
+      return 'auth';
+    }
+  });
   // Increment key to fully remount ArenaScreen (reset all state) on each new session
   const [arenaSessionKey, setArenaSessionKey] = useState<number>(1);
 
-  // Default Session Configuration — includes customSizeMm & crosshair
-  const [sessionConfig, setSessionConfig] = useState<SessionConfig>({
-    mode: 'gridshot',
-    duration: 30,
-    targetShape: 'sphere',
-    targetSize: 'medium',
-    customSizeMm: CUSTOM_SIZE_DEFAULT_MM,
-    arenaTheme: 'cyber_dark',
-    crosshair: DEFAULT_CROSSHAIR,
-    weapon: DEFAULT_WEAPON_ID,
-    difficulty: 'standard',
+  // Default Session Configuration — includes customSizeMm, crosshair, and crosshairSize
+  const [sessionConfig, setSessionConfig] = useState<SessionConfig>(() => {
+    const savedCrosshairSize = loadSavedCrosshairSize();
+    return {
+      mode: 'gridshot',
+      duration: 30,
+      targetShape: 'sphere',
+      targetSize: 'medium',
+      customSizeMm: CUSTOM_SIZE_DEFAULT_MM,
+      arenaTheme: 'cyber_dark',
+      crosshair: DEFAULT_CROSSHAIR,
+      crosshairSize: savedCrosshairSize.crosshairSize,
+      crosshairSizePx: savedCrosshairSize.crosshairSizePx,
+      weapon: DEFAULT_WEAPON_ID,
+      difficulty: 'standard',
+    };
   });
 
   const [activePlaylist, setActivePlaylist] = useState<{
@@ -241,10 +285,22 @@ export const App: React.FC = () => {
       if (isRecovery) {
         setAuthInitialView('update_password');
         setCurrentScreen('auth');
-      }
-      if (profile) {
+      } else if (profile) {
         setUser(profile);
+        setCurrentScreen('dashboard');
         void loadAuthenticatedAccountData(profile);
+      } else {
+        setCurrentScreen((prev) => {
+          try {
+            return sessionStorage.getItem(GUEST_ENTERED_SESSION_KEY) === 'true'
+              ? prev === 'auth'
+                ? 'dashboard'
+                : prev
+              : 'auth';
+          } catch {
+            return 'auth';
+          }
+        });
       }
       setIsAuthInitializing(false);
     });
@@ -277,6 +333,19 @@ export const App: React.FC = () => {
   const handleUpdateConfig = (partial: Partial<SessionConfig>) => {
     setSessionConfig((prev) => {
       const next = { ...prev, ...partial };
+      if (partial.crosshairSize !== undefined || partial.crosshairSizePx !== undefined) {
+        try {
+          localStorage.setItem(
+            CROSSHAIR_SIZE_STORAGE_KEY,
+            JSON.stringify({
+              crosshairSize: next.crosshairSize ?? 'medium',
+              crosshairSizePx: next.crosshairSizePx ?? DEFAULT_CROSSHAIR_SIZE_PX,
+            })
+          );
+        } catch {
+          // ignore storage errors
+        }
+      }
       if (user.isLoggedIn && user.authMode === 'supabase') {
         if (settingsSaveTimerRef.current !== null) {
           window.clearTimeout(settingsSaveTimerRef.current);
@@ -436,6 +505,12 @@ export const App: React.FC = () => {
   const handleToggleAuth = async () => {
     if (user.isLoggedIn) {
       const guest = await authService.signOut();
+      try {
+        sessionStorage.removeItem(GUEST_ENTERED_SESSION_KEY);
+      } catch {
+        // ignore storage errors
+      }
+      setGuestEntered(false);
       setUser(guest);
       clearAuthenticatedAccountData();
       setLastResult(null);
@@ -453,7 +528,25 @@ export const App: React.FC = () => {
     setCurrentScreen('dashboard');
     if (u.authMode === 'supabase') {
       void loadAuthenticatedAccountData(u);
+    } else {
+      try {
+        sessionStorage.setItem(GUEST_ENTERED_SESSION_KEY, 'true');
+      } catch {
+        // ignore storage errors
+      }
+      setGuestEntered(true);
     }
+  };
+
+  const handleContinueAsGuest = () => {
+    try {
+      sessionStorage.setItem(GUEST_ENTERED_SESSION_KEY, 'true');
+    } catch {
+      // ignore storage errors
+    }
+    setGuestEntered(true);
+    setActivePlaylist(null);
+    setCurrentScreen('dashboard');
   };
 
   const handleChangeHistoryCategoryFilter = (nextCat: TrainingCategory | 'all') => {
@@ -511,12 +604,53 @@ export const App: React.FC = () => {
    * In either case, gameplay only begins when "Start Session" is pressed.
    */
   const handleNavigate = (screen: Screen) => {
+    if (!isCloudAuthenticated && !guestEntered && screen !== 'auth') {
+      setAuthInitialView('login');
+      setCurrentScreen('auth');
+      return;
+    }
     if (screen === 'arena') {
       setCurrentScreen('arena_ready');
     } else {
       setCurrentScreen(screen);
     }
   };
+
+  const navbarPlayerSummary = useMemo<NavbarPlayerSummary>(() => {
+    const validRuns = activeHistory.filter((s) => !s.interrupted);
+    const totalCount = isCloudAuthenticated
+      ? Math.max(cloudTotalCount, validRuns.length)
+      : validRuns.length;
+
+    if (validRuns.length === 0) {
+      return { rankLabel: 'Unranked', ratingValue: null, sessionCount: 0 };
+    }
+
+    const profile = computeSkillProfile(validRuns);
+    if (profile.hasEnoughDataForOverall && profile.overallRating !== null) {
+      return {
+        rankLabel: `${profile.overallTier} (${profile.overallRating})`,
+        ratingValue: profile.overallRating,
+        sessionCount: totalCount,
+      };
+    }
+
+    let bestRating = 0;
+    let bestTier = 'Calibrating';
+    for (const run of validRuns.slice(0, 20)) {
+      const breakdown = computeRatingFromSession(run);
+      if (breakdown.rating > bestRating) {
+        bestRating = breakdown.rating;
+        bestTier = breakdown.tier;
+      }
+    }
+
+    return {
+      rankLabel: bestRating > 0 ? `${bestTier} (${bestRating})` : 'Calibrating',
+      ratingValue: bestRating > 0 ? bestRating : null,
+      sessionCount: totalCount,
+    };
+  }, [activeHistory, cloudTotalCount, isCloudAuthenticated]);
 
   const bestScoresByMode = useMemo(() => {
     const map: Partial<Record<ShootingMode, number>> = {};
@@ -558,9 +692,10 @@ export const App: React.FC = () => {
           onNavigate={handleNavigate}
           user={user}
           onToggleAuth={handleToggleAuth}
+          playerSummary={navbarPlayerSummary}
         />
 
-        <Shell screen={currentScreen}>
+        <Shell screen={currentScreen} backgroundActive={dashboardRevealed}>
           {currentScreen === 'dashboard' && (
             <DashboardScreen
               config={sessionConfig}
@@ -689,7 +824,7 @@ export const App: React.FC = () => {
               onLoginSuccess={handleLoginSuccess}
               onProfileUpdated={(updated) => setUser(updated)}
               onSignOut={handleToggleAuth}
-              onContinueGuest={handleReturnDashboard}
+              onContinueGuest={handleContinueAsGuest}
             />
           )}
         </Shell>

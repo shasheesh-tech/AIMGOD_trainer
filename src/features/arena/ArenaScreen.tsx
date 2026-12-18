@@ -10,7 +10,7 @@ import {
 } from '../../types';
 import { ArenaScene } from './ArenaScene';
 import { ArenaHUD } from './ArenaHUD';
-import { getCrosshairCursorCss } from '../../utils/crosshair';
+import { getCrosshairCursorCss, getEffectiveCrosshairSizePx } from '../../utils/crosshair';
 import {
   AimSimulation,
   EngineTarget,
@@ -319,7 +319,15 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
 
       <div
         className="w-full h-full"
-        style={{ cursor: isPaused ? 'default' : getCrosshairCursorCss(config.crosshair) }}
+        style={{
+          cursor: isPaused
+            ? 'default'
+            : getCrosshairCursorCss(
+                config.crosshair,
+                getEffectiveCrosshairSizePx(config),
+                config.customCrosshairUrl
+              ),
+        }}
       >
         <Canvas camera={CANVAS_CAMERA} gl={CANVAS_GL} dpr={CANVAS_DPR}>
           <ArenaScene

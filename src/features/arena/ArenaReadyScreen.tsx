@@ -21,7 +21,11 @@ import { InstrumentPanel } from '../../components/ui/InstrumentPanel';
 import { SectionHeader } from '../../components/ui/SectionHeader';
 import { BracketChip } from '../../components/ui/BracketChip';
 import { InteractiveParticleObject } from '../../components/three/InteractiveParticleObject';
-import { CrosshairPreview, getCrosshairLabel } from '../../utils/crosshair';
+import {
+  CrosshairPreview,
+  getCrosshairLabel,
+  getEffectiveCrosshairSizePx,
+} from '../../utils/crosshair';
 import { getCategoryDefinition, getModeDefinition } from '../../engine/modes';
 import { getWeaponDefinition } from '../../engine/weapons';
 import { getArenaThemeDefinition } from '../../engine/arenas';
@@ -238,11 +242,16 @@ export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
                   <Crosshair className="w-3.5 h-3.5" /> Crosshair
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-sm console-well flex items-center justify-center shrink-0">
-                    <CrosshairPreview style={config.crosshair ?? 'plus'} size={22} active />
+                  <div className="w-8 h-8 rounded-sm console-well flex items-center justify-center shrink-0 overflow-hidden">
+                    <CrosshairPreview
+                      style={config.crosshair ?? 'plus'}
+                      size={Math.max(12, Math.min(30, Math.round(getEffectiveCrosshairSizePx(config) * 0.65)))}
+                      active
+                      customUrl={config.customCrosshairUrl}
+                    />
                   </div>
                   <span className="text-xs font-mono font-semibold uppercase text-lab-peak">
-                    {getCrosshairLabel(config.crosshair ?? 'plus')}
+                    {getCrosshairLabel(config.crosshair ?? 'plus')} ({getEffectiveCrosshairSizePx(config)}px)
                   </span>
                 </div>
               </div>

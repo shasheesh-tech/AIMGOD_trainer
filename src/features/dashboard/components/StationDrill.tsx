@@ -243,7 +243,6 @@ export const StationDrill: React.FC<StationDrillProps> = ({
         >
           {TRAINING_CATEGORIES.map((cat) => {
             const isCatActive = selectedCategory === cat.id;
-            const hasSelectedMode = activeModeDef.category === cat.id;
             const modeCount = getModesByCategory(cat.id).length;
 
             return (
@@ -282,10 +281,10 @@ export const StationDrill: React.FC<StationDrillProps> = ({
                     </div>
                   </div>
                 </div>
-                {hasSelectedMode && (
+                {isCatActive && (
                   <span
                     className="w-2 h-2 rounded-full bg-console-cyan shrink-0 shadow-[0_0_8px_rgba(0,240,255,0.85)]"
-                    title="Active drill discipline"
+                    title="Active category"
                   />
                 )}
               </button>

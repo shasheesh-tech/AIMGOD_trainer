@@ -1,38 +1,83 @@
 import React from 'react';
 import type { Screen } from '../../types';
-import {
-  BackgroundIntensity,
-  SpaceParticleBackground,
-} from '../three/SpaceParticleBackground';
+import { AcidSquares } from '../background/AcidSquares';
+
+export type BackgroundIntensity = 'medium' | 'low';
 
 interface ShellProps {
   children: React.ReactNode;
   screen?: Screen;
+  backgroundActive?: boolean;
 }
 
 /**
  * Global Lab Viewport Shell:
- * - Mounts background at per-page intensity (dashboard/auth=medium, briefing/results/history=low).
- * - Unmounts background completely during active 3D gameplay ('arena') so zero GPU/CPU budget is shared.
- * - Includes center content-protection vignette so foreground typography stays AA legible.
+ * - Renders the interactive AcidSquares WebGL2 surface consistently across Dashboard, Auth, Briefing, Results, and History.
+ * - Unmounts cleanly during active 3D gameplay ('arena') so zero GPU/CPU budget is shared with the shooting arena.
  */
-export const Shell: React.FC<ShellProps> = ({ children, screen = 'dashboard' }) => {
+export const Shell: React.FC<ShellProps> = ({
+  children,
+  screen = 'dashboard',
+  backgroundActive = true,
+}) => {
   const isGameplay = screen === 'arena';
   const bgIntensity: BackgroundIntensity =
     screen === 'dashboard' || screen === 'auth' ? 'medium' : 'low';
+  const isFocusScreen = bgIntensity === 'low';
 
   return (
     <div className="relative min-h-[calc(100vh-4rem)] flex flex-col justify-between overflow-x-clip">
-      {/* Unmounted cleanly during 3D Arena gameplay */}
-      {!isGameplay && (
-        <>
-          <SpaceParticleBackground intensity={bgIntensity} />
-          {/* Light readability vignette letting glowing cyan/emerald waves shine cleanly */}
+      {/* Global AcidSquares interactive background (unmounted during 3D Arena gameplay) */}
+      {!isGameplay && backgroundActive && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#060709]"
+        >
+          <AcidSquares
+            color="#121519"
+            accentColor="#00f0ff"
+            secondaryColor="#525d69"
+            tileSize={1}
+            gap={0.12}
+            roundness={0.25}
+            softness={0.5}
+            bulge={0.32}
+            rotation={35}
+            gloss={0.78}
+            waves={1}
+            waveScale={1}
+            speed={0.6}
+            shape="square"
+            pulse={1}
+            pulseSpeed={0.45}
+            pulseSpacing={1}
+            pulseWidth={1}
+            pulseOrigin="center"
+            lighting="split"
+            brightness={isFocusScreen ? 0.98 : 1.14}
+            tilt={0.7}
+            zoom={1}
+            depth={11}
+            grain={0.1}
+            fade={0.08}
+            opacity={isFocusScreen ? 0.9 : 1}
+            intro={true}
+            mouseInteraction={true}
+            hoverEffect="press"
+            mouseStrength={1}
+            mouseRadius={0.35}
+            pulseOnClick={true}
+            detail="medium"
+            dpr={1.5}
+            data-testid="lab-background-canvas"
+            data-intensity={bgIntensity}
+          />
+          {/* Subtle readability vignette keeping dark grey/cyan squares clear while preserving UI legibility */}
           <div
             aria-hidden="true"
-            className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(ellipse_at_50%_42%,rgba(11,11,11,0.10)_0%,rgba(11,11,11,0.22)_58%,rgba(6,6,6,0.44)_100%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_42%,rgba(6,7,9,0.06)_0%,rgba(6,7,9,0.20)_60%,rgba(3,4,6,0.46)_100%)]"
           />
-        </>
+        </div>
       )}
 
       {/* Main Content Area aligned with unified PageFrame / Navbar gutters */}

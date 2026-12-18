@@ -45,6 +45,11 @@ import {
 import type { PlaylistStep, TrainingPlaylist } from '../../engine/playlists';
 import { MODE_SKILL_MATRIX } from '../../config/analyticsConfig';
 import { CoachBriefingPanel } from './CoachBriefingPanel';
+import { RunDiagnosticsSection } from './RunDiagnosticsSection';
+import {
+  CoachServiceResponse,
+  requestAiCoachBriefingOrChat,
+} from '../../services/coachService';
 import {
   ArenaHeatmapScatter,
   ModeRatingGauge,
@@ -136,9 +141,14 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<ResultsTabId>('overview');
   const [includeOtherConfigs, setIncludeOtherConfigs] = useState(false);
+  const [enhancedState, setEnhancedState] = useState<CoachServiceResponse | null>(null);
+  const [isEnhancing, setIsEnhancing] = useState(false);
+  const [restingBanner, setRestingBanner] = useState<string | null>(null);
 
   useEffect(() => {
     setActiveTab('overview');
+    setEnhancedState(null);
+    setRestingBanner(null);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
@@ -259,6 +269,28 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
   const baseline30d = computeRollingBaseline(normalizedHistory, compKey, { window: '30d' });
   const prescription = buildPrescribedTrainingBlock(result, coachSummary, skillProfile);
   const modeWeights = MODE_SKILL_MATRIX[result.config.mode];
+
+  const handleEnhanceBriefing = async () => {
+    if (isEnhancing) return;
+    setIsEnhancing(true);
+    try {
+      const res = await requestAiCoachBriefingOrChat({
+        requestType: 'briefing',
+        result,
+        ratingBreakdown: breakdown,
+        coachSummary,
+        prescription,
+        skillProfile,
+        baseline30d,
+      });
+      setEnhancedState(res);
+      if (res.resting && res.restingMessage) {
+        setRestingBanner(res.restingMessage);
+      }
+    } finally {
+      setIsEnhancing(false);
+    }
+  };
 
   const kpiCards: {
     id: string;
@@ -608,7 +640,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
           { id: 'overview', label: 'Overview', icon: <BarChart3 className="w-3.5 h-3.5" /> },
           { id: 'analysis', label: 'Analysis', icon: <Crosshair className="w-3.5 h-3.5" /> },
           { id: 'progress', label: 'Progress', icon: <TrendingUp className="w-3.5 h-3.5" /> },
-          { id: 'coach', label: 'Coach', icon: <Bot className="w-3.5 h-3.5" /> },
+          { id: 'coach', label: 'AI Coach', badge: 'AIMY', icon: <Bot className="w-3.5 h-3.5" /> },
         ]}
       />
 
@@ -722,8 +754,9 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
       )}
 
       {activeTab === 'analysis' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {modeDef.isTracking ? (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {modeDef.isTracking ? (
             <>
               <div className="lg:col-span-7 space-y-4">
                 <ChartFrame
@@ -1032,6 +1065,17 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
               </div>
             </>
           )}
+          </div>
+
+          <RunDiagnosticsSection
+            result={result}
+            metricsVersionLabel={`v${result.metricsVersion ?? cm?.metricsVersion ?? 'Legacy'}`}
+            coachSummary={coachSummary}
+            enhancedState={enhancedState}
+            isEnhancing={isEnhancing}
+            restingBanner={restingBanner}
+            onEnhanceBriefing={() => void handleEnhanceBriefing()}
+          />
         </div>
       )}
 
@@ -1124,11 +1168,11 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
           ratingBreakdown={breakdown}
           skillProfile={skillProfile}
           baseline30d={baseline30d}
-          metricsVersionLabel={`v${result.metricsVersion ?? cm?.metricsVersion ?? 'Legacy'}`}
           coachSummary={coachSummary}
           prescription={prescription}
           onLaunchDrill={onLaunchDrill}
           onStartPrescribedBlock={onStartPrescribedBlock}
+          onOpenAnalysis={() => setActiveTab('analysis')}
         />
       )}
 

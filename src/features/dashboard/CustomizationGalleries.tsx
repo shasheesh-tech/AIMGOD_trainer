@@ -4,6 +4,10 @@ import { X, Check, Upload, RotateCcw, Sliders } from 'lucide-react';
 import { BracketChip } from '../../components/ui/BracketChip';
 import {
   ArenaTheme,
+  CROSSHAIR_SIZE_MAX_PX,
+  CROSSHAIR_SIZE_MIN_PX,
+  CROSSHAIR_SIZE_PRESETS,
+  CrosshairSize,
   CrosshairStyle,
   CUSTOM_SIZE_DEFAULT_MM,
   CUSTOM_SIZE_MAX_MM,
@@ -13,7 +17,11 @@ import {
   SIZE_PRESETS,
   TargetSize,
 } from '../../types';
-import { CROSSHAIR_OPTIONS, CrosshairPreview } from '../../utils/crosshair';
+import {
+  CROSSHAIR_OPTIONS,
+  CrosshairPreview,
+  getEffectiveCrosshairSizePx,
+} from '../../utils/crosshair';
 import {
   ARENA_THEMES,
   ArenaViewportPreview,
@@ -189,7 +197,13 @@ export const ArenaThemeGalleryModal: React.FC<{
                 heightClass="h-36"
               >
                 <div className="pointer-events-none -mt-3 absolute flex items-center justify-center">
-                  <CrosshairPreview style={config.crosshair} size={26} active interactive={false} />
+                  <CrosshairPreview
+                    style={config.crosshair}
+                    size={Math.max(12, Math.min(44, Math.round(getEffectiveCrosshairSizePx(config) * 0.78)))}
+                    active
+                    interactive={false}
+                    customUrl={config.customCrosshairUrl}
+                  />
                 </div>
 
                 {/* Swatches pill */}
@@ -454,8 +468,11 @@ export const CrosshairGalleryModal: React.FC<{
   onClose: () => void;
   config: SessionConfig;
   onSelectCrosshair: (style: CrosshairStyle) => void;
-}> = ({ open, onClose, config, onSelectCrosshair }) => {
+  onUpdateConfig: (partial: Partial<SessionConfig>) => void;
+}> = ({ open, onClose, config, onSelectCrosshair, onUpdateConfig }) => {
   const activeThemeSpec = getArenaThemeSpec(config.arenaTheme);
+  const activeSize: CrosshairSize = config.crosshairSize ?? 'medium';
+  const effectiveCrosshairPx = getEffectiveCrosshairSizePx(config);
 
   return (
     <ConfigGalleryModal
@@ -463,8 +480,57 @@ export const CrosshairGalleryModal: React.FC<{
       onClose={onClose}
       badgeText="RETICLE STUDIO // 5 OPTIC PATTERNS"
       title="Select Aiming Crosshair"
-      subtitle={`Previewing center clarity against your active ${activeThemeSpec.label} backdrop and target geometry.`}
+      subtitle={`Previewing reticle pattern and ${effectiveCrosshairPx}px scale against your active ${activeThemeSpec.label} backdrop.`}
     >
+      {/* Inline Crosshair Size Bar inside Reticle Gallery */}
+      <div className="mb-4 p-3.5 rounded-md console-well flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-[11px] font-mono uppercase tracking-wider text-console-cyan font-semibold">
+            Reticle Size:
+          </span>
+          <span className="font-mono font-bold text-sm text-lab-peak tabular-nums">
+            {effectiveCrosshairPx}px
+          </span>
+        </div>
+
+        <div className="flex-1 flex items-center gap-3">
+          <input
+            type="range"
+            min={CROSSHAIR_SIZE_MIN_PX}
+            max={CROSSHAIR_SIZE_MAX_PX}
+            step={2}
+            value={effectiveCrosshairPx}
+            onChange={(e) =>
+              onUpdateConfig({ crosshairSize: 'custom', crosshairSizePx: Number(e.target.value) })
+            }
+            aria-label="Gallery crosshair size slider"
+            className="flex-1 min-w-0 h-1.5 rounded-full appearance-none cursor-pointer bg-lab-bevel [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-console-cyan [&::-webkit-slider-thumb]:cursor-pointer console-focus"
+          />
+          <div className="flex items-center gap-1.5 shrink-0">
+            {(['small', 'medium', 'large'] as const).map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() =>
+                  onUpdateConfig({
+                    crosshairSize: preset,
+                    crosshairSizePx: CROSSHAIR_SIZE_PRESETS[preset],
+                  })
+                }
+                aria-pressed={activeSize === preset}
+                className={`px-2.5 py-1 rounded-sm text-[11px] font-mono uppercase border cursor-pointer ${
+                  activeSize === preset
+                    ? 'bg-lab-chassis border-console-cyan text-console-cyan font-semibold'
+                    : 'bg-lab-void border-lab-rule text-lab-label hover:text-lab-peak'
+                }`}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {CROSSHAIR_OPTIONS.map((opt) => {
           const isSelected = (config.crosshair ?? 'plus') === opt.id;
@@ -490,7 +556,12 @@ export const CrosshairGalleryModal: React.FC<{
                 heightClass="h-32"
               >
                 <div className="pointer-events-none -mt-3 absolute flex items-center justify-center">
-                  <CrosshairPreview style={opt.id} size={44} active={isSelected || true} />
+                  <CrosshairPreview
+                    style={opt.id}
+                    size={effectiveCrosshairPx}
+                    active={isSelected || true}
+                    customUrl={config.customCrosshairUrl}
+                  />
                 </div>
 
                 {isSelected && (

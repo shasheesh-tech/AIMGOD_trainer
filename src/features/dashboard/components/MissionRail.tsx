@@ -15,7 +15,11 @@ import {
 import { getCategoryDefinition, getModeDefinition } from '../../../engine/modes';
 import { getWeaponDefinition } from '../../../engine/weapons';
 import { getArenaThemeDefinition } from '../../../engine/arenas';
-import { CrosshairPreview, getCrosshairLabel } from '../../../utils/crosshair';
+import {
+  CrosshairPreview,
+  getCrosshairLabel,
+  getEffectiveCrosshairSizePx,
+} from '../../../utils/crosshair';
 import { InteractiveParticleObject } from '../../../components/three/InteractiveParticleObject';
 import { Button } from '../../../components/ui/Button';
 import { BracketChip } from '../../../components/ui/BracketChip';
@@ -76,6 +80,7 @@ export const MissionRail: React.FC<MissionRailProps> = ({
   const categoryDef = getCategoryDefinition(modeDef.category);
   const weaponDef = getWeaponDefinition(config.weapon);
   const themeDef = getArenaThemeDefinition(config.arenaTheme);
+  const crosshairPx = getEffectiveCrosshairSizePx(config);
   const metrics = getCategoryMetricsList(modeDef.category);
 
   const [telemetryOpen, setTelemetryOpen] = useState(false);
@@ -86,7 +91,7 @@ export const MissionRail: React.FC<MissionRailProps> = ({
     drill: `${config.mode}-${config.duration}`,
     weapon: config.weapon,
     env: config.arenaTheme,
-    reticle: `${config.crosshair}-${config.targetShape}-${effectiveDiameterMm}`,
+    reticle: `${config.crosshair}-${crosshairPx}-${config.targetShape}-${effectiveDiameterMm}`,
   });
 
   useEffect(() => {
@@ -94,7 +99,7 @@ export const MissionRail: React.FC<MissionRailProps> = ({
       drill: `${config.mode}-${config.duration}`,
       weapon: config.weapon,
       env: config.arenaTheme,
-      reticle: `${config.crosshair}-${config.targetShape}-${effectiveDiameterMm}`,
+      reticle: `${config.crosshair}-${crosshairPx}-${config.targetShape}-${effectiveDiameterMm}`,
     };
     const updates: Partial<Record<RailRowKey, number>> = {};
     (['drill', 'weapon', 'env', 'reticle'] as const).forEach((k) => {
@@ -112,6 +117,7 @@ export const MissionRail: React.FC<MissionRailProps> = ({
     config.weapon,
     config.arenaTheme,
     config.crosshair,
+    crosshairPx,
     config.targetShape,
     effectiveDiameterMm,
   ]);
@@ -150,9 +156,16 @@ export const MissionRail: React.FC<MissionRailProps> = ({
     {
       id: 'reticle',
       label: 'RETICLE / TARGET',
-      value: `${getCrosshairLabel(config.crosshair)} · ${effectiveDiameterMm}mm`,
+      value: `${getCrosshairLabel(config.crosshair)} (${crosshairPx}px) · ${effectiveDiameterMm}mm`,
       onClick: () => onOpenGallery('crosshair'),
-      prefix: <CrosshairPreview style={config.crosshair} size={13} active />,
+      prefix: (
+        <CrosshairPreview
+          style={config.crosshair}
+          size={Math.max(12, Math.min(18, Math.round(crosshairPx * 0.44)))}
+          active
+          customUrl={config.customCrosshairUrl}
+        />
+      ),
     },
   ];
 

@@ -1,5 +1,31 @@
 import React from 'react';
-import { CrosshairStyle } from '../types';
+import {
+  CROSSHAIR_SIZE_MAX_PX,
+  CROSSHAIR_SIZE_MIN_PX,
+  CROSSHAIR_SIZE_PRESETS,
+  CrosshairSize,
+  CrosshairStyle,
+  DEFAULT_CROSSHAIR_SIZE_PX,
+  SessionConfig,
+} from '../types';
+
+export function clampCrosshairSizePx(px: number): number {
+  const safe = Number.isFinite(px) ? px : DEFAULT_CROSSHAIR_SIZE_PX;
+  const clamped = Math.max(CROSSHAIR_SIZE_MIN_PX, Math.min(CROSSHAIR_SIZE_MAX_PX, safe));
+  // Snap to nearest even integer so (size / 2) hotspot sits on exact center pixel
+  return Math.max(CROSSHAIR_SIZE_MIN_PX, Math.min(CROSSHAIR_SIZE_MAX_PX, Math.round(clamped / 2) * 2));
+}
+
+export function getEffectiveCrosshairSizePx(
+  config?: Pick<SessionConfig, 'crosshairSize' | 'crosshairSizePx'>
+): number {
+  if (!config) return DEFAULT_CROSSHAIR_SIZE_PX;
+  const preset: CrosshairSize = config.crosshairSize ?? 'medium';
+  if (preset === 'custom') {
+    return clampCrosshairSizePx(config.crosshairSizePx ?? DEFAULT_CROSSHAIR_SIZE_PX);
+  }
+  return CROSSHAIR_SIZE_PRESETS[preset];
+}
 
 export interface CrosshairOption {
   id: CrosshairStyle;
@@ -73,22 +99,36 @@ function buildCrosshairSvgInner(style: CrosshairStyle, color: string): string {
   }
 }
 
-const CURSOR_CSS_CACHE: Partial<Record<CrosshairStyle, string>> = {};
+const CURSOR_CSS_CACHE: Record<string, string> = {};
 
 /**
- * Returns a CSS `cursor` value centered at exact hotspot (16, 16)
- * so the crosshair's visual center matches the exact raycast aiming point.
+ * Returns a CSS `cursor` value centered at exact hotspot (half, half)
+ * so the crosshair's visual center matches the exact raycast aiming point
+ * across all crosshair styles, custom sizes, and custom PNG reticles.
  */
-export function getCrosshairCursorCss(style: CrosshairStyle = 'plus'): string {
-  const cached = CURSOR_CSS_CACHE[style];
+export function getCrosshairCursorCss(
+  style: CrosshairStyle = 'plus',
+  sizePx: number = DEFAULT_CROSSHAIR_SIZE_PX,
+  customUrl?: string
+): string {
+  const clampedPx = clampCrosshairSizePx(sizePx);
+  const hotspot = Math.floor(clampedPx / 2);
+  const cacheKey = `${style}:${clampedPx}:${customUrl ?? ''}`;
+  const cached = CURSOR_CSS_CACHE[cacheKey];
   if (cached) return cached;
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">${buildCrosshairSvgInner(
-    style,
-    '#00f0ff'
-  )}</svg>`;
-  const css = `url("data:image/svg+xml,${encodeURIComponent(svg)}") 16 16, crosshair`;
-  CURSOR_CSS_CACHE[style] = css;
+  let svg: string;
+  if (customUrl) {
+    const safeHref = customUrl.replace(/"/g, '&quot;');
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${clampedPx}" height="${clampedPx}" viewBox="0 0 ${clampedPx} ${clampedPx}"><image href="${safeHref}" x="0" y="0" width="${clampedPx}" height="${clampedPx}" preserveAspectRatio="xMidYMid meet"/></svg>`;
+  } else {
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${clampedPx}" height="${clampedPx}" viewBox="0 0 32 32">${buildCrosshairSvgInner(
+      style,
+      '#00f0ff'
+    )}</svg>`;
+  }
+  const css = `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${hotspot} ${hotspot}, crosshair`;
+  CURSOR_CSS_CACHE[cacheKey] = css;
   return css;
 }
 
@@ -97,6 +137,7 @@ interface CrosshairPreviewProps {
   size?: number;
   active?: boolean;
   interactive?: boolean;
+  customUrl?: string;
 }
 
 export const CrosshairPreview: React.FC<CrosshairPreviewProps> = ({
@@ -104,6 +145,7 @@ export const CrosshairPreview: React.FC<CrosshairPreviewProps> = ({
   size = 32,
   active = false,
   interactive = true,
+  customUrl,
 }) => {
   const color = active ? '#00F0FF' : '#CBD5E1';
   const motionClass = interactive
@@ -111,6 +153,20 @@ export const CrosshairPreview: React.FC<CrosshairPreviewProps> = ({
       ? 'symbol-spin-hover symbol-reticle-live'
       : 'symbol-spin-hover opacity-85 group-hover:opacity-100'
     : '';
+
+  if (customUrl) {
+    return (
+      <img
+        src={customUrl}
+        alt=""
+        aria-hidden="true"
+        width={size}
+        height={size}
+        style={{ width: size, height: size }}
+        className={`shrink-0 object-contain ${motionClass}`}
+      />
+    );
+  }
 
   return (
     <svg

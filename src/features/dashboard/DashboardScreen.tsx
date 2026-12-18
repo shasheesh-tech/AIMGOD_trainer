@@ -305,6 +305,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         onClose={() => setOpenGallery(null)}
         config={config}
         onSelectCrosshair={(crosshair) => onUpdateConfig({ crosshair })}
+        onUpdateConfig={onUpdateConfig}
       />
 
       <BenchmarkPlaylistModal

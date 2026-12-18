@@ -257,6 +257,17 @@ interface DisciplineSummaryBarsProps {
   sessions: SessionResult[];
 }
 
+const CATEGORY_BAR_STYLES: Record<
+  string,
+  { bar: string; title: string; badge: string }
+> = {
+  flick: { bar: 'bg-cyan-400', title: 'title-flick', badge: 'text-cyan-400' },
+  tracking: { bar: 'bg-emerald-400', title: 'title-tracking', badge: 'text-emerald-400' },
+  switching: { bar: 'bg-blue-400', title: 'title-switching', badge: 'text-blue-400' },
+  reaction: { bar: 'bg-amber-400', title: 'title-reaction', badge: 'text-amber-400' },
+  survival: { bar: 'bg-rose-400', title: 'title-survival', badge: 'text-rose-400' },
+};
+
 export const DisciplineSummaryBars: React.FC<DisciplineSummaryBarsProps> = ({ sessions }) => {
   const valid = sessions.filter((s) => !s.interrupted);
   const byCat = TRAINING_CATEGORIES.map((cat) => {
@@ -265,11 +276,16 @@ export const DisciplineSummaryBars: React.FC<DisciplineSummaryBarsProps> = ({ se
       matches.length > 0
         ? Math.max(...matches.map((m) => computeRatingFromSession(m).rating))
         : 0;
+    const avgAcc =
+      matches.length > 0
+        ? matches.reduce((sum, m) => sum + m.accuracy, 0) / matches.length
+        : null;
     return {
       id: cat.id,
       label: cat.shortLabel,
       count: matches.length,
       bestRating: Math.round(bestRating),
+      avgAcc,
     };
   });
 
@@ -279,23 +295,29 @@ export const DisciplineSummaryBars: React.FC<DisciplineSummaryBarsProps> = ({ se
     <div className="space-y-3">
       {byCat.map((c) => {
         const pct = Math.round((c.count / maxCount) * 100);
+        const st = CATEGORY_BAR_STYLES[c.id] ?? CATEGORY_BAR_STYLES.flick;
         return (
-          <div key={c.id} className="space-y-1.5">
+          <div key={c.id} className="p-2.5 rounded-sm console-well space-y-1.5">
             <div className="flex items-center justify-between text-xs font-mono">
-              <span className="text-lab-ink uppercase font-semibold">{c.label}</span>
-              <span className="text-lab-label tabular-nums">
-                {c.count} {c.count === 1 ? 'run' : 'runs'}
+              <span className={`uppercase font-bold ${st.title}`}>{c.label}</span>
+              <span className="text-lab-label tabular-nums flex items-center gap-2.5">
+                <span>
+                  {c.count} {c.count === 1 ? 'run' : 'runs'}
+                </span>
+                {c.avgAcc !== null && (
+                  <span className="text-lab-ink">{c.avgAcc.toFixed(1)}% acc</span>
+                )}
                 {c.count > 0 && (
-                  <span className="text-console-cyan ml-2 font-semibold">
+                  <span className={`font-semibold ${st.badge}`}>
                     Peak {c.bestRating}/100
                   </span>
                 )}
               </span>
             </div>
-            <div className="h-2.5 rounded-sm bg-console-well border border-lab-rule overflow-hidden">
+            <div className="h-2 rounded-sm bg-lab-void border border-lab-rule overflow-hidden">
               <div
                 style={{ width: `${c.count > 0 ? Math.max(6, pct) : 0}%` }}
-                className="h-full bg-console-cyan/80 transition-all duration-300"
+                className={`h-full ${st.bar} opacity-85 transition-all duration-300`}
               />
             </div>
           </div>

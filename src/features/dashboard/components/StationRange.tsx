@@ -1,15 +1,25 @@
 import React from 'react';
 import { ChevronRight, Maximize2, Sliders, Upload } from 'lucide-react';
 import {
+  CROSSHAIR_SIZE_MAX_PX,
+  CROSSHAIR_SIZE_MIN_PX,
+  CROSSHAIR_SIZE_PRESETS,
+  CrosshairSize,
   CUSTOM_SIZE_DEFAULT_MM,
   CUSTOM_SIZE_MAX_MM,
   CUSTOM_SIZE_MIN_MM,
+  DEFAULT_CROSSHAIR_SIZE_PX,
   MM_TO_SCENE,
   SessionConfig,
   SIZE_PRESETS,
   TargetSize,
 } from '../../../types';
-import { CROSSHAIR_OPTIONS, CrosshairPreview, getCrosshairLabel } from '../../../utils/crosshair';
+import {
+  CROSSHAIR_OPTIONS,
+  CrosshairPreview,
+  getCrosshairLabel,
+  getEffectiveCrosshairSizePx,
+} from '../../../utils/crosshair';
 import { Button } from '../../../components/ui/Button';
 import { InstrumentPanel } from '../../../components/ui/InstrumentPanel';
 import { StyledTooltip } from '../../../components/ui/StyledTooltip';
@@ -39,6 +49,12 @@ const PRESET_SIZES: { id: Exclude<TargetSize, 'custom'>; label: string; desc: st
   { id: 'large', label: 'Large', desc: `${SIZE_PRESETS.large}mm` },
 ];
 
+const CROSSHAIR_PRESET_SIZES: { id: Exclude<CrosshairSize, 'custom'>; label: string; desc: string }[] = [
+  { id: 'small', label: 'Small', desc: `${CROSSHAIR_SIZE_PRESETS.small}px` },
+  { id: 'medium', label: 'Medium', desc: `${CROSSHAIR_SIZE_PRESETS.medium}px` },
+  { id: 'large', label: 'Large', desc: `${CROSSHAIR_SIZE_PRESETS.large}px` },
+];
+
 /**
  * Station 03 — Range Calibration.
  * Cinematic Environment showcase with full untruncated 10-range filmstrip, paired below/beside
@@ -56,6 +72,8 @@ export const StationRange: React.FC<StationRangeProps> = ({
   const activeThemeSpec = getArenaThemeSpec(config.arenaTheme);
   const activeShapeSpec = getTargetShapeSpec(config.targetShape);
   const activeCrosshair = CROSSHAIR_OPTIONS.find((o) => o.id === config.crosshair);
+  const activeCrosshairSize: CrosshairSize = config.crosshairSize ?? 'medium';
+  const effectiveCrosshairPx = getEffectiveCrosshairSizePx(config);
 
   return (
     <InstrumentPanel variant="surface" className="overflow-hidden">
@@ -112,7 +130,13 @@ export const StationRange: React.FC<StationRangeProps> = ({
                   heightClass="h-full min-h-[210px]"
                 >
                   <div className="pointer-events-none -mt-3 absolute flex items-center justify-center">
-                    <CrosshairPreview style={config.crosshair} size={24} active interactive={false} />
+                    <CrosshairPreview
+                      style={config.crosshair}
+                      size={Math.max(12, Math.min(48, Math.round(effectiveCrosshairPx * 0.78)))}
+                      active
+                      interactive={false}
+                      customUrl={config.customCrosshairUrl}
+                    />
                   </div>
 
                   <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-lab-void/92 border border-lab-bevel">
@@ -397,13 +421,18 @@ export const StationRange: React.FC<StationRangeProps> = ({
               />
 
               <div className="relative z-10 flex items-center justify-center">
-                <CrosshairPreview style={config.crosshair} size={52} active />
+                <CrosshairPreview
+                  style={config.crosshair}
+                  size={effectiveCrosshairPx}
+                  active
+                  customUrl={config.customCrosshairUrl}
+                />
               </div>
 
               <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm bg-lab-chassis border border-lab-rule">
                 <span className="w-1.5 h-1.5 rounded-full bg-console-cyan" />
                 <span className="text-[11px] font-mono uppercase text-lab-peak">
-                  {getCrosshairLabel(config.crosshair)}
+                  {getCrosshairLabel(config.crosshair)} &middot; {effectiveCrosshairPx}px
                 </span>
               </div>
 
@@ -412,6 +441,86 @@ export const StationRange: React.FC<StationRangeProps> = ({
                 <ChevronRight className="w-3.5 h-3.5" />
               </div>
             </button>
+
+            {/* Crosshair Size Slider + Small / Medium / Large / Custom Presets */}
+            <div className="space-y-2.5">
+              <div className="p-3 rounded-sm console-well flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-lab-label flex items-center gap-1.5">
+                    <Maximize2 className="w-3.5 h-3.5 text-lab-label shrink-0" />
+                    <span>Reticle Size</span>
+                  </span>
+                  <span className="font-mono font-bold text-sm text-lab-peak tabular-nums">
+                    {effectiveCrosshairPx}px
+                  </span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <input
+                    type="range"
+                    min={CROSSHAIR_SIZE_MIN_PX}
+                    max={CROSSHAIR_SIZE_MAX_PX}
+                    step={2}
+                    value={effectiveCrosshairPx}
+                    onChange={(e) =>
+                      onUpdateConfig({
+                        crosshairSize: 'custom',
+                        crosshairSizePx: Number(e.target.value),
+                      })
+                    }
+                    aria-label="Crosshair size in pixels"
+                    className="flex-1 min-w-0 h-1.5 rounded-full appearance-none cursor-pointer bg-lab-bevel [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-console-cyan [&::-webkit-slider-thumb]:cursor-pointer console-focus"
+                  />
+                  <span className="text-[11px] font-mono text-lab-label tabular-nums shrink-0">
+                    {CROSSHAIR_SIZE_MIN_PX}-{CROSSHAIR_SIZE_MAX_PX}px
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-4 gap-2">
+                {CROSSHAIR_PRESET_SIZES.map((s) => {
+                  const sel = activeCrosshairSize === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() =>
+                        onUpdateConfig({
+                          crosshairSize: s.id,
+                          crosshairSizePx: CROSSHAIR_SIZE_PRESETS[s.id],
+                        })
+                      }
+                      aria-pressed={sel}
+                      className={`lock-on-card tactile-press py-2 px-1.5 rounded-sm border text-center cursor-pointer console-focus ${
+                        sel
+                          ? 'bg-lab-chassis border-lab-peak text-lab-peak'
+                          : 'bg-lab-void border-lab-rule text-lab-ink hover:border-lab-bevel'
+                      }`}
+                    >
+                      <div className="font-mono font-semibold text-xs">{s.label}</div>
+                      <div className="text-[11px] font-mono text-lab-label tabular-nums">{s.desc}</div>
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateConfig({
+                      crosshairSize: 'custom',
+                      crosshairSizePx: config.crosshairSizePx ?? DEFAULT_CROSSHAIR_SIZE_PX,
+                    })
+                  }
+                  aria-pressed={activeCrosshairSize === 'custom'}
+                  className={`group lock-on-card tactile-press py-2 px-1.5 rounded-sm border text-center cursor-pointer flex flex-col items-center justify-center console-focus ${
+                    activeCrosshairSize === 'custom'
+                      ? 'bg-lab-chassis border-lab-peak text-lab-peak'
+                      : 'bg-lab-void border-lab-rule text-lab-ink hover:border-lab-bevel'
+                  }`}
+                >
+                  <Sliders className="w-3.5 h-3.5 mb-0.5" />
+                  <div className="font-mono font-semibold text-xs">Custom</div>
+                </button>
+              </div>
+            </div>
 
             {/* 5 Quick Crosshair Buttons — full untruncated labels */}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">

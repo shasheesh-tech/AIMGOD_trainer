@@ -87,7 +87,19 @@ export type CrosshairStyle =
   | 'open_plus'
   | 'plus_no_center';
 
+export type CrosshairSize = 'small' | 'medium' | 'large' | 'custom';
+
 export const DEFAULT_CROSSHAIR: CrosshairStyle = 'plus';
+
+export const CROSSHAIR_SIZE_PRESETS: Record<Exclude<CrosshairSize, 'custom'>, number> = {
+  small: 20,
+  medium: 32,
+  large: 48,
+};
+
+export const CROSSHAIR_SIZE_MIN_PX = 12;
+export const CROSSHAIR_SIZE_MAX_PX = 64;
+export const DEFAULT_CROSSHAIR_SIZE_PX = 32;
 
 /**
  * Scale conversion: 1 virtual mm = 0.003 Three.js units.
@@ -120,6 +132,12 @@ export interface SessionConfig {
   customSizeMm: number;
   arenaTheme: ArenaTheme;
   crosshair: CrosshairStyle;
+  /** Crosshair size preset ('small' | 'medium' | 'large' | 'custom') */
+  crosshairSize?: CrosshairSize;
+  /** Custom crosshair rendered diameter in px (12..64) */
+  crosshairSizePx?: number;
+  /** Optional custom PNG crosshair image URL */
+  customCrosshairUrl?: string;
   weapon: WeaponId;
   /** Scenario Engine difficulty modifier preset (defaults to 'standard') */
   difficulty?: DifficultyPreset;
