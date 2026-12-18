@@ -19,6 +19,7 @@ import {
 } from '../../engine/simulation';
 import { getModeDefinition } from '../../engine/modes';
 import type { WeaponShotEvent } from './WeaponEffects';
+import { WebGLErrorBoundary } from '../../components/ui/WebGLErrorBoundary';
 
 interface ArenaScreenProps {
   config: SessionConfig;
@@ -329,24 +330,44 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
               ),
         }}
       >
-        <Canvas camera={CANVAS_CAMERA} gl={CANVAS_GL} dpr={CANVAS_DPR}>
-          <ArenaScene
-            targets={targets}
-            dyingTargets={dyingTargets}
-            simulationRef={simulationRef}
-            isPlayingRef={isPlayingRef}
-            isPausedRef={isPausedRef}
-            mode={config.mode}
-            shape={config.targetShape}
-            targetRadius={effectiveRadius}
-            customUrl={config.customTargetUrl}
-            theme={config.arenaTheme}
-            weaponId={config.weapon}
-            shotEventRef={shotEventRef}
-            onTargetHit={handleTargetHit}
-            onMissClick={handleMissClick}
-          />
-        </Canvas>
+        <WebGLErrorBoundary
+          fallback={
+            <div className="w-full h-full flex flex-col items-center justify-center bg-[#06080c] text-center px-6 space-y-4">
+              <div className="font-display font-bold text-xl uppercase tracking-wider text-lab-peak">
+                3D Arena WebGL Context Unavailable
+              </div>
+              <p className="text-xs font-mono text-lab-label max-w-md">
+                Enable hardware acceleration / WebGL in your browser settings to enter the live 3D shooting range.
+              </p>
+              <button
+                type="button"
+                onClick={onExit}
+                className="px-4 py-2 rounded-sm bg-lab-chassis border border-console-cyan/50 text-xs font-mono uppercase text-console-cyan hover:bg-console-cyan/15 cursor-pointer"
+              >
+                Return to Briefing
+              </button>
+            </div>
+          }
+        >
+          <Canvas camera={CANVAS_CAMERA} gl={CANVAS_GL} dpr={CANVAS_DPR}>
+            <ArenaScene
+              targets={targets}
+              dyingTargets={dyingTargets}
+              simulationRef={simulationRef}
+              isPlayingRef={isPlayingRef}
+              isPausedRef={isPausedRef}
+              mode={config.mode}
+              shape={config.targetShape}
+              targetRadius={effectiveRadius}
+              customUrl={config.customTargetUrl}
+              theme={config.arenaTheme}
+              weaponId={config.weapon}
+              shotEventRef={shotEventRef}
+              onTargetHit={handleTargetHit}
+              onMissClick={handleMissClick}
+            />
+          </Canvas>
+        </WebGLErrorBoundary>
       </div>
     </div>
   );

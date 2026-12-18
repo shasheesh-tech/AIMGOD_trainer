@@ -4,6 +4,7 @@ import { Environment, Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
 import { ArenaTheme } from '../../types';
 import { getArenaThemeDefinition } from '../../engine/arenas';
+import { WebGLErrorBoundary } from '../../components/ui/WebGLErrorBoundary';
 import { ArenaEnvironment3D } from './ArenaEnvironment3D';
 
 const NOOP = () => {};
@@ -18,11 +19,12 @@ export const ArenaPreviewStage: React.FC<{ theme: ArenaTheme }> = ({ theme }) =>
 
   return (
     <div className="w-screen h-screen bg-[#030406]">
-      <Canvas
-        camera={{ position: [0, 0.1, 7.6], fov: 56 }}
-        gl={{ antialias: true, alpha: false, preserveDrawingBuffer: true }}
-        dpr={[1, 2]}
-      >
+      <WebGLErrorBoundary fallback={<div className="w-full h-full bg-[#060709]" />}>
+        <Canvas
+          camera={{ position: [0, 0.1, 7.6], fov: 56 }}
+          gl={{ antialias: true, alpha: false, preserveDrawingBuffer: true }}
+          dpr={[1, 2]}
+        >
         <color attach="background" args={[room.fogColor]} />
         <fog attach="fog" args={[room.fogColor, room.fogNear, room.fogFar]} />
 
@@ -89,7 +91,8 @@ export const ArenaPreviewStage: React.FC<{ theme: ArenaTheme }> = ({ theme }) =>
         <mesh visible={false}>
           <primitive object={new THREE.BufferGeometry()} attach="geometry" />
         </mesh>
-      </Canvas>
+        </Canvas>
+      </WebGLErrorBoundary>
     </div>
   );
 };

@@ -602,18 +602,199 @@ export const AcidSquares: React.FC<AcidSquaresProps> = React.memo(({
   useEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
-    const gl = canvas?.getContext('webgl2', {
-      alpha: true,
-      premultipliedAlpha: true,
-      antialias: true,
-      depth: true,
-      stencil: false,
-      powerPreference: 'high-performance',
-    });
-    if (!container || !canvas || !gl) return undefined;
+    if (!container || !canvas) return undefined;
+
+    const startCanvas2DFallback = (modeNote: string, forceFreshCanvas = false) => {
+      let targetCanvas = canvas;
+      let createdOverlay = false;
+      if (forceFreshCanvas) {
+        targetCanvas = document.createElement('canvas');
+        targetCanvas.className = 'acid-squares-canvas';
+        targetCanvas.setAttribute('aria-hidden', 'true');
+        container.appendChild(targetCanvas);
+        createdOverlay = true;
+      }
+      targetCanvas.setAttribute('data-renderer', modeNote);
+      const ctx2d = targetCanvas.getContext('2d', { alpha: true });
+      if (!ctx2d) {
+        if (createdOverlay) targetCanvas.remove();
+        return undefined;
+      }
+
+      let raf2d = 0;
+      let alive2d = true;
+      let visible2d = true;
+      let width2d = Math.max(1, container.clientWidth);
+      let height2d = Math.max(1, container.clientHeight);
+      let clock2d = 0;
+      let last2d = 0;
+      const pointer2d = { x: width2d * 0.5, y: height2d * 0.5, inside: false };
+      const ripples2d: { x: number; y: number; start: number }[] = [];
+      const reduce2d = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+      const resize2d = () => {
+        const s = settingsRef.current;
+        width2d = Math.max(1, container.clientWidth);
+        height2d = Math.max(1, container.clientHeight);
+        const dpr2d = Math.min(s.dpr || window.devicePixelRatio || 1, 1.5);
+        targetCanvas.width = Math.max(1, Math.round(width2d * dpr2d));
+        targetCanvas.height = Math.max(1, Math.round(height2d * dpr2d));
+        ctx2d.setTransform(dpr2d, 0, 0, dpr2d, 0, 0);
+      };
+
+      const draw2d = (now: number) => {
+        raf2d = 0;
+        if (!alive2d || !visible2d || document.hidden) return;
+        const s = settingsRef.current;
+        const dt = last2d ? Math.min(0.05, (now - last2d) / 1000) : 1 / 60;
+        last2d = now;
+        if (!s.paused && !reduce2d) clock2d += dt * Math.max(0.15, s.speed);
+
+        ctx2d.clearRect(0, 0, width2d, height2d);
+        ctx2d.save();
+        ctx2d.globalAlpha = s.opacity;
+
+        const cols = 16;
+        const rows = 13;
+        const cx = width2d * 0.5;
+        const cy = height2d * 0.58;
+        const tileW = Math.max(68, width2d / 11) * s.tileSize;
+        const gapRatio = clamp(s.gap, 0.04, 0.35);
+
+        ctx2d.translate(cx, cy);
+        ctx2d.scale(1, 1 - s.tilt * 0.42);
+        ctx2d.rotate(s.rotation);
+
+        for (let r = -rows; r <= rows; r += 1) {
+          for (let c = -cols; c <= cols; c += 1) {
+            const bx = c * tileW;
+            const by = r * tileW;
+            const wx = c * 0.34;
+            const wy = r * 0.34;
+            const wave =
+              0.55 * Math.sin(wx * 1.4 + clock2d * 1.2) +
+              0.45 * Math.cos(wy * 1.3 - clock2d * 0.9);
+            let push = wave * 8 * s.waves;
+
+            // Mouse hover depression + ripples
+            const rad = (s.roundness || 0.25) * tileW * 0.35;
+            const halfTile = tileW * (0.5 - gapRatio * 0.5);
+            if (pointer2d.inside && s.mouseInteraction) {
+              const dx = bx - (pointer2d.x - cx);
+              const dy = by - (pointer2d.y - cy);
+              const dist = Math.hypot(dx, dy);
+              const range = Math.max(120, s.mouseRadius * 620);
+              if (dist < range) {
+                const factor = Math.exp(-(dist * dist) / (range * range * 0.35));
+                push += factor * 18 * s.mouseStrength * s.hover;
+              }
+            }
+            for (const rp of ripples2d) {
+              const age = clock2d - rp.start;
+              if (age > 0 && age < 4) {
+                const dx = bx - (rp.x - cx);
+                const dy = by - (rp.y - cy);
+                const d = Math.hypot(dx, dy);
+                const waveR = age * 260;
+                const bell = Math.exp(-Math.pow((d - waveR) / 90, 2));
+                push -= bell * 16 * (1 - age / 4);
+              }
+            }
+
+            const yOff = by + push;
+            const lightFactor = clamp(0.5 + wave * 0.45, 0, 1);
+            const distFade = clamp(1 - Math.hypot(bx, by) / (Math.max(width2d, height2d) * 0.85), 0.12, 1);
+            const cyanAlpha = (0.08 + lightFactor * 0.22 * s.brightness) * distFade;
+            const rimAlpha = (0.14 + lightFactor * 0.36 * s.gloss) * distFade;
+
+            const x0 = bx - halfTile;
+            const y0 = yOff - halfTile;
+            const size = halfTile * 2;
+
+            ctx2d.beginPath();
+            ctx2d.roundRect(x0, y0, size, size, rad);
+            ctx2d.fillStyle = `rgba(18, 26, 33, ${0.72 * distFade})`;
+            ctx2d.fill();
+
+            const grad = ctx2d.createLinearGradient(x0, y0, x0 + size, y0 + size);
+            grad.addColorStop(0, `rgba(0, 240, 255, ${cyanAlpha})`);
+            grad.addColorStop(0.55, `rgba(22, 34, 44, ${0.18 * distFade})`);
+            grad.addColorStop(1, `rgba(82, 93, 105, ${cyanAlpha * 0.75})`);
+            ctx2d.fillStyle = grad;
+            ctx2d.fill();
+
+            ctx2d.strokeStyle = `rgba(0, 240, 255, ${rimAlpha})`;
+            ctx2d.lineWidth = 1;
+            ctx2d.stroke();
+          }
+        }
+        ctx2d.restore();
+        if (!s.paused && !reduce2d) raf2d = requestAnimationFrame(draw2d);
+      };
+
+      const wake2d = () => {
+        if (!raf2d && alive2d && visible2d && !document.hidden) raf2d = requestAnimationFrame(draw2d);
+      };
+      const onMove2d = (ev: PointerEvent) => {
+        const rect = container.getBoundingClientRect();
+        pointer2d.x = ev.clientX - rect.left;
+        pointer2d.y = ev.clientY - rect.top;
+        pointer2d.inside = pointer2d.x >= 0 && pointer2d.x <= rect.width && pointer2d.y >= 0 && pointer2d.y <= rect.height;
+      };
+      const onDown2d = (ev: PointerEvent) => {
+        if (ev.button !== 0) return;
+        const rect = container.getBoundingClientRect();
+        ripples2d.push({ x: ev.clientX - rect.left, y: ev.clientY - rect.top, start: clock2d });
+        if (ripples2d.length > 6) ripples2d.shift();
+      };
+      const ro2d = new ResizeObserver(resize2d);
+      ro2d.observe(container);
+      const io2d = new IntersectionObserver((entries) => {
+        visible2d = entries.some((e) => e.isIntersecting);
+        if (visible2d) wake2d();
+      });
+      io2d.observe(container);
+      window.addEventListener('pointermove', onMove2d, { passive: true });
+      window.addEventListener('pointerdown', onDown2d);
+      resize2d();
+      wake2d();
+      return () => {
+        alive2d = false;
+        cancelAnimationFrame(raf2d);
+        ro2d.disconnect();
+        io2d.disconnect();
+        window.removeEventListener('pointermove', onMove2d);
+        window.removeEventListener('pointerdown', onDown2d);
+        if (createdOverlay) targetCanvas.remove();
+      };
+    };
+
+    const gl =
+      canvas.getContext('webgl2', {
+        alpha: true,
+        premultipliedAlpha: true,
+        antialias: true,
+        depth: true,
+        stencil: false,
+        powerPreference: 'high-performance',
+      }) ||
+      canvas.getContext('webgl2', {
+        alpha: true,
+        premultipliedAlpha: true,
+        antialias: true,
+        depth: true,
+        stencil: false,
+      });
+
+    if (!gl) {
+      return startCanvas2DFallback('canvas2d-fallback');
+    }
 
     const surface = link(gl, VERTEX, FRAGMENT);
-    if (!surface) return undefined;
+    if (!surface) {
+      return startCanvas2DFallback('canvas2d-shader-fallback', true);
+    }
+    canvas.setAttribute('data-renderer', 'webgl2');
 
     const vao = gl.createVertexArray();
     const gridBuffer = gl.createBuffer();
@@ -1038,10 +1219,23 @@ export const AcidSquares: React.FC<AcidSquaresProps> = React.memo(({
       wake();
     };
 
+    let cleanupFallback: (() => void) | undefined;
+    const onContextLost = (ev: Event) => {
+      ev.preventDefault();
+      alive = false;
+      cancelAnimationFrame(raf);
+      if (!cleanupFallback) {
+        cleanupFallback = startCanvas2DFallback('canvas2d-context-lost', true);
+      }
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost);
+
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
       wakeRef.current = null;
+      cleanupFallback?.();
+      canvas.removeEventListener('webglcontextlost', onContextLost);
       resizeObserver.disconnect();
       intersection.disconnect();
       window.removeEventListener('pointermove', onPointerMove);

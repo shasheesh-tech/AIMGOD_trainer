@@ -3,6 +3,8 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { WeaponId } from '../../types';
 import { getWeaponDefinition } from '../../engine/weapons';
+import { WebGLErrorBoundary } from '../../components/ui/WebGLErrorBoundary';
+import { isWebGLSupported } from '../../utils/webglSupport';
 import { WeaponModelContent } from './WeaponMeshes';
 
 interface WeaponPreviewCanvasProps {
@@ -13,8 +15,28 @@ interface WeaponPreviewCanvasProps {
 const PREVIEW_GL = {
   antialias: true,
   alpha: true,
-  powerPreference: 'high-performance' as const,
 };
+
+const WeaponHangarFallback: React.FC<{
+  weaponId: WeaponId;
+  tilt: { yaw: number; pitch: number };
+}> = ({ weaponId, tilt }) => (
+  <div className="w-full h-full flex flex-col items-center justify-center relative select-none">
+    <div
+      className="relative flex items-center justify-center transition-transform duration-100"
+      style={{
+        transform: `perspective(600px) rotateY(${tilt.yaw * 28}deg) rotateX(${-tilt.pitch * 22}deg) scale(1.75)`,
+      }}
+    >
+      <div className="absolute w-44 h-44 rounded-full border border-console-cyan/25 -z-10" />
+      <div className="absolute w-28 h-28 rounded-full border border-lab-bevel/50 -z-10" />
+      <WeaponSilhouette weaponId={weaponId} active />
+    </div>
+    <span className="mt-10 px-2.5 py-0.5 rounded-sm bg-lab-chassis/90 border border-lab-rule text-[10px] font-mono uppercase tracking-wider text-lab-label">
+      2D Tactical Blueprint (WebGL Unavailable)
+    </span>
+  </div>
+);
 
 const PreviewStage: React.FC<{
   weaponId: WeaponId;
@@ -88,6 +110,8 @@ export const WeaponPreview: React.FC<WeaponPreviewCanvasProps> = ({
 }) => {
   const weapon = getWeaponDefinition(weaponId);
   const [isDragging, setIsDragging] = useState(false);
+  const [webglReady, setWebglReady] = useState<boolean>(() => isWebGLSupported());
+  const [fallbackTilt, setFallbackTilt] = useState({ yaw: 0, pitch: 0 });
   const dragStateRef = useRef({
     yaw: 0,
     pitch: 0,
@@ -116,6 +140,12 @@ export const WeaponPreview: React.FC<WeaponPreviewCanvasProps> = ({
       -0.45,
       0.45
     );
+    if (!webglReady) {
+      setFallbackTilt({
+        yaw: THREE.MathUtils.clamp(dragStateRef.current.yaw, -1, 1),
+        pitch: dragStateRef.current.pitch,
+      });
+    }
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -125,6 +155,8 @@ export const WeaponPreview: React.FC<WeaponPreviewCanvasProps> = ({
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
   };
+
+  const fallbackNode = <WeaponHangarFallback weaponId={weaponId} tilt={fallbackTilt} />;
 
   return (
     <div
@@ -141,13 +173,29 @@ export const WeaponPreview: React.FC<WeaponPreviewCanvasProps> = ({
       onPointerCancel={handlePointerUp}
       title="Drag to inspect 3D weapon"
     >
-      <Canvas
-        camera={{ position: [0, 0.15, 2.75], fov: 36 }}
-        gl={PREVIEW_GL}
-        dpr={[1, 2]}
-      >
-        <PreviewStage weaponId={weaponId} dragDeltaRef={dragStateRef} />
-      </Canvas>
+      {webglReady ? (
+        <WebGLErrorBoundary resetKey={weaponId} onError={() => setWebglReady(false)} fallback={fallbackNode}>
+          <Canvas
+            camera={{ position: [0, 0.15, 2.75], fov: 36 }}
+            gl={PREVIEW_GL}
+            dpr={[1, 2]}
+            onCreated={({ gl }) => {
+              gl.domElement.addEventListener(
+                'webglcontextlost',
+                (ev) => {
+                  ev.preventDefault();
+                  setWebglReady(false);
+                },
+                { once: true }
+              );
+            }}
+          >
+            <PreviewStage weaponId={weaponId} dragDeltaRef={dragStateRef} />
+          </Canvas>
+        </WebGLErrorBoundary>
+      ) : (
+        fallbackNode
+      )}
 
       <div className="absolute top-3 left-3 pointer-events-none flex items-center gap-2">
         <span className="px-2 py-0.5 rounded-sm bg-lab-chassis/95 border border-lab-bevel text-[11px] font-mono uppercase tracking-wider text-lab-peak">
