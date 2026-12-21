@@ -66,24 +66,24 @@ export const StationArmory: React.FC<StationArmoryProps> = ({
                   }`}
                 >
                   <div className="space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-mono uppercase tracking-wider text-lab-label">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 min-h-[20px]">
+                        <div className="text-[11px] font-mono uppercase tracking-wider text-lab-label truncate">
                           {w.category}
                         </div>
-                        <div className={`font-display font-bold text-sm uppercase tracking-wide mt-0.5 leading-snug ${selected ? 'title-cyan-chrome' : 'title-chrome'}`}>
-                          {w.name}
+                        <div className="flex items-center gap-1 shrink-0">
+                          {selected && (
+                            <BracketChip tone="cyan" dot>
+                              Equipped
+                            </BracketChip>
+                          )}
+                          {isRecommended && (
+                            <BracketChip tone="ok">Synergy</BracketChip>
+                          )}
                         </div>
                       </div>
-                      <div className="flex flex-col items-end gap-1 shrink-0">
-                        {selected && (
-                          <BracketChip tone="cyan" dot>
-                            Equipped
-                          </BracketChip>
-                        )}
-                        {isRecommended && (
-                          <BracketChip tone="ok">Synergy</BracketChip>
-                        )}
+                      <div className={`font-display font-bold text-sm uppercase tracking-wide leading-snug ${selected ? 'title-cyan-chrome' : 'title-chrome'}`}>
+                        {w.name}
                       </div>
                     </div>
 

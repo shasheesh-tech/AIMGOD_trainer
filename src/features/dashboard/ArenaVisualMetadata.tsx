@@ -76,7 +76,7 @@ export const TargetShapePreviewGraphic: React.FC<{
   lightBg?: boolean;
   active?: boolean;
   interactive?: boolean;
-}> = ({ shape, sizePx = 44, customUrl, lightBg = false, active = false, interactive = true }) => {
+}> = React.memo(({ shape, sizePx = 44, customUrl, lightBg = false, active = false, interactive = true }) => {
   const rawId = useId().replace(/[^a-zA-Z0-9]/g, '');
   const gradId = `tgtGrad${lightBg ? 'L' : 'D'}${rawId}`;
   const stroke = active && !lightBg ? '#00F0FF' : lightBg ? '#0f172a' : '#E4E2E3';
@@ -245,10 +245,10 @@ export const TargetShapePreviewGraphic: React.FC<{
       )}
     </svg>
   );
-};
+});
 
 /**
- * Displays the real rendered PNG preview for any 3D Arena Theme,
+ * Displays the real rendered WebP preview for any 3D Arena Theme,
  * optionally overlaying the active crosshair reticle or custom target badge.
  */
 export const ArenaViewportPreview: React.FC<{
@@ -257,7 +257,7 @@ export const ArenaViewportPreview: React.FC<{
   customTargetUrl?: string;
   heightClass?: string;
   children?: React.ReactNode;
-}> = ({ theme, targetShape, customTargetUrl, heightClass = 'h-36', children }) => {
+}> = React.memo(({ theme, targetShape, customTargetUrl, heightClass = 'h-36', children }) => {
   const spec = typeof theme === 'string' ? getArenaThemeDefinition(theme) : theme;
 
   return (
@@ -271,6 +271,7 @@ export const ArenaViewportPreview: React.FC<{
         alt={`${spec.label} 3D shooting bay`}
         className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
         loading="lazy"
+        decoding="async"
       />
 
       {/* Subtle edge vignette so overlaid HUD labels stay crisp */}
@@ -298,4 +299,4 @@ export const ArenaViewportPreview: React.FC<{
       </div>
     </div>
   );
-};
+});

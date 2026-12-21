@@ -58,7 +58,7 @@ export const ARENA_THEMES: ArenaThemeDefinition[] = [
       'Architectural indoor firing range with acoustic baffles, overhead steel target gantries, weathered concrete deck, and PBR range gear.',
     lightingProfile: 'Skylight Banks · Warm Sun Bounce',
     contrastRating: 'Pro Esport Standard',
-    previewPng: '/images/arenas/graybox_pro.png',
+    previewPng: '/images/arenas/graybox_pro.webp',
     room: {
       tileColorA: '#4e5561',
       tileColorB: '#424853',
@@ -96,7 +96,7 @@ export const ARENA_THEMES: ArenaThemeDefinition[] = [
       'Elevated deep-space titanium firing deck overlooking a starfield nebula, framed by armored space gates and indigo horizon trim.',
     lightingProfile: 'Starlight · Nebula Rim',
     contrastRating: 'Peak Target Isolation',
-    previewPng: '/images/arenas/void_space.png',
+    previewPng: '/images/arenas/void_space.webp',
     room: {
       tileColorA: '#0b1020',
       tileColorB: '#070b17',
@@ -134,7 +134,7 @@ export const ARENA_THEMES: ArenaThemeDefinition[] = [
       'Precision aerospace test bay engineered with modular sci-fi bulkheads, portal arches, brushed titanium flooring, and crisp overhead strips.',
     lightingProfile: 'Clean Aerospace · Specular Deck',
     contrastRating: 'High-Tech Crispness',
-    previewPng: '/images/arenas/orbital_deck.png',
+    previewPng: '/images/arenas/orbital_deck.webp',
     room: {
       tileColorA: '#2a3342',
       tileColorB: '#222a38',
@@ -172,7 +172,7 @@ export const ARENA_THEMES: ArenaThemeDefinition[] = [
       'Heavy steel warehouse bay with weathered girders, hazard-striped concrete deck, PBR steel barrels & containers, and warm overhead skylights.',
     lightingProfile: 'Amber Foundry · Heavy Steel',
     contrastRating: 'Warm Industrial Contrast',
-    previewPng: '/images/arenas/ember_forge.png',
+    previewPng: '/images/arenas/ember_forge.webp',
     room: {
       tileColorA: '#291c16',
       tileColorB: '#1e140f',
@@ -210,7 +210,7 @@ export const ARENA_THEMES: ArenaThemeDefinition[] = [
       'High-contrast tactical arena with stepped geometric monoliths, illuminated magenta/cyan energy ribs, and synthwave twilight sky.',
     lightingProfile: 'Synth Twilight · Dual-Tone Rim',
     contrastRating: 'Vivid Stylized Edge',
-    previewPng: '/images/arenas/neon_grid.png',
+    previewPng: '/images/arenas/neon_grid.webp',
     room: {
       tileColorA: '#170f2e',
       tileColorB: '#110a24',
@@ -248,7 +248,7 @@ export const ARENA_THEMES: ArenaThemeDefinition[] = [
       'Open-air desert proving ground with volumetric cloud skybox, distant canyon ridge, steel target gantry, and sunlit tactical crates.',
     lightingProfile: 'Golden Hour Sky · Natural Sun',
     contrastRating: 'Warm Daylight Clarity',
-    previewPng: '/images/arenas/solar_sandstone.png',
+    previewPng: '/images/arenas/solar_sandstone.webp',
     isLightBackdrop: true,
     room: {
       tileColorA: '#b5a38a',
@@ -287,7 +287,7 @@ export const ARENA_THEMES: ArenaThemeDefinition[] = [
       'Obsidian cyber-space platform with cyan energy framing, deep starfield backdrop, and clean low-glare target tracking contrast.',
     lightingProfile: 'Obsidian Deck · Cyan Halo',
     contrastRating: 'High Target Contrast',
-    previewPng: '/images/arenas/cyber_dark.png',
+    previewPng: '/images/arenas/cyber_dark.webp',
     room: {
       tileColorA: '#0f1622',
       tileColorB: '#0a0f18',
@@ -325,7 +325,7 @@ export const ARENA_THEMES: ArenaThemeDefinition[] = [
       'Neutral graphite steel testing facility combining brushed metal girders, concrete lanes, and industrial equipment props.',
     lightingProfile: 'Cool Daylight · Graphite Steel',
     contrastRating: 'Neutral Balanced Contrast',
-    previewPng: '/images/arenas/tactical_gray.png',
+    previewPng: '/images/arenas/tactical_gray.webp',
     room: {
       tileColorA: '#2d3544',
       tileColorB: '#252c39',
@@ -363,7 +363,7 @@ export const ARENA_THEMES: ArenaThemeDefinition[] = [
       'High-altitude snowbound shooting outpost with crisp blue mountain peaks, volumetric clouds, and bright snow glare contrast.',
     lightingProfile: 'Arctic Skybox · Crisp Daylight',
     contrastRating: 'Bright Snow Contrast',
-    previewPng: '/images/arenas/arctic_white.png',
+    previewPng: '/images/arenas/arctic_white.webp',
     isLightBackdrop: true,
     room: {
       tileColorA: '#dce5f0',
@@ -402,7 +402,7 @@ export const ARENA_THEMES: ArenaThemeDefinition[] = [
       'Submerged futuristic chamber with dark reflective flooring, illuminated space bulkheads, and cool deep-teal aqua reflections.',
     lightingProfile: 'Deep Aqua · Specular Floor',
     contrastRating: 'Cool Deep Contrast',
-    previewPng: '/images/arenas/deep_ocean.png',
+    previewPng: '/images/arenas/deep_ocean.webp',
     room: {
       tileColorA: '#081d2c',
       tileColorB: '#051521',

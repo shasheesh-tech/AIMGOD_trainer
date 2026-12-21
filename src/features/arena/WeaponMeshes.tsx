@@ -2,7 +2,25 @@ import React, { Component, Suspense, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import type { WeaponDefinition } from '../../engine/weapons';
+import { WEAPON_LIST } from '../../engine/weapons';
 import { NO_RAYCAST } from './WeaponRig';
+
+let weaponsPreloaded = false;
+
+/** Preloads all weapon GLB assets cleanly once during idle browser time */
+export function preloadWeaponModels(): void {
+  if (weaponsPreloaded) return;
+  weaponsPreloaded = true;
+  for (const weapon of WEAPON_LIST) {
+    if (weapon.modelPath) {
+      try {
+        useGLTF.preload(weapon.modelPath);
+      } catch {
+        // Fallback modular weapons remain ready if preload fails
+      }
+    }
+  }
+}
 
 interface WeaponMeshProps {
   weapon: WeaponDefinition;
@@ -55,13 +73,34 @@ const MAT_SIGHT_DOT = new THREE.MeshStandardMaterial({
   roughness: 0.2,
 });
 
-/** Shared helper that attaches NO_RAYCAST and disables shadows/culling on any Three group */
+/** Shared helper that attaches NO_RAYCAST, disables shadows/culling, and ensures untextured dark metals stay readable under arena/hangar lighting */
 function sanitizeWeaponObject(root: THREE.Object3D): void {
   root.traverse((obj) => {
     obj.raycast = NO_RAYCAST;
     obj.castShadow = false;
     obj.receiveShadow = false;
     obj.frustumCulled = false;
+
+    const mesh = obj as THREE.Mesh;
+    if (mesh.isMesh && mesh.material) {
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      mats.forEach((m) => {
+        const std = m as THREE.MeshStandardMaterial;
+        if (std && std.isMeshStandardMaterial && !std.map) {
+          if (std.metalness > 0.55) std.metalness = 0.55;
+          if (std.roughness > 0.55) std.roughness = 0.42;
+          const lum = 0.2126 * std.color.r + 0.7152 * std.color.g + 0.0722 * std.color.b;
+          if (lum < 0.06) {
+            std.color.setRGB(
+              Math.max(std.color.r, 0.14),
+              Math.max(std.color.g, 0.155),
+              Math.max(std.color.b, 0.175)
+            );
+          }
+          std.needsUpdate = true;
+        }
+      });
+    }
   });
 }
 

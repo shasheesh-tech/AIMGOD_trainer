@@ -60,7 +60,7 @@ const CROSSHAIR_PRESET_SIZES: { id: Exclude<CrosshairSize, 'custom'>; label: str
  * Cinematic Environment showcase with full untruncated 10-range filmstrip, paired below/beside
  * with dedicated Target Geometry & Aiming Reticle calibration instruments and full labels.
  */
-export const StationRange: React.FC<StationRangeProps> = ({
+export const StationRange: React.FC<StationRangeProps> = React.memo(({
   config,
   customFilePreview,
   effectiveDiameterMm,
@@ -174,6 +174,8 @@ export const StationRange: React.FC<StationRangeProps> = ({
                       <img
                         src={t.previewPng}
                         alt={t.label}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-150"
                       />
                       {sel && (
@@ -565,4 +567,4 @@ export const StationRange: React.FC<StationRangeProps> = ({
       </div>
     </InstrumentPanel>
   );
-};
+});

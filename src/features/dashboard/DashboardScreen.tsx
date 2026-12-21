@@ -11,8 +11,9 @@ import {
 } from '../../types';
 import { getModeDefinition } from '../../engine/modes';
 import { getWeaponDefinition } from '../../engine/weapons';
+import { preloadWeaponModels } from '../arena/WeaponMeshes';
 import type { PlaylistStep, TrainingPlaylist } from '../../engine/playlists';
-import { getArenaThemeSpec } from './ArenaVisualMetadata';
+import { ARENA_THEMES, getArenaThemeSpec } from './ArenaVisualMetadata';
 import {
   ArenaThemeGalleryModal,
   CrosshairGalleryModal,
@@ -74,6 +75,40 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   useEffect(() => {
     setSelectedCategory(activeModeDef.category);
   }, [activeModeDef.category]);
+
+  // Warm up 3D weapon GLBs and arena WebP thumbnails while Dashboard settles
+  useEffect(() => {
+    let cancelled = false;
+    const warmAssets = () => {
+      if (cancelled) return;
+      preloadWeaponModels();
+      ARENA_THEMES.forEach((theme) => {
+        if (!theme.previewPng) return;
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = theme.previewPng;
+      });
+    };
+
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    if (typeof w.requestIdleCallback === 'function') {
+      const idleId = w.requestIdleCallback(warmAssets, { timeout: 900 });
+      return () => {
+        cancelled = true;
+        w.cancelIdleCallback?.(idleId);
+      };
+    }
+
+    const timerId = window.setTimeout(warmAssets, 450);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
+  }, []);
 
   // Optional 1-3 keyboard shortcuts when not typing in inputs or inside a modal
   useEffect(() => {

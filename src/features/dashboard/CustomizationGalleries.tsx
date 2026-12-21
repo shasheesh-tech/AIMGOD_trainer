@@ -164,6 +164,8 @@ export const ArenaThemeGalleryModal: React.FC<{
   config: SessionConfig;
   onSelectTheme: (theme: ArenaTheme) => void;
 }> = ({ open, onClose, config, onSelectTheme }) => {
+  if (!open) return null;
+
   return (
     <ConfigGalleryModal
       open={open}
@@ -277,6 +279,8 @@ export const TargetShapeGalleryModal: React.FC<{
   onUpdateConfig,
   onUploadCustomPng,
 }) => {
+  if (!open) return null;
+
   const effectiveDiameterMm =
     config.targetSize === 'custom'
       ? config.customSizeMm ?? CUSTOM_SIZE_DEFAULT_MM
@@ -470,6 +474,8 @@ export const CrosshairGalleryModal: React.FC<{
   onSelectCrosshair: (style: CrosshairStyle) => void;
   onUpdateConfig: (partial: Partial<SessionConfig>) => void;
 }> = ({ open, onClose, config, onSelectCrosshair, onUpdateConfig }) => {
+  if (!open) return null;
+
   const activeThemeSpec = getArenaThemeSpec(config.arenaTheme);
   const activeSize: CrosshairSize = config.crosshairSize ?? 'medium';
   const effectiveCrosshairPx = getEffectiveCrosshairSizePx(config);

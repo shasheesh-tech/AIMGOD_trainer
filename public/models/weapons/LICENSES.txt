@@ -1,0 +1,18 @@
+AimGODLabX 3D Weapon Models — Third-Party Licenses & Attributions
+
+1. Tactical Pistol — /models/weapons/usp-s.glb (web-optimized WebP/mesh variant)
+   Original Work: "CSGO USP-S" by Josby (https://sketchfab.com/Josby)
+   Source: https://sketchfab.com/3d-models/csgo-usp-s-ce3e494710244aad82ac01472bf9123d
+   License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+2. Precision Sniper Rifle — /models/weapons/awp.glb (web-optimized WebP/mesh variant)
+   Original Work: "AWP" by forestie (https://sketchfab.com/forestie)
+   Source: https://sketchfab.com/3d-models/awp-b7101f0325aa4b0dad8512d0ec67bfa1
+   License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+3. Designated Marksman Rifle — /models/weapons/dmr.glb
+   Original Work: 50+ LowPoly Guns Pack (Sniper Rifle #2) by Quaternius (https://quaternius.com/)
+   License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+4. Assault Rifle — /models/weapons/pp19.glb (web-optimized WebP/mesh variant)
+   PP-19-01 Vityaz tactical carbine model integrated from local project weapon assets.
