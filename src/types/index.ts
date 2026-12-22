@@ -114,9 +114,16 @@ export const CROSSHAIR_SIZE_PRESETS: Record<Exclude<CrosshairSize, 'custom'>, nu
 export const CROSSHAIR_SIZE_MIN_PX = 12;
 export const CROSSHAIR_SIZE_MAX_PX = 64;
 export const DEFAULT_CROSSHAIR_SIZE_PX = 32;
-export const DEFAULT_FPS_SENSITIVITY = 0.45;
-export const FPS_SENSITIVITY_MIN = 0.1;
-export const FPS_SENSITIVITY_MAX = 2.0;
+export const DEFAULT_FPS_SENSITIVITY = 0.5;
+export const FPS_SENSITIVITY_MIN = 0;
+export const FPS_SENSITIVITY_MAX = 5;
+export const FPS_SENSITIVITY_STEP = 0.1;
+
+export function clampFpsSensitivity(val: number): number {
+  const safe = Number.isFinite(val) ? val : DEFAULT_FPS_SENSITIVITY;
+  const clamped = Math.max(FPS_SENSITIVITY_MIN, Math.min(FPS_SENSITIVITY_MAX, safe));
+  return Math.round(clamped * 10) / 10;
+}
 
 /**
  * Scale conversion: 1 virtual mm = 0.003 Three.js units.

@@ -45,6 +45,9 @@ interface ArenaSceneProps {
 const NO_RAYCAST = () => {};
 const NO_MISS = () => {};
 const TMP_VEC = new THREE.Vector3();
+const TMP_EULER = new THREE.Euler(0, 0, 0, 'YXZ');
+const TMP_DIR = new THREE.Vector3();
+const TMP_GAZE_PT = new THREE.Vector3();
 const MISS_END_VEC = new THREE.Vector3();
 const CENTER_NDC = new THREE.Vector2(0, 0);
 const Z_TARGET_PLANE = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
@@ -131,6 +134,18 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
   const isTrackingMode = scenario.isTracking;
   const hasHpBar = scenario.hp !== undefined;
 
+  // Fixed forward Reference Camera at the eye anchor for 2D replay NDC projection.
+  // In FPS pointer-lock mode, world targets stay fixed and the eye gaze ray sweeps across
+  // this fixed arena plane so 2D Replay captures true cursor flicks, overshoots, and hits.
+  const refCamera = useMemo(() => {
+    const cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 100);
+    cam.position.set(EYE_POSITION[0], EYE_POSITION[1], EYE_POSITION[2]);
+    cam.rotation.order = 'YXZ';
+    cam.rotation.set(0, 0, 0, 'YXZ');
+    cam.updateMatrixWorld();
+    return cam;
+  }, []);
+
   const fogInstance = useMemo(
     () => new THREE.Fog(room.fogColor, room.fogNear, room.fogFar),
     [room.fogColor, room.fogNear, room.fogFar]
@@ -175,23 +190,66 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
     };
   }, [shape, customUrl]);
 
+  const syncRefCamera = () => {
+    if (camera instanceof THREE.PerspectiveCamera) {
+      let dirty = false;
+      if (refCamera.aspect !== camera.aspect) {
+        refCamera.aspect = camera.aspect;
+        dirty = true;
+      }
+      if (refCamera.fov !== camera.fov) {
+        refCamera.fov = camera.fov;
+        dirty = true;
+      }
+      if (dirty) {
+        refCamera.updateProjectionMatrix();
+      }
+    }
+    refCamera.updateMatrixWorld();
+  };
+
   const projectWorldToNdc = (pos: [number, number, number]): [number, number] => {
+    if (isFpsMode) {
+      syncRefCamera();
+      TMP_VEC.set(pos[0], pos[1], pos[2]).project(refCamera);
+      return [TMP_VEC.x, TMP_VEC.y];
+    }
     TMP_VEC.set(pos[0], pos[1], pos[2]).project(camera);
     return [TMP_VEC.x, TMP_VEC.y];
+  };
+
+  const computeFpsGazeArenaNdc = (): [number, number] => {
+    syncRefCamera();
+    TMP_DIR.set(0, 0, -1).applyEuler(TMP_EULER.set(pitchRef.current, yawRef.current, 0, 'YXZ'));
+    const sim = simulationRef.current;
+    const firstTgt = sim?.targets[0];
+    const planeZ =
+      scenario.behavior === 'incoming' && firstTgt
+        ? firstTgt.position[2]
+        : scenario.spawnBounds.z;
+    // Prevent perspective sign-flip if the camera turns past ~81 degrees from forward
+    const projDirZ = Math.min(-0.15, TMP_DIR.z);
+    const t = Math.max(1.5, (planeZ - EYE_POSITION[2]) / projDirZ);
+    TMP_GAZE_PT.set(
+      EYE_POSITION[0] + TMP_DIR.x * t,
+      EYE_POSITION[1] + TMP_DIR.y * t,
+      EYE_POSITION[2] + projDirZ * t
+    ).project(refCamera);
+    return [
+      Math.max(-1.8, Math.min(1.8, TMP_GAZE_PT.x)),
+      Math.max(-1.8, Math.min(1.8, TMP_GAZE_PT.y)),
+    ];
   };
 
   useEffect(() => {
     const sim = simulationRef.current;
     if (sim) {
-      sim.setNdcProjector((pos) => {
-        TMP_VEC.set(pos[0], pos[1], pos[2]).project(camera);
-        return [TMP_VEC.x, TMP_VEC.y];
-      });
+      sim.setNdcProjector((pos) => projectWorldToNdc(pos));
     }
     return () => {
       simulationRef.current?.setNdcProjector(undefined);
     };
-  }, [simulationRef, camera]);
+  }, [simulationRef, camera, refCamera, isFpsMode]);
 
   // Reset virtual eye position & camera angles when drill/session resets or mode switches
   useEffect(() => {
@@ -302,13 +360,10 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
         const hitId = hits[0].object.userData.targetId as string | undefined;
         if (hitId) {
           const pos = simulationRef.current?.positions.get(hitId);
-          let tNdc: [number, number] | undefined;
-          if (pos) {
-            TMP_VEC.set(pos[0], pos[1], pos[2]).project(camera);
-            tNdc = [TMP_VEC.x, TMP_VEC.y];
-          }
+          const tNdc = pos ? projectWorldToNdc(pos) : undefined;
           const pt = hits[0].point;
-          onTargetHit(hitId, [0, 0], tNdc, [pt.x, pt.y, pt.z]);
+          const hitPointerNdc = projectWorldToNdc([pt.x, pt.y, pt.z]);
+          onTargetHit(hitId, hitPointerNdc, tNdc, [pt.x, pt.y, pt.z]);
           return;
         }
       }
@@ -322,7 +377,7 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
           const d = Math.hypot(TMP_VEC.x, TMP_VEC.y);
           if (d < bestDist) {
             bestDist = d;
-            nearestNdc = [TMP_VEC.x, TMP_VEC.y];
+            nearestNdc = projectWorldToNdc(pos);
           }
         }
       }
@@ -337,7 +392,8 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
               raycaster.ray.origin.y + raycaster.ray.direction.y * 9.5,
               raycaster.ray.origin.z + raycaster.ray.direction.z * 9.5,
             ];
-      onMissClick([0, 0], nearestNdc, missPt);
+      const missPointerNdc = computeFpsGazeArenaNdc();
+      onMissClick(missPointerNdc, nearestNdc, missPt);
     };
 
     const supportsRaw = 'onpointerrawupdate' in window;
@@ -355,7 +411,7 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
       document.removeEventListener('pointerlockchange', handlePointerLockReset);
       canvas.removeEventListener('pointerdown', handlePointerDown);
     };
-  }, [isFpsMode, gl, camera, isPlayingRef, isPausedRef, simulationRef, onTargetHit, onMissClick]);
+  }, [isFpsMode, gl, camera, refCamera, scenario, isPlayingRef, isPausedRef, simulationRef, onTargetHit, onMissClick]);
 
   // Drive simulation movement, cursor trajectory capture & continuous tracking inside R3F frame loop
   useFrame((state, delta) => {
@@ -368,8 +424,9 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
       camera.updateMatrixWorld();
     }
 
-    const aimNdcX = isFpsMode ? 0 : state.pointer.x;
-    const aimNdcY = isFpsMode ? 0 : state.pointer.y;
+    const [aimNdcX, aimNdcY] = isFpsMode
+      ? computeFpsGazeArenaNdc()
+      : [state.pointer.x, state.pointer.y];
 
     sim.sampleCursorFrame(aimNdcX, aimNdcY, delta);
     sim.tick(delta);

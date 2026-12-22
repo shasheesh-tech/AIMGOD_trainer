@@ -23,6 +23,8 @@ import {
   DifficultyPreset,
   FPS_SENSITIVITY_MAX,
   FPS_SENSITIVITY_MIN,
+  FPS_SENSITIVITY_STEP,
+  clampFpsSensitivity,
   SessionConfig,
   ShootingMode,
   VISUAL_COLOR_PRESETS,
@@ -384,17 +386,19 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
                     <div className="flex items-center justify-between text-[11px] font-mono">
                       <span className="text-lab-ink">FPS Sensitivity</span>
                       <span className="text-console-cyan font-bold tabular-nums">
-                        {fpsSensitivity.toFixed(2)}
+                        {fpsSensitivity.toFixed(1)}
                       </span>
                     </div>
                     <input
                       type="range"
                       min={FPS_SENSITIVITY_MIN}
                       max={FPS_SENSITIVITY_MAX}
-                      step={0.05}
+                      step={FPS_SENSITIVITY_STEP}
                       value={fpsSensitivity}
                       onChange={(e) =>
-                        onUpdateVisualConfig({ fpsSensitivity: Number(e.target.value) })
+                        onUpdateVisualConfig({
+                          fpsSensitivity: clampFpsSensitivity(Number(e.target.value)),
+                        })
                       }
                       aria-label="First-person mouse sensitivity"
                       className="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-lab-bevel [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-console-cyan"
@@ -511,7 +515,7 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
           <Crosshair className="w-3.5 h-3.5 text-console-cyan" />
           <span>
             {isFpsMode
-              ? `FIRST-PERSON POINTER LOCK • CENTER RAY • SENS ${fpsSensitivity.toFixed(2)}`
+              ? `FIRST-PERSON POINTER LOCK • CENTER RAY • SENS ${fpsSensitivity.toFixed(1)}`
               : 'RAYCAST HIT ENGINE ACTIVE • FREE CURSOR'}
           </span>
         </div>

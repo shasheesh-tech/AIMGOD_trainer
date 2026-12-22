@@ -14,6 +14,8 @@ import {
   DEFAULT_TARGET_COLOR,
   FPS_SENSITIVITY_MAX,
   FPS_SENSITIVITY_MIN,
+  FPS_SENSITIVITY_STEP,
+  clampFpsSensitivity,
   MM_TO_SCENE,
   SessionConfig,
   SIZE_PRESETS,
@@ -622,7 +624,7 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
                   FPS Camera Sensitivity <span className="text-signal-ok">(Ranked-Safe)</span>
                 </span>
                 <span className="font-mono font-bold text-xs text-console-cyan tabular-nums">
-                  {activeFpsSensitivity.toFixed(2)}
+                  {activeFpsSensitivity.toFixed(1)}
                 </span>
               </div>
               <div className="flex items-center gap-2.5">
@@ -630,9 +632,11 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
                   type="range"
                   min={FPS_SENSITIVITY_MIN}
                   max={FPS_SENSITIVITY_MAX}
-                  step={0.05}
+                  step={FPS_SENSITIVITY_STEP}
                   value={activeFpsSensitivity}
-                  onChange={(e) => onUpdateConfig({ fpsSensitivity: Number(e.target.value) })}
+                  onChange={(e) =>
+                    onUpdateConfig({ fpsSensitivity: clampFpsSensitivity(Number(e.target.value)) })
+                  }
                   aria-label="First-person mouse sensitivity"
                   className="flex-1 min-w-0 h-1.5 rounded-full appearance-none cursor-pointer bg-lab-bevel [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-console-cyan [&::-webkit-slider-thumb]:cursor-pointer console-focus"
                 />

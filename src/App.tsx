@@ -14,8 +14,7 @@ import {
   DEFAULT_CROSSHAIR_SIZE_PX,
   DEFAULT_FPS_SENSITIVITY,
   DEFAULT_TARGET_COLOR,
-  FPS_SENSITIVITY_MAX,
-  FPS_SENSITIVITY_MIN,
+  clampFpsSensitivity,
   RANKED_STANDARD_DURATION,
   CrosshairSize,
 } from './types';
@@ -57,19 +56,34 @@ const VISUAL_COLORS_STORAGE_KEY = 'aimgod_visual_colors_v1';
 const FPS_SENS_STORAGE_KEY = 'aimgod_fps_sens_v1';
 const HISTORY_PAGE_SIZE = 15;
 
-function loadSavedFpsSensitivity(): number {
+function loadSavedFpsSensitivity(userId?: string): number {
   try {
-    const raw = localStorage.getItem(FPS_SENS_STORAGE_KEY);
-    if (raw) {
+    const perUserRaw = userId
+      ? localStorage.getItem(`${FPS_SENS_STORAGE_KEY}_${userId}`)
+      : null;
+    const raw = perUserRaw ?? localStorage.getItem(FPS_SENS_STORAGE_KEY);
+    if (raw !== null) {
       const val = Number(raw);
       if (Number.isFinite(val)) {
-        return Math.max(FPS_SENSITIVITY_MIN, Math.min(FPS_SENSITIVITY_MAX, val));
+        return clampFpsSensitivity(val);
       }
     }
   } catch {
     // ignore parse errors
   }
   return DEFAULT_FPS_SENSITIVITY;
+}
+
+function saveLocalFpsSensitivity(value: number, userId?: string): void {
+  const clamped = clampFpsSensitivity(value);
+  try {
+    localStorage.setItem(FPS_SENS_STORAGE_KEY, String(clamped));
+    if (userId) {
+      localStorage.setItem(`${FPS_SENS_STORAGE_KEY}_${userId}`, String(clamped));
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 function loadSavedVisualColors(): { targetColor: string; crosshairColor: string } {
@@ -267,7 +281,18 @@ export const App: React.FC = () => {
       if (activeUserIdRef.current !== profile.id) return;
 
       if (settingsRes.ok && settingsRes.data) {
-        setSessionConfig((prev) => ({ ...prev, ...settingsRes.data }));
+        const mergedSettings = { ...settingsRes.data };
+        if (mergedSettings.fpsSensitivity !== undefined) {
+          saveLocalFpsSensitivity(mergedSettings.fpsSensitivity, profile.id);
+        } else {
+          mergedSettings.fpsSensitivity = loadSavedFpsSensitivity(profile.id);
+        }
+        setSessionConfig((prev) => ({ ...prev, ...mergedSettings }));
+      } else {
+        setSessionConfig((prev) => ({
+          ...prev,
+          fpsSensitivity: loadSavedFpsSensitivity(profile.id),
+        }));
       }
       if (historyRes.ok && historyRes.data) {
         setCloudHistory(historyRes.data.items);
@@ -363,6 +388,10 @@ export const App: React.FC = () => {
       if (event === 'SIGNED_OUT') {
         setUser(authService.continueAsGuest());
         clearAuthenticatedAccountData();
+        setSessionConfig((prev) => ({
+          ...prev,
+          fpsSensitivity: loadSavedFpsSensitivity(),
+        }));
         return;
       }
       if ((event === 'SIGNED_IN' || event === 'USER_UPDATED') && profile) {
@@ -407,11 +436,12 @@ export const App: React.FC = () => {
         }
       }
       if (partial.fpsSensitivity !== undefined) {
-        try {
-          localStorage.setItem(FPS_SENS_STORAGE_KEY, String(next.fpsSensitivity ?? DEFAULT_FPS_SENSITIVITY));
-        } catch {
-          // ignore storage errors
-        }
+        const normalizedSens = clampFpsSensitivity(partial.fpsSensitivity);
+        next.fpsSensitivity = normalizedSens;
+        saveLocalFpsSensitivity(
+          normalizedSens,
+          user.isLoggedIn && user.authMode === 'supabase' ? user.id : undefined
+        );
       }
       if (user.isLoggedIn && user.authMode === 'supabase') {
         if (settingsSaveTimerRef.current !== null) {
@@ -760,6 +790,10 @@ export const App: React.FC = () => {
           user={user}
           onToggleAuth={handleToggleAuth}
           playerSummary={navbarPlayerSummary}
+          fpsSensitivity={sessionConfig.fpsSensitivity ?? DEFAULT_FPS_SENSITIVITY}
+          onUpdateSensitivity={(val) =>
+            handleUpdateConfig({ fpsSensitivity: clampFpsSensitivity(val) })
+          }
         />
 
         <Shell screen={currentScreen} backgroundActive={dashboardRevealed}>

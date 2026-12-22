@@ -2,6 +2,7 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
   ArenaTheme,
   CapturedTelemetrySummaryMeta,
+  clampFpsSensitivity,
   ComputedMetricsSummary,
   CrosshairStyle,
   ModeMetrics,
@@ -88,6 +89,7 @@ interface DbUserSettingsRow {
   preferred_target_size: string;
   preferred_custom_size_mm: number;
   preferred_duration: number;
+  preferred_fps_sensitivity?: number | null;
 }
 
 function resolveDiameterMm(config: SessionConfig): number {
@@ -633,6 +635,9 @@ export async function deleteTrainingSession(
   return { ok: true, data: null };
 }
 
+const BASE_USER_SETTINGS_SELECT =
+  'preferred_mode, preferred_weapon, preferred_environment, preferred_crosshair, preferred_target_shape, preferred_target_size, preferred_custom_size_mm, preferred_duration';
+
 /**
  * Load persistent dashboard/arena preferences for the authenticated user.
  */
@@ -643,13 +648,22 @@ export async function fetchUserSettings(
     return { ok: false, error: 'Supabase client is not configured.' };
   }
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('user_settings')
-    .select(
-      'preferred_mode, preferred_weapon, preferred_environment, preferred_crosshair, preferred_target_shape, preferred_target_size, preferred_custom_size_mm, preferred_duration'
-    )
+    .select(`${BASE_USER_SETTINGS_SELECT}, preferred_fps_sensitivity`)
     .eq('user_id', userId)
     .maybeSingle();
+
+  // Safe fallback if migration 009 has not yet added preferred_fps_sensitivity
+  if (error && error.message.toLowerCase().includes('preferred_fps_sensitivity')) {
+    const fallbackRes = await supabase
+      .from('user_settings')
+      .select(BASE_USER_SETTINGS_SELECT)
+      .eq('user_id', userId)
+      .maybeSingle();
+    data = fallbackRes.data as typeof data;
+    error = fallbackRes.error;
+  }
 
   if (error) {
     return { ok: false, error: error.message };
@@ -661,18 +675,25 @@ export async function fetchUserSettings(
   const row = data as DbUserSettingsRow;
   const normalizedMode =
     row.preferred_mode === 'static_practice' ? 'gridshot' : (row.preferred_mode as ShootingMode);
+  const parsed: Partial<SessionConfig> = {
+    mode: normalizedMode,
+    weapon: row.preferred_weapon as WeaponId,
+    arenaTheme: row.preferred_environment as ArenaTheme,
+    crosshair: row.preferred_crosshair as CrosshairStyle,
+    targetShape: row.preferred_target_shape as TargetShape,
+    targetSize: row.preferred_target_size as TargetSize,
+    customSizeMm: row.preferred_custom_size_mm,
+    duration: row.preferred_duration as SessionDuration,
+  };
+  if (
+    typeof row.preferred_fps_sensitivity === 'number' &&
+    Number.isFinite(row.preferred_fps_sensitivity)
+  ) {
+    parsed.fpsSensitivity = clampFpsSensitivity(row.preferred_fps_sensitivity);
+  }
   return {
     ok: true,
-    data: {
-      mode: normalizedMode,
-      weapon: row.preferred_weapon as WeaponId,
-      arenaTheme: row.preferred_environment as ArenaTheme,
-      crosshair: row.preferred_crosshair as CrosshairStyle,
-      targetShape: row.preferred_target_shape as TargetShape,
-      targetSize: row.preferred_target_size as TargetSize,
-      customSizeMm: row.preferred_custom_size_mm,
-      duration: row.preferred_duration as SessionDuration,
-    },
+    data: parsed,
   };
 }
 
@@ -687,20 +708,35 @@ export async function saveUserSettings(
     return { ok: false, error: 'Supabase client is not configured.' };
   }
 
-  const { error } = await supabase.from('user_settings').upsert(
+  const basePayload = {
+    user_id: userId,
+    preferred_mode: config.mode,
+    preferred_weapon: config.weapon,
+    preferred_environment: config.arenaTheme,
+    preferred_crosshair: config.crosshair,
+    preferred_target_shape: config.targetShape,
+    preferred_target_size: config.targetSize,
+    preferred_custom_size_mm: Math.min(400, Math.max(30, Math.round(config.customSizeMm))),
+    preferred_duration: config.duration,
+  };
+
+  let { error } = await supabase.from('user_settings').upsert(
     {
-      user_id: userId,
-      preferred_mode: config.mode,
-      preferred_weapon: config.weapon,
-      preferred_environment: config.arenaTheme,
-      preferred_crosshair: config.crosshair,
-      preferred_target_shape: config.targetShape,
-      preferred_target_size: config.targetSize,
-      preferred_custom_size_mm: Math.min(400, Math.max(30, Math.round(config.customSizeMm))),
-      preferred_duration: config.duration,
+      ...basePayload,
+      ...(config.fpsSensitivity !== undefined
+        ? { preferred_fps_sensitivity: clampFpsSensitivity(config.fpsSensitivity) }
+        : {}),
     },
     { onConflict: 'user_id' }
   );
+
+  // Safe fallback if migration 009 has not yet added preferred_fps_sensitivity
+  if (error && error.message.toLowerCase().includes('preferred_fps_sensitivity')) {
+    const fallbackRes = await supabase
+      .from('user_settings')
+      .upsert(basePayload, { onConflict: 'user_id' });
+    error = fallbackRes.error;
+  }
 
   if (error) {
     return { ok: false, error: error.message };

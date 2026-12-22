@@ -7,11 +7,20 @@ import {
   LogIn,
   LogOut,
   ShieldCheck,
+  Sliders,
   Target,
   Trophy,
   UserCog,
 } from 'lucide-react';
-import { Screen, UserProfile } from '../../types';
+import {
+  clampFpsSensitivity,
+  DEFAULT_FPS_SENSITIVITY,
+  FPS_SENSITIVITY_MAX,
+  FPS_SENSITIVITY_MIN,
+  FPS_SENSITIVITY_STEP,
+  Screen,
+  UserProfile,
+} from '../../types';
 import { AimGodLogo } from '../brand/AimGodLogo';
 import { OperativeAvatar } from '../brand/OperativeAvatar';
 
@@ -27,6 +36,8 @@ interface NavbarProps {
   user: UserProfile;
   onToggleAuth: () => void;
   playerSummary?: NavbarPlayerSummary;
+  fpsSensitivity?: number;
+  onUpdateSensitivity?: (value: number) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -35,9 +46,28 @@ export const Navbar: React.FC<NavbarProps> = ({
   user,
   onToggleAuth,
   playerSummary,
+  fpsSensitivity,
+  onUpdateSensitivity,
 }) => {
   const [profileOpen, setProfileOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const normalizedSensitivity = clampFpsSensitivity(
+    fpsSensitivity ?? DEFAULT_FPS_SENSITIVITY
+  );
+  const [sensDraft, setSensDraft] = useState<string>(() =>
+    normalizedSensitivity.toFixed(1)
+  );
+
+  useEffect(() => {
+    setSensDraft(normalizedSensitivity.toFixed(1));
+  }, [normalizedSensitivity]);
+
+  const applySensitivity = (nextValue: number) => {
+    const clamped = clampFpsSensitivity(nextValue);
+    setSensDraft(clamped.toFixed(1));
+    onUpdateSensitivity?.(clamped);
+  };
 
   const isRegistered = user.isLoggedIn && user.authMode === 'supabase';
   const displayName = user.isLoggedIn ? user.username : 'Guest Operative';
@@ -244,6 +274,103 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {/* Mouse / Touchpad Sensitivity Setting (0.0 – 5.0 in 0.1 steps) */}
+                {onUpdateSensitivity && (
+                  <div className="p-2.5 rounded-sm bg-lab-void/90 border border-lab-rule space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-lab-label">
+                        <Sliders className="w-3 h-3 text-console-cyan" />
+                        <span>Mouse / Touchpad Sens</span>
+                      </span>
+                      <span
+                        data-testid="profile-sens-value"
+                        className="text-xs font-mono font-bold text-console-cyan tabular-nums"
+                      >
+                        {normalizedSensitivity.toFixed(1)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          applySensitivity(normalizedSensitivity - FPS_SENSITIVITY_STEP)
+                        }
+                        disabled={normalizedSensitivity <= FPS_SENSITIVITY_MIN}
+                        aria-label="Decrease sensitivity by 0.1"
+                        className="px-1.5 py-1 rounded-sm border border-lab-rule bg-lab-recess text-[11px] font-mono text-lab-ink hover:border-lab-bevel hover:text-lab-peak disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        -0.1
+                      </button>
+                      <input
+                        type="range"
+                        min={FPS_SENSITIVITY_MIN}
+                        max={FPS_SENSITIVITY_MAX}
+                        step={FPS_SENSITIVITY_STEP}
+                        value={normalizedSensitivity}
+                        onChange={(e) => applySensitivity(Number(e.target.value))}
+                        aria-label="Profile mouse and touchpad sensitivity"
+                        className="flex-1 min-w-0 h-1.5 rounded-full appearance-none cursor-pointer bg-lab-bevel [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-console-cyan [&::-webkit-slider-thumb]:cursor-pointer console-focus"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          applySensitivity(normalizedSensitivity + FPS_SENSITIVITY_STEP)
+                        }
+                        disabled={normalizedSensitivity >= FPS_SENSITIVITY_MAX}
+                        aria-label="Increase sensitivity by 0.1"
+                        className="px-1.5 py-1 rounded-sm border border-lab-rule bg-lab-recess text-[11px] font-mono text-lab-ink hover:border-lab-bevel hover:text-lab-peak disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        +0.1
+                      </button>
+                      <input
+                        type="number"
+                        min={FPS_SENSITIVITY_MIN}
+                        max={FPS_SENSITIVITY_MAX}
+                        step={FPS_SENSITIVITY_STEP}
+                        value={sensDraft}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setSensDraft(raw);
+                          const parsed = Number(raw);
+                          if (raw.trim() !== '' && Number.isFinite(parsed)) {
+                            onUpdateSensitivity(clampFpsSensitivity(parsed));
+                          }
+                        }}
+                        onBlur={() => setSensDraft(normalizedSensitivity.toFixed(1))}
+                        aria-label="Exact sensitivity value"
+                        className="w-14 px-1.5 py-1 rounded-sm border border-lab-rule bg-lab-recess text-right font-mono text-xs text-lab-peak tabular-nums focus:outline-none focus:border-console-cyan"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1">
+                      {[
+                        { label: '0.3 Low', val: 0.3 },
+                        { label: '0.5 Std', val: 0.5 },
+                        { label: '1.2 High', val: 1.2 },
+                        { label: '2.5 Pad', val: 2.5 },
+                      ].map((preset) => {
+                        const active =
+                          Math.abs(normalizedSensitivity - preset.val) < 0.05;
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => applySensitivity(preset.val)}
+                            className={`py-1 px-1 rounded-sm border text-[10px] font-mono transition-colors cursor-pointer ${
+                              active
+                                ? 'border-console-cyan/60 bg-console-cyan/10 text-console-cyan font-semibold'
+                                : 'border-lab-rule bg-lab-recess text-lab-label hover:text-lab-ink hover:border-lab-bevel'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Action Controls */}
                 <div className="pt-2 border-t border-lab-rule space-y-1.5">
