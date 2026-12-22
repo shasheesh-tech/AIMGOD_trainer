@@ -73,15 +73,33 @@ export const TargetShapePreviewGraphic: React.FC<{
   shape: TargetShape;
   sizePx?: number;
   customUrl?: string;
+  targetColor?: string;
   lightBg?: boolean;
   active?: boolean;
   interactive?: boolean;
-}> = React.memo(({ shape, sizePx = 44, customUrl, lightBg = false, active = false, interactive = true }) => {
+}> = React.memo(({ shape, sizePx = 44, customUrl, targetColor, lightBg = false, active = false, interactive = true }) => {
   const rawId = useId().replace(/[^a-zA-Z0-9]/g, '');
   const gradId = `tgtGrad${lightBg ? 'L' : 'D'}${rawId}`;
-  const stroke = active && !lightBg ? '#00F0FF' : lightBg ? '#0f172a' : '#E4E2E3';
-  const fillLight = lightBg ? 'rgba(15, 23, 42, 0.25)' : active ? 'rgba(0, 240, 255, 0.35)' : 'rgba(190, 199, 215, 0.35)';
-  const fillMid = lightBg ? 'rgba(30, 41, 59, 0.45)' : active ? 'rgba(56, 189, 248, 0.28)' : 'rgba(143, 145, 150, 0.25)';
+  const hasCustomColor = Boolean(targetColor && /^#[0-9a-fA-F]{6}$/.test(targetColor));
+  const isDarkCustom = Boolean(
+    hasCustomColor &&
+      targetColor &&
+      parseInt(targetColor.slice(1, 3), 16) * 0.2126 +
+        parseInt(targetColor.slice(3, 5), 16) * 0.7152 +
+        parseInt(targetColor.slice(5, 7), 16) * 0.0722 <
+        42
+  );
+  const stroke = isDarkCustom
+    ? '#cbd5e1'
+    : hasCustomColor
+      ? targetColor
+      : active && !lightBg
+        ? '#00F0FF'
+        : lightBg
+          ? '#0f172a'
+          : '#E4E2E3';
+  const fillLight = hasCustomColor ? targetColor : lightBg ? 'rgba(15, 23, 42, 0.25)' : active ? 'rgba(0, 240, 255, 0.35)' : 'rgba(190, 199, 215, 0.35)';
+  const fillMid = hasCustomColor ? targetColor : lightBg ? 'rgba(30, 41, 59, 0.45)' : active ? 'rgba(56, 189, 248, 0.28)' : 'rgba(143, 145, 150, 0.25)';
   const motionClass = interactive
     ? active
       ? 'symbol-shape-hover symbol-active-float'
@@ -109,9 +127,9 @@ export const TargetShapePreviewGraphic: React.FC<{
     >
       <defs>
         <radialGradient id={gradId} cx="35%" cy="32%" r="65%">
-          <stop offset="0%" stopColor={lightBg ? '#475569' : '#f1f5f9'} />
-          <stop offset="55%" stopColor={lightBg ? '#1e293b' : '#94a3b8'} />
-          <stop offset="100%" stopColor={lightBg ? '#0f172a' : '#334155'} />
+          <stop offset="0%" stopColor={hasCustomColor ? '#ffffff' : lightBg ? '#475569' : '#f1f5f9'} />
+          <stop offset="55%" stopColor={hasCustomColor ? targetColor : lightBg ? '#1e293b' : '#94a3b8'} />
+          <stop offset="100%" stopColor={hasCustomColor ? '#0f172a' : lightBg ? '#0f172a' : '#334155'} />
         </radialGradient>
       </defs>
 
@@ -254,10 +272,11 @@ export const TargetShapePreviewGraphic: React.FC<{
 export const ArenaViewportPreview: React.FC<{
   theme: ArenaThemeDefinition | ArenaTheme;
   targetShape?: TargetShape;
+  targetColor?: string;
   customTargetUrl?: string;
   heightClass?: string;
   children?: React.ReactNode;
-}> = React.memo(({ theme, targetShape, customTargetUrl, heightClass = 'h-36', children }) => {
+}> = React.memo(({ theme, targetShape, targetColor, customTargetUrl, heightClass = 'h-36', children }) => {
   const spec = typeof theme === 'string' ? getArenaThemeDefinition(theme) : theme;
 
   return (
@@ -283,13 +302,14 @@ export const ArenaViewportPreview: React.FC<{
         }}
       />
 
-      {/* Optional custom shape thumbnail overlay in top-right or center */}
+      {/* Optional live target shape & color overlay */}
       <div className="relative z-10 w-full h-full flex items-center justify-center">
-        {targetShape && targetShape !== 'sphere' && (
-          <div className="pointer-events-none -mt-3 opacity-90">
+        {targetShape && (targetShape !== 'sphere' || Boolean(targetColor)) && (
+          <div className="pointer-events-none -mt-3 opacity-95">
             <TargetShapePreviewGraphic
               shape={targetShape}
               sizePx={30}
+              targetColor={targetColor}
               customUrl={customTargetUrl}
               lightBg={spec.isLightBackdrop}
             />

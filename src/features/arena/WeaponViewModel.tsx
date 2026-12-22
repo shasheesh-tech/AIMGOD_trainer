@@ -10,16 +10,18 @@ import { WeaponEffects, type WeaponShotEvent } from './WeaponEffects';
 interface WeaponViewModelProps {
   weaponId: WeaponId;
   shotEventRef: React.MutableRefObject<WeaponShotEvent | null>;
+  isFpsMode?: boolean;
 }
 
 /**
  * First-person camera-synced weapon viewmodel with two-handed tactical rig,
- * subtle cursor sway, idle breathing, recoil recovery, and muzzle/tracer VFX.
- * Strictly visual-only: never intercepts pointer raycasts or modifies aiming.
+ * recoil recovery, and muzzle/tracer VFX.
+ * In FPS Pointer Lock mode, locks rigidly to camera orientation without cursor drift.
  */
 export const WeaponViewModel: React.FC<WeaponViewModelProps> = ({
   weaponId,
   shotEventRef,
+  isFpsMode = false,
 }) => {
   const weapon = getWeaponDefinition(weaponId);
 
@@ -78,31 +80,37 @@ export const WeaponViewModel: React.FC<WeaponViewModelProps> = ({
     recoilRef.current.roll *= decay;
     recoilRef.current.swapDrop *= Math.exp(-14 * dt);
 
-    // 4. Snappy crosshair-coupled arm & weapon aiming
-    const persp = camera as THREE.PerspectiveCamera;
-    const fovRad = THREE.MathUtils.degToRad(persp.fov ?? 50);
-    const aspect = persp.aspect || 16 / 9;
-    const aimDepth = 7.5; // target arena plane distance ahead of camera
-    const halfH = Math.tan(fovRad * 0.5) * aimDepth;
-    const halfW = halfH * aspect;
+    // 4. Aim pose coupling: fixed stance locked to view in FPS mode, or cursor-coupled in free-cursor mode
+    let targetShiftX = 0;
+    let targetShiftY = 0;
+    let targetYaw = weapon.hipRotation[1];
+    let targetPitch = weapon.hipRotation[0];
+    let pointerRoll = 0;
 
-    // Hand/arm shifts cleanly toward crosshair quadrant while remaining grounded in lower-right foreground
-    const targetShiftX = pointer.x * 0.145;
-    const targetShiftY = pointer.y * 0.095;
+    if (!isFpsMode) {
+      const persp = camera as THREE.PerspectiveCamera;
+      const fovRad = THREE.MathUtils.degToRad(persp.fov ?? 50);
+      const aspect = persp.aspect || 16 / 9;
+      const aimDepth = 7.5; // target arena plane distance ahead of camera
+      const halfH = Math.tan(fovRad * 0.5) * aimDepth;
+      const halfW = halfH * aspect;
 
-    // Exact ray direction from weapon pivot toward crosshair point on target plane
-    const pivotCamX = weapon.hipPosition[0] + targetShiftX;
-    const pivotCamY = weapon.hipPosition[1] + targetShiftY;
-    const pivotCamZ = weapon.hipPosition[2];
-    const toTargetX = pointer.x * halfW - pivotCamX;
-    const toTargetY = pointer.y * halfH - pivotCamY;
-    const toTargetZ = -aimDepth - pivotCamZ; // negative (forward -Z)
+      targetShiftX = pointer.x * 0.145;
+      targetShiftY = pointer.y * 0.095;
 
-    const rawYaw = Math.atan2(-toTargetX, -toTargetZ);
-    const rawPitch = Math.atan2(toTargetY, Math.hypot(toTargetX, toTargetZ));
-    // Clamp slightly below full 90° so stock/forearms always stay cleanly in front of camera near plane
-    const targetYaw = THREE.MathUtils.clamp(rawYaw * 0.92, -0.58, 0.58);
-    const targetPitch = THREE.MathUtils.clamp(rawPitch * 0.92, -0.44, 0.44);
+      const pivotCamX = weapon.hipPosition[0] + targetShiftX;
+      const pivotCamY = weapon.hipPosition[1] + targetShiftY;
+      const pivotCamZ = weapon.hipPosition[2];
+      const toTargetX = pointer.x * halfW - pivotCamX;
+      const toTargetY = pointer.y * halfH - pivotCamY;
+      const toTargetZ = -aimDepth - pivotCamZ;
+
+      const rawYaw = Math.atan2(-toTargetX, -toTargetZ);
+      const rawPitch = Math.atan2(toTargetY, Math.hypot(toTargetX, toTargetZ));
+      targetYaw = THREE.MathUtils.clamp(rawYaw * 0.92, -0.58, 0.58);
+      targetPitch = THREE.MathUtils.clamp(rawPitch * 0.92, -0.44, 0.44);
+      pointerRoll = -pointer.x * 0.055;
+    }
 
     // Responsive 1:1 feel with slight high-frequency smoothing (34/s ≈ ~29ms time constant)
     const aimBlend = 1 - Math.exp(-34 * dt);
@@ -125,7 +133,7 @@ export const WeaponViewModel: React.FC<WeaponViewModelProps> = ({
       weaponPivotRef.current.rotation.set(
         swayRef.current.aimPitch + recoilRef.current.pitch,
         swayRef.current.aimYaw,
-        recoilRef.current.roll - pointer.x * 0.055
+        recoilRef.current.roll + pointerRoll
       );
     }
   });
@@ -166,6 +174,7 @@ export const WeaponViewModel: React.FC<WeaponViewModelProps> = ({
         weapon={weapon}
         muzzleRef={muzzleRef}
         shotEventRef={shotEventRef}
+        isFpsMode={isFpsMode}
       />
     </>
   );

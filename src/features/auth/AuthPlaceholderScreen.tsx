@@ -443,7 +443,7 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
           {/* Compact 3-Column System Telemetry Pillars */}
           <div className="relative z-10 grid grid-cols-3 gap-2.5">
             {[
-              { icon: Crosshair, label: '17 DRILLS', sub: '5 Disciplines' },
+              { icon: Crosshair, label: '36 DRILLS', sub: '5 Disciplines' },
               { icon: Layers, label: '10 RANGES', sub: '3D Arenas' },
               { icon: Cpu, label: 'SUPABASE', sub: authService.isBackendConnected ? 'Cloud RLS Active' : 'Env Required' },
             ].map((item) => {

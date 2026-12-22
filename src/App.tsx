@@ -10,7 +10,13 @@ import {
   TrainingSummary,
   CUSTOM_SIZE_DEFAULT_MM,
   DEFAULT_CROSSHAIR,
+  DEFAULT_CROSSHAIR_COLOR,
   DEFAULT_CROSSHAIR_SIZE_PX,
+  DEFAULT_FPS_SENSITIVITY,
+  DEFAULT_TARGET_COLOR,
+  FPS_SENSITIVITY_MAX,
+  FPS_SENSITIVITY_MIN,
+  RANKED_STANDARD_DURATION,
   CrosshairSize,
 } from './types';
 import { Navbar, NavbarPlayerSummary } from './components/layout/Navbar';
@@ -47,7 +53,43 @@ const GUEST_STORAGE_KEY = 'aimgod_trainer_guest_sessions_v2';
 const INTRO_SEEN_SESSION_KEY = 'aimgod_intro_seen_v1';
 const GUEST_ENTERED_SESSION_KEY = 'aimgod_guest_entered_v1';
 const CROSSHAIR_SIZE_STORAGE_KEY = 'aimgod_crosshair_size_v1';
+const VISUAL_COLORS_STORAGE_KEY = 'aimgod_visual_colors_v1';
+const FPS_SENS_STORAGE_KEY = 'aimgod_fps_sens_v1';
 const HISTORY_PAGE_SIZE = 15;
+
+function loadSavedFpsSensitivity(): number {
+  try {
+    const raw = localStorage.getItem(FPS_SENS_STORAGE_KEY);
+    if (raw) {
+      const val = Number(raw);
+      if (Number.isFinite(val)) {
+        return Math.max(FPS_SENSITIVITY_MIN, Math.min(FPS_SENSITIVITY_MAX, val));
+      }
+    }
+  } catch {
+    // ignore parse errors
+  }
+  return DEFAULT_FPS_SENSITIVITY;
+}
+
+function loadSavedVisualColors(): { targetColor: string; crosshairColor: string } {
+  try {
+    const raw = localStorage.getItem(VISUAL_COLORS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { targetColor?: string; crosshairColor?: string };
+      return {
+        targetColor: parsed.targetColor || DEFAULT_TARGET_COLOR,
+        crosshairColor: parsed.crosshairColor || DEFAULT_CROSSHAIR_COLOR,
+      };
+    }
+  } catch {
+    // ignore parse errors
+  }
+  return {
+    targetColor: DEFAULT_TARGET_COLOR,
+    crosshairColor: DEFAULT_CROSSHAIR_COLOR,
+  };
+}
 
 function loadSavedCrosshairSize(): { crosshairSize: CrosshairSize; crosshairSizePx: number } {
   try {
@@ -152,19 +194,23 @@ export const App: React.FC = () => {
   // Increment key to fully remount ArenaScreen (reset all state) on each new session
   const [arenaSessionKey, setArenaSessionKey] = useState<number>(1);
 
-  // Default Session Configuration — includes customSizeMm, crosshair, and crosshairSize
+  // Default Session Configuration — 60s Ranked Standard duration + visual color customization
   const [sessionConfig, setSessionConfig] = useState<SessionConfig>(() => {
     const savedCrosshairSize = loadSavedCrosshairSize();
+    const savedColors = loadSavedVisualColors();
     return {
       mode: 'gridshot',
-      duration: 30,
+      duration: RANKED_STANDARD_DURATION,
       targetShape: 'sphere',
+      targetColor: savedColors.targetColor,
       targetSize: 'medium',
       customSizeMm: CUSTOM_SIZE_DEFAULT_MM,
       arenaTheme: 'cyber_dark',
       crosshair: DEFAULT_CROSSHAIR,
       crosshairSize: savedCrosshairSize.crosshairSize,
       crosshairSizePx: savedCrosshairSize.crosshairSizePx,
+      crosshairColor: savedColors.crosshairColor,
+      fpsSensitivity: loadSavedFpsSensitivity(),
       weapon: DEFAULT_WEAPON_ID,
       difficulty: 'standard',
     };
@@ -343,6 +389,26 @@ export const App: React.FC = () => {
               crosshairSizePx: next.crosshairSizePx ?? DEFAULT_CROSSHAIR_SIZE_PX,
             })
           );
+        } catch {
+          // ignore storage errors
+        }
+      }
+      if (partial.targetColor !== undefined || partial.crosshairColor !== undefined) {
+        try {
+          localStorage.setItem(
+            VISUAL_COLORS_STORAGE_KEY,
+            JSON.stringify({
+              targetColor: next.targetColor ?? DEFAULT_TARGET_COLOR,
+              crosshairColor: next.crosshairColor ?? DEFAULT_CROSSHAIR_COLOR,
+            })
+          );
+        } catch {
+          // ignore storage errors
+        }
+      }
+      if (partial.fpsSensitivity !== undefined) {
+        try {
+          localStorage.setItem(FPS_SENS_STORAGE_KEY, String(next.fpsSensitivity ?? DEFAULT_FPS_SENSITIVITY));
         } catch {
           // ignore storage errors
         }
@@ -730,6 +796,7 @@ export const App: React.FC = () => {
             <ArenaScreen
               key={arenaSessionKey}
               config={sessionConfig}
+              onUpdateVisualConfig={handleUpdateConfig}
               onFinishSession={handleFinishSession}
               onExit={() => setCurrentScreen('arena_ready')}
             />
@@ -826,6 +893,12 @@ export const App: React.FC = () => {
                 setActivePlaylist(null);
                 handleUpdateConfig({
                   mode,
+                  duration: RANKED_STANDARD_DURATION,
+                  difficulty: 'standard',
+                  targetSize: 'medium',
+                  customSizeMm: CUSTOM_SIZE_DEFAULT_MM,
+                  customTargetCount: undefined,
+                  customSpeedMult: undefined,
                   isBenchmark: false,
                   playlistId: undefined,
                   seed: undefined,

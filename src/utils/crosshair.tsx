@@ -5,6 +5,7 @@ import {
   CROSSHAIR_SIZE_PRESETS,
   CrosshairSize,
   CrosshairStyle,
+  DEFAULT_CROSSHAIR_COLOR,
   DEFAULT_CROSSHAIR_SIZE_PX,
   SessionConfig,
 } from '../types';
@@ -109,11 +110,13 @@ const CURSOR_CSS_CACHE: Record<string, string> = {};
 export function getCrosshairCursorCss(
   style: CrosshairStyle = 'plus',
   sizePx: number = DEFAULT_CROSSHAIR_SIZE_PX,
-  customUrl?: string
+  customUrl?: string,
+  color: string = DEFAULT_CROSSHAIR_COLOR
 ): string {
   const clampedPx = clampCrosshairSizePx(sizePx);
   const hotspot = Math.floor(clampedPx / 2);
-  const cacheKey = `${style}:${clampedPx}:${customUrl ?? ''}`;
+  const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : DEFAULT_CROSSHAIR_COLOR;
+  const cacheKey = `${style}:${clampedPx}:${safeColor}:${customUrl ?? ''}`;
   const cached = CURSOR_CSS_CACHE[cacheKey];
   if (cached) return cached;
 
@@ -124,7 +127,7 @@ export function getCrosshairCursorCss(
   } else {
     svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${clampedPx}" height="${clampedPx}" viewBox="0 0 32 32">${buildCrosshairSvgInner(
       style,
-      '#00f0ff'
+      safeColor
     )}</svg>`;
   }
   const css = `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${hotspot} ${hotspot}, crosshair`;
@@ -138,6 +141,7 @@ interface CrosshairPreviewProps {
   active?: boolean;
   interactive?: boolean;
   customUrl?: string;
+  color?: string;
 }
 
 export const CrosshairPreview: React.FC<CrosshairPreviewProps> = ({
@@ -146,8 +150,9 @@ export const CrosshairPreview: React.FC<CrosshairPreviewProps> = ({
   active = false,
   interactive = true,
   customUrl,
+  color: customColor,
 }) => {
-  const color = active ? '#00F0FF' : '#CBD5E1';
+  const color = active ? (customColor || DEFAULT_CROSSHAIR_COLOR) : '#CBD5E1';
   const motionClass = interactive
     ? active
       ? 'symbol-spin-hover symbol-reticle-live'

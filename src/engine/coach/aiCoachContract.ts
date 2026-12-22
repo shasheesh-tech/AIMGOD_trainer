@@ -1,7 +1,9 @@
 import { ANALYTICS_CONFIG, MODE_SKILL_MATRIX } from '../../config/analyticsConfig';
 import type { RatingBreakdown, SessionResult, ShootingMode } from '../../types';
 import type { RollingBaselineResult } from '../baselines/computeBaselines';
+import { isSessionRankedEligible } from '../ranked';
 import type { SkillProfileResult } from '../rating/skillProfile';
+import { getScenarioDefinition } from '../scenarios/registry';
 import type { SessionCoachSummary } from './insightEngine';
 import type { CoachKnowledgeRule } from './knowledgePack';
 import type { PrescribedTrainingBlock } from './prescriptions';
@@ -29,7 +31,15 @@ export interface CompactCoachPayload {
     category: string;
     durationSec: number;
     targetDiameterMm: number;
+    effectiveDiameterMm: number;
+    targetDepthZ: number;
+    targetBehavior: string;
+    speedRange: [number, number];
+    lifetimeMs: number | null;
+    decoyChance: number;
+    missPenalty: number;
     difficulty: string;
+    isRankedEligible: boolean;
     scoringVersion: number;
     score: number;
     accuracyPct: number;
@@ -168,6 +178,8 @@ export function buildCompactCoachPayload(args: {
       content: m.content.slice(0, 260),
     }));
 
+  const scenario = getScenarioDefinition(result.config.mode);
+
   const payload: CompactCoachPayload = {
     promptVersion: COACH_PROMPT_VERSION,
     knowledgeVersion: COACH_KNOWLEDGE_VERSION,
@@ -179,7 +191,15 @@ export function buildCompactCoachPayload(args: {
       category: String(result.category ?? 'flick'),
       durationSec: result.config.duration,
       targetDiameterMm: ratingBreakdown.targetDiameterMm,
+      effectiveDiameterMm: ratingBreakdown.effectiveDiameterMm,
+      targetDepthZ: scenario.spawnBounds.z,
+      targetBehavior: scenario.behavior,
+      speedRange: scenario.speedRange,
+      lifetimeMs: scenario.lifetimeMs ?? null,
+      decoyChance: scenario.decoyChance ?? 0,
+      missPenalty: scenario.scoring.missPenalty,
       difficulty: ratingBreakdown.difficultyPreset,
+      isRankedEligible: isSessionRankedEligible(result),
       scoringVersion: result.scoringVersion ?? 1,
       score: result.score,
       accuracyPct: result.accuracy,

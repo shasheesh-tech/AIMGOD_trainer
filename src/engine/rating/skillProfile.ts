@@ -5,6 +5,7 @@ import {
   SkillAxisId,
 } from '../../config/analyticsConfig';
 import type { SessionResult, ShootingMode } from '../../types';
+import { resolveConfiguredDiameterMm } from '../ranked';
 import { computeRatingFromSession } from './thresholds';
 
 export type AxisConfidence = 'none' | 'low' | 'developing' | 'reliable';
@@ -60,14 +61,7 @@ export function ratingToTierName(rating: number): string {
  */
 export function getComparabilityKey(result: SessionResult): string {
   const c = result.config;
-  const diameter =
-    c.targetSize === 'custom'
-      ? c.customSizeMm
-      : c.targetSize === 'small'
-        ? 60
-        : c.targetSize === 'large'
-          ? 200
-          : 120;
+  const diameter = resolveConfiguredDiameterMm(c);
   const diff = result.difficulty ?? c.difficulty ?? 'standard';
   const sv = result.scoringVersion ?? 1;
   return `${c.mode}::${c.duration}::${c.targetShape}::${diameter}::${diff}::sv${sv}`;

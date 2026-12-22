@@ -461,7 +461,7 @@ export const StationDrill: React.FC<StationDrillProps> = ({
                         {pb !== undefined ? (
                           <BracketChip tone="ok">PB {pb.toLocaleString()}</BracketChip>
                         ) : (
-                          <span className="text-lab-label">UNRANKED</span>
+                          <span className="text-lab-label">NO PB</span>
                         )}
                         {isSelected ? (
                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-lab-peak text-lab-void font-semibold uppercase">

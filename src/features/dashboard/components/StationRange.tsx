@@ -8,11 +8,17 @@ import {
   CUSTOM_SIZE_DEFAULT_MM,
   CUSTOM_SIZE_MAX_MM,
   CUSTOM_SIZE_MIN_MM,
+  DEFAULT_CROSSHAIR_COLOR,
   DEFAULT_CROSSHAIR_SIZE_PX,
+  DEFAULT_FPS_SENSITIVITY,
+  DEFAULT_TARGET_COLOR,
+  FPS_SENSITIVITY_MAX,
+  FPS_SENSITIVITY_MIN,
   MM_TO_SCENE,
   SessionConfig,
   SIZE_PRESETS,
   TargetSize,
+  VISUAL_COLOR_PRESETS,
 } from '../../../types';
 import {
   CROSSHAIR_OPTIONS,
@@ -21,8 +27,10 @@ import {
   getEffectiveCrosshairSizePx,
 } from '../../../utils/crosshair';
 import { Button } from '../../../components/ui/Button';
+import { BracketChip } from '../../../components/ui/BracketChip';
 import { InstrumentPanel } from '../../../components/ui/InstrumentPanel';
 import { StyledTooltip } from '../../../components/ui/StyledTooltip';
+import { evaluateRankedEligibility } from '../../../engine/ranked';
 import {
   ARENA_THEMES,
   ArenaViewportPreview,
@@ -43,9 +51,9 @@ interface StationRangeProps {
   onUploadCustomPng: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }
 
-const PRESET_SIZES: { id: Exclude<TargetSize, 'custom'>; label: string; desc: string }[] = [
+const PRESET_SIZES: { id: Exclude<TargetSize, 'custom'>; label: string; desc?: string }[] = [
   { id: 'small', label: 'Small', desc: `${SIZE_PRESETS.small}mm` },
-  { id: 'medium', label: 'Medium', desc: `${SIZE_PRESETS.medium}mm` },
+  { id: 'medium', label: 'Standard' },
   { id: 'large', label: 'Large', desc: `${SIZE_PRESETS.large}mm` },
 ];
 
@@ -74,6 +82,10 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
   const activeCrosshair = CROSSHAIR_OPTIONS.find((o) => o.id === config.crosshair);
   const activeCrosshairSize: CrosshairSize = config.crosshairSize ?? 'medium';
   const effectiveCrosshairPx = getEffectiveCrosshairSizePx(config);
+  const activeTargetColor = config.targetColor ?? DEFAULT_TARGET_COLOR;
+  const activeCrosshairColor = config.crosshairColor ?? DEFAULT_CROSSHAIR_COLOR;
+  const activeFpsSensitivity = config.fpsSensitivity ?? DEFAULT_FPS_SENSITIVITY;
+  const rankedReport = evaluateRankedEligibility(config, false);
 
   return (
     <InstrumentPanel variant="surface" className="overflow-hidden">
@@ -126,6 +138,7 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
                 <ArenaViewportPreview
                   theme={activeThemeSpec}
                   targetShape={config.targetShape}
+                  targetColor={activeTargetColor}
                   customTargetUrl={config.customTargetUrl}
                   heightClass="h-full min-h-[210px]"
                 >
@@ -136,6 +149,7 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
                       active
                       interactive={false}
                       customUrl={config.customCrosshairUrl}
+                      color={activeCrosshairColor}
                     />
                   </div>
 
@@ -214,14 +228,17 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
                   Target Geometry
                 </h3>
               </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onOpenGallery('target')}
-                className="whitespace-nowrap shrink-0"
-              >
-                Shape Studio
-              </Button>
+              <div className="flex items-center gap-2">
+                <BracketChip tone="ok">Ranked Eligible</BracketChip>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onOpenGallery('target')}
+                  className="whitespace-nowrap shrink-0"
+                >
+                  Shape Studio
+                </Button>
+              </div>
             </div>
 
             <div className="space-y-3">
@@ -235,6 +252,7 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
                     <TargetShapePreviewGraphic
                       shape={config.targetShape}
                       sizePx={Math.min(48, previewPx)}
+                      targetColor={activeTargetColor}
                       customUrl={customFilePreview ?? undefined}
                       active
                     />
@@ -251,12 +269,21 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
                       <span>Diameter</span>
                       <StyledTooltip
                         label="Virtual Target Diameter"
-                        content="Controls hitbox diameter inside the 3D arena (1 virtual mm = 0.003 scene units). Also enters Fitts difficulty rating adjustment."
+                        content={`Controls hitbox diameter inside the 3D arena (1 virtual mm = 0.003 scene units). Ranked Standard requires ${rankedReport.standardDiameterMm}mm for the selected drill.`}
                       />
                     </span>
-                    <span className="font-mono font-bold text-sm text-lab-peak tabular-nums">
-                      {effectiveDiameterMm}mm
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className={`text-[10px] font-mono uppercase px-1.5 py-0.5 rounded-sm border ${
+                        rankedReport.activeDiameterMm === rankedReport.standardDiameterMm
+                          ? 'border-signal-ok/40 text-signal-ok bg-signal-ok/10'
+                          : 'border-signal-warn/40 text-signal-warn bg-signal-warn/10'
+                      }`}>
+                        {rankedReport.activeDiameterMm === rankedReport.standardDiameterMm ? 'Ranked' : 'Unranked'}
+                      </span>
+                      <span className="font-mono font-bold text-sm text-lab-peak tabular-nums">
+                        {effectiveDiameterMm}mm
+                      </span>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2.5">
@@ -282,12 +309,13 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
               <div className="grid grid-cols-4 gap-2">
                 {PRESET_SIZES.map((s) => {
                   const sel = config.targetSize === s.id;
+                  const presetMm = s.id === 'medium' ? rankedReport.standardDiameterMm : SIZE_PRESETS[s.id];
                   return (
                     <button
                       key={s.id}
                       type="button"
                       onClick={() =>
-                        onUpdateConfig({ targetSize: s.id, customSizeMm: SIZE_PRESETS[s.id] })
+                        onUpdateConfig({ targetSize: s.id, customSizeMm: presetMm })
                       }
                       aria-pressed={sel}
                       className={`lock-on-card tactile-press py-2 px-1.5 rounded-sm border text-center cursor-pointer console-focus ${
@@ -297,7 +325,7 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
                       }`}
                     >
                       <div className="font-mono font-semibold text-xs">{s.label}</div>
-                      <div className="text-[11px] font-mono text-lab-label tabular-nums">{s.desc}</div>
+                      <div className="text-[11px] font-mono text-lab-label tabular-nums">{presetMm}mm</div>
                     </button>
                   );
                 })}
@@ -342,6 +370,7 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
                     <TargetShapePreviewGraphic
                       shape={sp.id}
                       sizePx={20}
+                      targetColor={activeTargetColor}
                       customUrl={sp.id === 'custom' ? customFilePreview ?? undefined : undefined}
                       active={sel}
                     />
@@ -355,6 +384,64 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
                   </button>
                 );
               })}
+            </div>
+
+            {/* Target Color Picker + Live Background Contrast Preview */}
+            <div className="p-3 rounded-sm console-well space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-lab-label">
+                  Target Color <span className="text-signal-ok">(Ranked Eligible)</span>
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {VISUAL_COLOR_PRESETS.map((c) => {
+                    const sel = activeTargetColor.toLowerCase() === c.hex.toLowerCase();
+                    return (
+                      <button
+                        key={`rng-tc-${c.id}`}
+                        type="button"
+                        onClick={() => onUpdateConfig({ targetColor: c.hex })}
+                        aria-label={`Target color: ${c.label}`}
+                        title={c.label}
+                        className={`w-5 h-5 rounded-full border cursor-pointer transition-transform console-focus ${
+                          sel ? 'border-white scale-110 ring-1 ring-console-cyan' : 'border-white/25 hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: c.hex }}
+                      />
+                    );
+                  })}
+                  <label className="inline-flex items-center cursor-pointer ml-1" title="Custom hex target color">
+                    <input
+                      type="color"
+                      value={activeTargetColor}
+                      onChange={(e) => onUpdateConfig({ targetColor: e.target.value })}
+                      aria-label="Custom target hex color"
+                      className="w-6 h-5 rounded-sm bg-transparent border border-lab-rule cursor-pointer"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <ArenaViewportPreview
+                theme={activeThemeSpec}
+                targetShape={config.targetShape}
+                targetColor={activeTargetColor}
+                customTargetUrl={customFilePreview ?? undefined}
+                heightClass="h-20"
+              >
+                <div className="pointer-events-none -mt-3 absolute flex items-center justify-center">
+                  <CrosshairPreview
+                    style={config.crosshair}
+                    size={Math.max(12, Math.min(28, Math.round(effectiveCrosshairPx * 0.72)))}
+                    active
+                    interactive={false}
+                    customUrl={config.customCrosshairUrl}
+                    color={activeCrosshairColor}
+                  />
+                </div>
+                <span className="absolute bottom-1.5 left-2 px-1.5 py-0.5 rounded-sm bg-lab-void/85 border border-lab-rule text-[10px] font-mono uppercase text-lab-ink">
+                  Live Contrast vs {activeThemeSpec.label}
+                </span>
+              </ArenaViewportPreview>
             </div>
 
             <div className="pt-2.5 border-t border-lab-rule flex flex-wrap items-center justify-between gap-2">
@@ -393,14 +480,17 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
                   Aiming Reticle
                 </h3>
               </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onOpenGallery('crosshair')}
-                className="whitespace-nowrap shrink-0"
-              >
-                Reticle Gallery
-              </Button>
+              <div className="flex items-center gap-2">
+                <BracketChip tone="ok">Ranked Eligible</BracketChip>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onOpenGallery('crosshair')}
+                  className="whitespace-nowrap shrink-0"
+                >
+                  Reticle Gallery
+                </Button>
+              </div>
             </div>
 
             {/* Dedicated Optical Reticle Calibration Scope */}
@@ -428,6 +518,7 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
                   size={effectiveCrosshairPx}
                   active
                   customUrl={config.customCrosshairUrl}
+                  color={activeCrosshairColor}
                 />
               </div>
 
@@ -524,7 +615,67 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
               </div>
             </div>
 
-            {/* 5 Quick Crosshair Buttons — full untruncated labels */}
+            {/* FPS Pointer-Lock Sensitivity Control (Ranked-Safe) */}
+            <div className="p-2.5 rounded-sm console-well space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-lab-label">
+                  FPS Camera Sensitivity <span className="text-signal-ok">(Ranked-Safe)</span>
+                </span>
+                <span className="font-mono font-bold text-xs text-console-cyan tabular-nums">
+                  {activeFpsSensitivity.toFixed(2)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <input
+                  type="range"
+                  min={FPS_SENSITIVITY_MIN}
+                  max={FPS_SENSITIVITY_MAX}
+                  step={0.05}
+                  value={activeFpsSensitivity}
+                  onChange={(e) => onUpdateConfig({ fpsSensitivity: Number(e.target.value) })}
+                  aria-label="First-person mouse sensitivity"
+                  className="flex-1 min-w-0 h-1.5 rounded-full appearance-none cursor-pointer bg-lab-bevel [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-console-cyan [&::-webkit-slider-thumb]:cursor-pointer console-focus"
+                />
+                <span className="text-[11px] font-mono text-lab-label tabular-nums shrink-0">
+                  {FPS_SENSITIVITY_MIN.toFixed(1)}-{FPS_SENSITIVITY_MAX.toFixed(1)}
+                </span>
+              </div>
+            </div>
+
+            {/* Crosshair Color Picker + 5 Quick Crosshair Buttons */}
+            <div className="p-2.5 rounded-sm console-well flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-lab-label">
+                Reticle Color <span className="text-signal-ok">(Ranked Eligible)</span>
+              </span>
+              <div className="flex items-center gap-1.5">
+                {VISUAL_COLOR_PRESETS.map((c) => {
+                  const sel = activeCrosshairColor.toLowerCase() === c.hex.toLowerCase();
+                  return (
+                    <button
+                      key={`rng-cc-${c.id}`}
+                      type="button"
+                      onClick={() => onUpdateConfig({ crosshairColor: c.hex })}
+                      aria-label={`Crosshair color: ${c.label}`}
+                      title={c.label}
+                      className={`w-5 h-5 rounded-full border cursor-pointer transition-transform console-focus ${
+                        sel ? 'border-white scale-110 ring-1 ring-console-cyan' : 'border-white/25 hover:scale-105'
+                      }`}
+                      style={{ backgroundColor: c.hex }}
+                    />
+                  );
+                })}
+                <label className="inline-flex items-center cursor-pointer ml-1" title="Custom hex crosshair color">
+                  <input
+                    type="color"
+                    value={activeCrosshairColor}
+                    onChange={(e) => onUpdateConfig({ crosshairColor: e.target.value })}
+                    aria-label="Custom crosshair hex color"
+                    className="w-6 h-5 rounded-sm bg-transparent border border-lab-rule cursor-pointer"
+                  />
+                </label>
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {CROSSHAIR_OPTIONS.map((c) => {
                 const sel = (config.crosshair ?? 'plus') === c.id;
@@ -541,7 +692,7 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
                         : 'bg-lab-void border-lab-rule hover:border-lab-bevel'
                     }`}
                   >
-                    <CrosshairPreview style={c.id} size={22} active={sel} />
+                    <CrosshairPreview style={c.id} size={22} active={sel} color={activeCrosshairColor} />
                     <span
                       className={`text-[11px] font-mono leading-tight text-center ${
                         sel ? 'text-console-cyan font-semibold' : 'text-lab-ink/85'

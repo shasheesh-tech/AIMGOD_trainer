@@ -40,7 +40,7 @@ export const COACH_KNOWLEDGE_PACK: readonly CoachKnowledgeRule[] = [
     cue: 'Initiate braking ~15–20% before target perimeter rather than reacting after passing center.',
     rationale:
       'High overshoot stems from excessive ballistic peak velocity paired with late visual braking; isolated single-target drills rebuild clean one-motion stops.',
-    recommendedModes: ['snap_tiles', 'reading_wall', 'static_practice'],
+    recommendedModes: ['snap_tiles', 'reading_wall', 'gridshot'],
   },
   {
     id: 'k_underflick_commit',

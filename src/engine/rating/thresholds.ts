@@ -14,7 +14,7 @@ import {
   ShootingMode,
   SIZE_PRESETS,
 } from '../../types';
-import { getScenarioDefinition, getScenarioModifiers } from '../scenarios/registry';
+import { getDrillDefaultDiameterMm, getScenarioDefinition, getScenarioModifiers } from '../scenarios/registry';
 
 export interface ModeRatingTierBand {
   tier: 'Iron' | 'Bronze' | 'Silver' | 'Gold' | 'Platinum' | 'Diamond' | 'Master' | 'Celestial';
@@ -43,6 +43,11 @@ export interface SessionRatingInput {
   difficulty?: DifficultyPreset;
   onTargetPct?: number | null;
   meanErrorNdc?: number | null;
+  damageEfficiencyPct?: number | null;
+  activeTargetPresentSec?: number | null;
+  avgReactionTimeMs?: number | null;
+  missedOpportunities?: number | null;
+  decoyHits?: number | null;
   profileOverride?: ReferenceRateProfile;
 }
 
@@ -110,11 +115,16 @@ export function computeDifficultyAdjustments(
 } {
   const scenario = getScenarioDefinition(mode);
   const mods = getScenarioModifiers(scenario, difficulty);
+  const drillDefaultMm = getDrillDefaultDiameterMm(mode);
   const clampedMm = Math.min(400, Math.max(30, targetDiameterMm));
-  const refMm = ANALYTICS_CONFIG.FITTS_REF_DIAMETER_MM;
+  const refMm = drillDefaultMm;
 
   const ySpan = Math.max(0.4, scenario.spawnBounds.yMax - scenario.spawnBounds.yMin);
-  const typicalD = Math.min(4.5, Math.max(1.4, Math.hypot(scenario.spawnBounds.xBound, ySpan * 0.5) * 0.9));
+  const depthScale = Math.max(1.0, (7.5 - scenario.spawnBounds.z) / 7.5);
+  const typicalD = Math.min(
+    5.5,
+    Math.max(1.4, Math.hypot(scenario.spawnBounds.xBound, ySpan * 0.5) * 0.9 * depthScale)
+  );
 
   const wRef = Math.max(0.03, refMm * MM_TO_SCENE * scenario.radiusScale);
   const wActual = Math.max(0.02, clampedMm * MM_TO_SCENE * scenario.radiusScale * mods.sizeMult);
@@ -271,13 +281,55 @@ export function computeSessionRating(input: SessionRatingInput): {
 } {
   const scenario = getScenarioDefinition(input.mode);
   const difficulty = input.difficulty ?? 'standard';
-  const diameterMm = input.targetDiameterMm ?? ANALYTICS_CONFIG.FITTS_REF_DIAMETER_MM;
+  const diameterMm = input.targetDiameterMm ?? getDrillDefaultDiameterMm(input.mode);
   const diff = computeDifficultyAdjustments(input.mode, diameterMm, difficulty);
   const bands = getProvisionalModeTiers(input.mode, input.profileOverride, difficulty);
 
+  if (scenario.id === 'track_then_switch') {
+    const rawDuration = Number(input.durationSec);
+    const duration = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 1;
+    const rawAlign = Math.min(100, Math.max(0, input.onTargetPct ?? input.accuracyPct ?? 0));
+    const switchesPerSec = Math.max(0, input.hits) / duration;
+    const eliteSwitchRef = PROVISIONAL_CLICK_PROFILES.track_then_switch?.elite ?? 1.32;
+    const adjSwitchesRate = switchesPerSec * diff.difficultyMultiplier;
+    const rateEquivalentPct = Math.min(100, (adjSwitchesRate / Math.max(0.5, eliteSwitchRef)) * 84);
+    const adjAlignPct = Math.min(100, rawAlign * diff.difficultyMultiplier);
+    const blendedAlignPct = Number(
+      Math.min(100, adjAlignPct * 0.5 + rateEquivalentPct * 0.5).toFixed(2)
+    );
+    const { rating, tier } = interpolateValueToRating(blendedAlignPct, bands);
+    const ceiling = computeTrackingCeiling60s(input.mode, difficulty).theoreticalCeiling60s;
+
+    return {
+      rating,
+      tier,
+      breakdown: {
+        method: 'track_then_switch',
+        observedLabel: 'Align + Switches/s',
+        observedValue: Number(switchesPerSec.toFixed(2)),
+        accuracyPct: Number(rawAlign.toFixed(1)),
+        accuracyFactor: Number((rateEquivalentPct / 100).toFixed(3)),
+        targetDiameterMm: diameterMm,
+        effectiveDiameterMm: diff.effectiveDiameterMm,
+        difficultyPreset: difficulty,
+        fittsIdRef: diff.fittsIdRef,
+        fittsIdActual: diff.fittsIdActual,
+        sizeDiffMult: diff.sizeDiffMult,
+        speedDiffMult: diff.speedDiffMult,
+        ttlDiffMult: diff.ttlDiffMult,
+        difficultyMultiplier: diff.difficultyMultiplier,
+        adjustedValue: blendedAlignPct,
+        adjustedLabel: 'Track+Switch %',
+        rating,
+        tier,
+        theoreticalCeiling60s: ceiling,
+      },
+    };
+  }
+
   if (scenario.isTracking) {
     const rawAlign = Math.min(100, Math.max(0, input.onTargetPct ?? input.accuracyPct ?? 0));
-    // Gentle error precision bonus (bounded so tracking accuracy dominates cleanly)
+    // Gentle error precision & shield damage-efficiency adjustment (never uses raw kills or arcade score)
     let errorAdjMult = 1;
     if (
       input.meanErrorNdc !== null &&
@@ -290,9 +342,17 @@ export function computeSessionRating(input: SessionRatingInput): {
       errorAdjMult = 1 + ANALYTICS_CONFIG.TRACKING_ERROR_BLEND_WEIGHT * (tightness - 0.5);
     }
 
+    const baseAlign =
+      scenario.hpRegenPerSec &&
+      input.damageEfficiencyPct !== null &&
+      input.damageEfficiencyPct !== undefined &&
+      Number.isFinite(input.damageEfficiencyPct)
+        ? rawAlign * 0.75 + Math.min(100, Math.max(0, input.damageEfficiencyPct)) * 0.25
+        : rawAlign;
+
     const effectiveAlign =
-      rawAlign > 0
-        ? Math.min(100, Number((rawAlign * errorAdjMult * diff.difficultyMultiplier).toFixed(2)))
+      baseAlign > 0
+        ? Math.min(100, Number((baseAlign * errorAdjMult * diff.difficultyMultiplier).toFixed(2)))
         : 0;
     const { rating, tier } = interpolateValueToRating(effectiveAlign, bands);
     const ceiling = computeTrackingCeiling60s(input.mode, difficulty).theoreticalCeiling60s;
@@ -324,16 +384,119 @@ export function computeSessionRating(input: SessionRatingInput): {
     };
   }
 
-  // Discrete hit modes (flick, switching, reaction, survival)
+  // Reaction Training: evaluate active target-present clear speed, accuracy, missed windows & decoys
+  // (never penalize dead waiting intervals between spawns when no target is available)
+  if (scenario.category === 'reaction') {
+    const rawDuration = Number(input.durationSec);
+    const duration = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 1;
+    const accClamped = Math.min(100, Math.max(0, input.accuracyPct));
+    const hits = Math.max(0, input.hits);
+    const missedOpps = Math.max(0, input.missedOpportunities ?? 0);
+    const decoysHit = Math.max(0, input.decoyHits ?? 0);
+
+    const mods = getScenarioModifiers(scenario, difficulty);
+    const ttlSec = scenario.lifetimeMs
+      ? Math.max(0.32, (scenario.lifetimeMs * mods.ttlMult) / 1000)
+      : 0.9;
+
+    let activeExposureSec =
+      input.activeTargetPresentSec !== null &&
+      input.activeTargetPresentSec !== undefined &&
+      Number.isFinite(input.activeTargetPresentSec) &&
+      input.activeTargetPresentSec > 0
+        ? input.activeTargetPresentSec
+        : 0;
+
+    if (activeExposureSec <= 0 && hits + missedOpps > 0) {
+      const rxSec =
+        input.avgReactionTimeMs && input.avgReactionTimeMs > 0
+          ? Math.min(2.2, Math.max(0.13, input.avgReactionTimeMs / 1000))
+          : Math.min(1.6, Math.max(0.22, (duration / Math.max(1, hits)) * 0.35));
+      activeExposureSec = hits * rxSec + missedOpps * ttlSec;
+    }
+
+    const observedActiveHps =
+      hits > 0 && activeExposureSec > 0
+        ? Math.min(7.2, hits / Math.max(0.45, activeExposureSec))
+        : 0;
+
+    const accBaselinePct =
+      scenario.id === 'decision_shot' || Boolean(scenario.lifetimeMs && scenario.lifetimeMs < 1150)
+        ? ANALYTICS_CONFIG.FITTS_ACC_DYNAMIC_PCT
+        : ANALYTICS_CONFIG.FITTS_ACC_BASELINE_PCT;
+
+    const accFactor =
+      hits > 0
+        ? Math.min(
+            ANALYTICS_CONFIG.FITTS_ACC_MAX_BONUS_MULT,
+            Math.pow(accClamped / accBaselinePct, ANALYTICS_CONFIG.FITTS_ACC_EXPONENT)
+          )
+        : 0;
+
+    const decoyPenaltyMult =
+      decoysHit > 0 ? hits / Math.max(1, hits + decoysHit * 1.4) : 1;
+    const opportunityRate =
+      hits + missedOpps > 0 ? (hits + 0.5) / (hits + missedOpps + 0.5) : 1;
+    const sampleGuard = hits >= 5 ? 1 : hits / 5;
+
+    const effectiveActiveHps = Number(
+      (
+        observedActiveHps *
+        accFactor *
+        decoyPenaltyMult *
+        Math.pow(opportunityRate, 0.35) *
+        sampleGuard *
+        diff.difficultyMultiplier
+      ).toFixed(3)
+    );
+    const { rating, tier } = interpolateValueToRating(effectiveActiveHps, bands);
+
+    return {
+      rating,
+      tier,
+      breakdown: {
+        method: 'fitts_rate',
+        observedLabel: 'Active Hits / Target Sec',
+        observedValue: Number(observedActiveHps.toFixed(2)),
+        accuracyPct: Number(accClamped.toFixed(1)),
+        accuracyFactor: Number((accFactor * decoyPenaltyMult).toFixed(3)),
+        targetDiameterMm: diameterMm,
+        effectiveDiameterMm: diff.effectiveDiameterMm,
+        difficultyPreset: difficulty,
+        fittsIdRef: diff.fittsIdRef,
+        fittsIdActual: diff.fittsIdActual,
+        sizeDiffMult: diff.sizeDiffMult,
+        speedDiffMult: diff.speedDiffMult,
+        ttlDiffMult: diff.ttlDiffMult,
+        difficultyMultiplier: diff.difficultyMultiplier,
+        adjustedValue: effectiveActiveHps,
+        adjustedLabel: 'Active Response Rate',
+        rating,
+        tier,
+      },
+    };
+  }
+
+  // Discrete hit modes (flick, switching, survival)
   const rawDuration = Number(input.durationSec);
   const duration = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 1;
   const hitsPerSec = Math.max(0, input.hits) / duration;
   const accClamped = Math.min(100, Math.max(0, input.accuracyPct));
+
+  // Mode-aware accuracy baseline so moving, micro/deep-z, or TTL-strobe drills aren't punished by an easy static standard
+  const isDynamic = scenario.behavior === 'bounce_2d' || scenario.behavior === 'peek_cover' || Boolean(scenario.lifetimeMs && scenario.lifetimeMs < 1150);
+  const isMicroOrDeep = scenario.radiusScale < 0.7 || scenario.spawnBounds.z < -1.0;
+  const accBaselinePct = isDynamic
+    ? ANALYTICS_CONFIG.FITTS_ACC_DYNAMIC_PCT
+    : isMicroOrDeep
+      ? ANALYTICS_CONFIG.FITTS_ACC_PRECISION_PCT
+      : ANALYTICS_CONFIG.FITTS_ACC_BASELINE_PCT;
+
   const accFactor =
     hitsPerSec > 0
       ? Math.min(
           ANALYTICS_CONFIG.FITTS_ACC_MAX_BONUS_MULT,
-          Math.pow(accClamped / ANALYTICS_CONFIG.FITTS_ACC_BASELINE_PCT, ANALYTICS_CONFIG.FITTS_ACC_EXPONENT)
+          Math.pow(accClamped / accBaselinePct, ANALYTICS_CONFIG.FITTS_ACC_EXPONENT)
         )
       : 0;
   const effectiveHps = Number((hitsPerSec * accFactor * diff.difficultyMultiplier).toFixed(3));
@@ -374,6 +537,7 @@ export function computeRatingFromSession(
   profileOverride?: ReferenceRateProfile
 ): { rating: number; tier: string; breakdown: RatingBreakdown } {
   const c = session.config;
+  const drillDefaultMm = getDrillDefaultDiameterMm(c.mode);
   const diameterMm =
     c.targetSize === 'custom'
       ? c.customSizeMm
@@ -381,7 +545,7 @@ export function computeRatingFromSession(
         ? SIZE_PRESETS.small
         : c.targetSize === 'large'
           ? SIZE_PRESETS.large
-          : SIZE_PRESETS.medium;
+          : drillDefaultMm;
 
   return computeSessionRating({
     mode: c.mode,
@@ -399,6 +563,11 @@ export function computeRatingFromSession(
       session.computedMetrics?.meanErrorNdc ??
       session.modeMetrics?.trackingDeviation ??
       null,
+    damageEfficiencyPct: session.modeMetrics?.damageEfficiencyPct ?? null,
+    activeTargetPresentSec: session.modeMetrics?.activeTargetPresentSec ?? null,
+    avgReactionTimeMs: session.avgReactionTimeMs ?? null,
+    missedOpportunities: session.modeMetrics?.missedOpportunities ?? null,
+    decoyHits: session.modeMetrics?.decoyHits ?? null,
     profileOverride,
   });
 }

@@ -12,10 +12,13 @@ import {
   CUSTOM_SIZE_DEFAULT_MM,
   CUSTOM_SIZE_MAX_MM,
   CUSTOM_SIZE_MIN_MM,
+  DEFAULT_CROSSHAIR_COLOR,
+  DEFAULT_TARGET_COLOR,
   MM_TO_SCENE,
   SessionConfig,
   SIZE_PRESETS,
   TargetSize,
+  VISUAL_COLOR_PRESETS,
 } from '../../types';
 import {
   CROSSHAIR_OPTIONS,
@@ -195,6 +198,7 @@ export const ArenaThemeGalleryModal: React.FC<{
               <ArenaViewportPreview
                 theme={spec}
                 targetShape={config.targetShape}
+                targetColor={config.targetColor}
                 customTargetUrl={config.customTargetUrl}
                 heightClass="h-36"
               >
@@ -205,6 +209,7 @@ export const ArenaThemeGalleryModal: React.FC<{
                     active
                     interactive={false}
                     customUrl={config.customCrosshairUrl}
+                    color={config.crosshairColor}
                   />
                 </div>
 
@@ -314,6 +319,7 @@ export const TargetShapeGalleryModal: React.FC<{
                 <TargetShapePreviewGraphic
                   shape={spec.id}
                   sizePx={52}
+                  targetColor={config.targetColor}
                   customUrl={spec.id === 'custom' ? customFilePreview ?? undefined : undefined}
                   active={isSelected}
                 />
@@ -372,6 +378,63 @@ export const TargetShapeGalleryModal: React.FC<{
             {customFilePreview ? 'Replace PNG' : 'Upload PNG'}
           </span>
         </label>
+      </div>
+
+      {/* Target Color Picker + Live Arena Background Preview */}
+      <div className="p-4 rounded-lg console-card space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-display font-bold uppercase text-console-bright">
+              Target Color &amp; Live Background Contrast
+            </div>
+            <div className="text-[11px] font-mono text-signal-ok">
+              Visual customization only — stays Ranked Leaderboard Eligible
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {VISUAL_COLOR_PRESETS.map((c) => {
+              const sel = (config.targetColor ?? DEFAULT_TARGET_COLOR).toLowerCase() === c.hex.toLowerCase();
+              return (
+                <button
+                  key={`mdl-tc-${c.id}`}
+                  type="button"
+                  onClick={() => onUpdateConfig({ targetColor: c.hex })}
+                  title={c.label}
+                  className={`w-6 h-6 rounded-full border cursor-pointer transition-transform ${
+                    sel ? 'border-white scale-110 ring-1 ring-console-cyan' : 'border-white/25 hover:scale-105'
+                  }`}
+                  style={{ backgroundColor: c.hex }}
+                />
+              );
+            })}
+            <input
+              type="color"
+              value={config.targetColor ?? DEFAULT_TARGET_COLOR}
+              onChange={(e) => onUpdateConfig({ targetColor: e.target.value })}
+              aria-label="Custom target hex color"
+              className="w-7 h-6 rounded-sm bg-transparent border border-lab-rule cursor-pointer ml-1"
+            />
+          </div>
+        </div>
+
+        <ArenaViewportPreview
+          theme={getArenaThemeSpec(config.arenaTheme)}
+          targetShape={config.targetShape}
+          targetColor={config.targetColor}
+          customTargetUrl={customFilePreview ?? undefined}
+          heightClass="h-28"
+        >
+          <div className="pointer-events-none -mt-3 absolute flex items-center justify-center">
+            <CrosshairPreview
+              style={config.crosshair}
+              size={Math.max(14, Math.min(34, Math.round(getEffectiveCrosshairSizePx(config) * 0.78)))}
+              active
+              interactive={false}
+              customUrl={config.customCrosshairUrl}
+              color={config.crosshairColor}
+            />
+          </div>
+        </ArenaViewportPreview>
       </div>
 
       {/* Size Calibration Panel inside modal */}
@@ -489,50 +552,82 @@ export const CrosshairGalleryModal: React.FC<{
       subtitle={`Previewing reticle pattern and ${effectiveCrosshairPx}px scale against your active ${activeThemeSpec.label} backdrop.`}
     >
       {/* Inline Crosshair Size Bar inside Reticle Gallery */}
-      <div className="mb-4 p-3.5 rounded-md console-well flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[11px] font-mono uppercase tracking-wider text-console-cyan font-semibold">
-            Reticle Size:
-          </span>
-          <span className="font-mono font-bold text-sm text-lab-peak tabular-nums">
-            {effectiveCrosshairPx}px
-          </span>
+      <div className="mb-4 p-3.5 rounded-md console-well flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-console-cyan font-semibold">
+              Reticle Size:
+            </span>
+            <span className="font-mono font-bold text-sm text-lab-peak tabular-nums">
+              {effectiveCrosshairPx}px
+            </span>
+          </div>
+
+          <div className="flex-1 flex items-center gap-3">
+            <input
+              type="range"
+              min={CROSSHAIR_SIZE_MIN_PX}
+              max={CROSSHAIR_SIZE_MAX_PX}
+              step={2}
+              value={effectiveCrosshairPx}
+              onChange={(e) =>
+                onUpdateConfig({ crosshairSize: 'custom', crosshairSizePx: Number(e.target.value) })
+              }
+              aria-label="Gallery crosshair size slider"
+              className="flex-1 min-w-0 h-1.5 rounded-full appearance-none cursor-pointer bg-lab-bevel [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-console-cyan [&::-webkit-slider-thumb]:cursor-pointer console-focus"
+            />
+            <div className="flex items-center gap-1.5 shrink-0">
+              {(['small', 'medium', 'large'] as const).map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() =>
+                    onUpdateConfig({
+                      crosshairSize: preset,
+                      crosshairSizePx: CROSSHAIR_SIZE_PRESETS[preset],
+                    })
+                  }
+                  aria-pressed={activeSize === preset}
+                  className={`px-2.5 py-1 rounded-sm text-[11px] font-mono uppercase border cursor-pointer ${
+                    activeSize === preset
+                      ? 'bg-lab-chassis border-console-cyan text-console-cyan font-semibold'
+                      : 'bg-lab-void border-lab-rule text-lab-label hover:text-lab-peak'
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
-        <div className="flex-1 flex items-center gap-3">
-          <input
-            type="range"
-            min={CROSSHAIR_SIZE_MIN_PX}
-            max={CROSSHAIR_SIZE_MAX_PX}
-            step={2}
-            value={effectiveCrosshairPx}
-            onChange={(e) =>
-              onUpdateConfig({ crosshairSize: 'custom', crosshairSizePx: Number(e.target.value) })
-            }
-            aria-label="Gallery crosshair size slider"
-            className="flex-1 min-w-0 h-1.5 rounded-full appearance-none cursor-pointer bg-lab-bevel [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-console-cyan [&::-webkit-slider-thumb]:cursor-pointer console-focus"
-          />
-          <div className="flex items-center gap-1.5 shrink-0">
-            {(['small', 'medium', 'large'] as const).map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() =>
-                  onUpdateConfig({
-                    crosshairSize: preset,
-                    crosshairSizePx: CROSSHAIR_SIZE_PRESETS[preset],
-                  })
-                }
-                aria-pressed={activeSize === preset}
-                className={`px-2.5 py-1 rounded-sm text-[11px] font-mono uppercase border cursor-pointer ${
-                  activeSize === preset
-                    ? 'bg-lab-chassis border-console-cyan text-console-cyan font-semibold'
-                    : 'bg-lab-void border-lab-rule text-lab-label hover:text-lab-peak'
-                }`}
-              >
-                {preset}
-              </button>
-            ))}
+        <div className="pt-2.5 border-t border-lab-rule flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-mono uppercase tracking-wider text-lab-label">
+            Reticle Color <span className="text-signal-ok">(Ranked Eligible)</span>
+          </span>
+          <div className="flex items-center gap-1.5">
+            {VISUAL_COLOR_PRESETS.map((c) => {
+              const sel = (config.crosshairColor ?? DEFAULT_CROSSHAIR_COLOR).toLowerCase() === c.hex.toLowerCase();
+              return (
+                <button
+                  key={`mdl-cc-${c.id}`}
+                  type="button"
+                  onClick={() => onUpdateConfig({ crosshairColor: c.hex })}
+                  title={c.label}
+                  className={`w-5 h-5 rounded-full border cursor-pointer transition-transform ${
+                    sel ? 'border-white scale-110 ring-1 ring-console-cyan' : 'border-white/25 hover:scale-105'
+                  }`}
+                  style={{ backgroundColor: c.hex }}
+                />
+              );
+            })}
+            <input
+              type="color"
+              value={config.crosshairColor ?? DEFAULT_CROSSHAIR_COLOR}
+              onChange={(e) => onUpdateConfig({ crosshairColor: e.target.value })}
+              aria-label="Custom crosshair hex color"
+              className="w-6 h-5 rounded-sm bg-transparent border border-lab-rule cursor-pointer ml-1"
+            />
           </div>
         </div>
       </div>
@@ -558,6 +653,7 @@ export const CrosshairGalleryModal: React.FC<{
               <ArenaViewportPreview
                 theme={activeThemeSpec}
                 targetShape={config.targetShape}
+                targetColor={config.targetColor}
                 customTargetUrl={config.customTargetUrl}
                 heightClass="h-32"
               >
@@ -567,6 +663,7 @@ export const CrosshairGalleryModal: React.FC<{
                     size={effectiveCrosshairPx}
                     active={isSelected || true}
                     customUrl={config.customCrosshairUrl}
+                    color={config.crosshairColor}
                   />
                 </div>
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Activity,
   ArrowLeft,
@@ -13,25 +13,53 @@ import {
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { BracketChip } from '../../components/ui/BracketChip';
-import { DifficultyPreset, ShootingMode, WeaponId } from '../../types';
+import type { SimulationHudSnapshot } from '../../engine/simulation';
+import {
+  ArenaTheme,
+  CrosshairStyle,
+  DEFAULT_CROSSHAIR_COLOR,
+  DEFAULT_FPS_SENSITIVITY,
+  DEFAULT_TARGET_COLOR,
+  DifficultyPreset,
+  FPS_SENSITIVITY_MAX,
+  FPS_SENSITIVITY_MIN,
+  SessionConfig,
+  ShootingMode,
+  VISUAL_COLOR_PRESETS,
+  WeaponId,
+} from '../../types';
+import { CROSSHAIR_OPTIONS, CrosshairPreview } from '../../utils/crosshair';
 import { getModeDefinition } from '../../engine/modes';
 import { getWeaponDefinition } from '../../engine/weapons';
+
+export interface ArenaHudLiveBridge {
+  updateMetrics: (timeLeftSec: number, snapshot: SimulationHudSnapshot) => void;
+  flashFeedback: (type: 'hit' | 'miss' | 'wrong') => void;
+}
 
 interface ArenaHUDProps {
   mode: ShootingMode;
   difficulty?: DifficultyPreset;
   weaponId?: WeaponId;
-  timeLeft: number;
-  score: number;
-  hits: number;
-  misses: number;
-  accuracy: number;
-  avgReactionTime: number;
-  modeStatLabel?: string;
-  modeStatValue?: string;
+  isFpsMode?: boolean;
+  needsPointerLock?: boolean;
+  fpsSensitivity?: number;
+  crosshairSizePx?: number;
+  customCrosshairUrl?: string;
+  isRankedEligible?: boolean;
+  rankedReasons?: string[];
+  visualConfig?: {
+    targetColor?: string;
+    crosshair?: CrosshairStyle;
+    crosshairColor?: string;
+    arenaTheme?: ArenaTheme;
+  };
+  onUpdateVisualConfig?: (partial: Partial<SessionConfig>) => void;
+  onRequestPointerLock?: () => void;
+  initialTimeLeft: number;
+  hudBridgeRef: React.MutableRefObject<ArenaHudLiveBridge | null>;
   countdown: number | null;
   isPaused?: boolean;
-  lastFeedback: { type: 'hit' | 'miss' | 'wrong'; time: number } | null;
   onPause?: () => void;
   onResume?: () => void;
   onRestart?: () => void;
@@ -47,17 +75,20 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
   mode,
   difficulty = 'standard',
   weaponId,
-  timeLeft,
-  score,
-  hits,
-  misses,
-  accuracy,
-  avgReactionTime,
-  modeStatLabel,
-  modeStatValue,
+  isFpsMode = false,
+  needsPointerLock = false,
+  fpsSensitivity = DEFAULT_FPS_SENSITIVITY,
+  crosshairSizePx = 32,
+  customCrosshairUrl,
+  isRankedEligible = true,
+  rankedReasons = [],
+  visualConfig,
+  onUpdateVisualConfig,
+  onRequestPointerLock,
+  initialTimeLeft,
+  hudBridgeRef,
   countdown,
   isPaused = false,
-  lastFeedback,
   onPause,
   onResume,
   onRestart,
@@ -65,9 +96,82 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
 }) => {
   const modeDef = getModeDefinition(mode);
   const weaponDef = getWeaponDefinition(weaponId);
-  const statLabel = modeStatLabel ?? (modeDef.isTracking ? 'ON TARGET' : 'REACTION');
-  const statValue =
-    modeStatValue ?? (avgReactionTime > 0 ? `${avgReactionTime}ms` : '---');
+
+  const timeElRef = useRef<HTMLDivElement>(null);
+  const scoreElRef = useRef<HTMLDivElement>(null);
+  const accElRef = useRef<HTMLDivElement>(null);
+  const hitsElRef = useRef<HTMLSpanElement>(null);
+  const missesElRef = useRef<HTMLSpanElement>(null);
+  const statLabelElRef = useRef<HTMLSpanElement>(null);
+  const statValueElRef = useRef<HTMLDivElement>(null);
+  const feedbackElRef = useRef<HTMLDivElement>(null);
+  const lastTimeRef = useRef<number>(initialTimeLeft);
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    lastTimeRef.current = initialTimeLeft;
+  }, [initialTimeLeft]);
+
+  // Direct DOM bridge: 20Hz clock/score updates & shot border flashes trigger ZERO React re-renders
+  useEffect(() => {
+    hudBridgeRef.current = {
+      updateMetrics: (timeLeftSec, snap) => {
+        lastTimeRef.current = timeLeftSec;
+        if (timeElRef.current) {
+          timeElRef.current.textContent = `${timeLeftSec.toFixed(1)}s`;
+          timeElRef.current.className = `text-lg sm:text-2xl font-bold ${
+            timeLeftSec <= 5 ? 'text-signal-danger' : 'text-lab-peak'
+          }`;
+        }
+        if (scoreElRef.current) {
+          scoreElRef.current.textContent = String(snap.score);
+        }
+        if (accElRef.current) {
+          accElRef.current.textContent = `${snap.accuracy.toFixed(1)}%`;
+        }
+        if (hitsElRef.current) {
+          hitsElRef.current.textContent = String(snap.hits);
+        }
+        if (missesElRef.current) {
+          missesElRef.current.textContent = String(snap.misses);
+        }
+        if (statLabelElRef.current) {
+          statLabelElRef.current.textContent =
+            snap.modeStatLabel ?? (modeDef.isTracking ? 'ON TARGET' : 'REACTION');
+        }
+        if (statValueElRef.current) {
+          statValueElRef.current.textContent =
+            snap.modeStatValue ?? (snap.avgReactionMs > 0 ? `${snap.avgReactionMs}ms` : '---');
+        }
+      },
+      flashFeedback: (type) => {
+        const el = feedbackElRef.current;
+        if (!el) return;
+        const borderClass =
+          type === 'hit'
+            ? 'border-2 border-console-cyan/45'
+            : type === 'wrong'
+              ? 'border-2 border-signal-warn/65'
+              : 'border-2 border-signal-danger/55';
+        el.className = `absolute inset-0 pointer-events-none opacity-100 ${borderClass}`;
+        if (feedbackTimerRef.current !== null) {
+          window.clearTimeout(feedbackTimerRef.current);
+        }
+        feedbackTimerRef.current = window.setTimeout(() => {
+          if (feedbackElRef.current) {
+            feedbackElRef.current.className = 'absolute inset-0 pointer-events-none opacity-0';
+          }
+          feedbackTimerRef.current = null;
+        }, 95);
+      },
+    };
+    return () => {
+      hudBridgeRef.current = null;
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, [hudBridgeRef, modeDef.isTracking]);
 
   return (
     <div className="absolute inset-0 pointer-events-none select-none z-20 flex flex-col justify-between p-4 sm:p-5">
@@ -102,6 +206,9 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
             {difficulty !== 'standard' && (
               <BracketChip tone="cyan">{difficulty}</BracketChip>
             )}
+            <BracketChip tone={isRankedEligible ? 'ok' : 'warn'}>
+              {isRankedEligible ? 'Ranked' : 'Unranked'}
+            </BracketChip>
           </div>
         </div>
 
@@ -111,8 +218,8 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
             <div className="text-[11px] text-lab-label uppercase tracking-wider flex items-center justify-center gap-1">
               <Clock className="w-3 h-3 text-lab-label" /> Time
             </div>
-            <div className={`text-lg sm:text-2xl font-bold ${timeLeft <= 5 ? 'text-signal-danger' : 'text-lab-peak'}`}>
-              {timeLeft.toFixed(1)}s
+            <div ref={timeElRef} className="text-lg sm:text-2xl font-bold text-lab-peak">
+              {initialTimeLeft.toFixed(1)}s
             </div>
           </div>
 
@@ -122,8 +229,8 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
             <div className="text-[11px] text-lab-label uppercase tracking-wider flex items-center justify-center gap-1">
               <Zap className="w-3 h-3 text-signal-warn" /> Score
             </div>
-            <div className="text-lg sm:text-2xl font-bold text-lab-peak">
-              {score}
+            <div ref={scoreElRef} className="text-lg sm:text-2xl font-bold text-lab-peak">
+              0
             </div>
           </div>
 
@@ -133,8 +240,8 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
             <div className="text-[11px] text-lab-label uppercase tracking-wider flex items-center justify-center gap-1">
               <Target className="w-3 h-3 text-signal-ok" /> {modeDef.isTracking ? 'Track' : 'Accuracy'}
             </div>
-            <div className="text-lg sm:text-2xl font-bold text-signal-ok">
-              {accuracy.toFixed(1)}%
+            <div ref={accElRef} className="text-lg sm:text-2xl font-bold text-signal-ok">
+              100.0%
             </div>
           </div>
 
@@ -146,7 +253,7 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
                   Hits / Miss
                 </div>
                 <div className="text-sm sm:text-base font-bold text-lab-peak">
-                  <span className="text-signal-ok">{hits}</span> / <span className="text-signal-danger">{misses}</span>
+                  <span ref={hitsElRef} className="text-signal-ok">0</span> / <span ref={missesElRef} className="text-signal-danger">0</span>
                 </div>
               </div>
             </>
@@ -156,32 +263,48 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
 
           <div className="hidden lg:block">
             <div className="text-[11px] text-lab-label uppercase tracking-wider flex items-center justify-center gap-1">
-              <Activity className="w-3 h-3 text-lab-label" /> {statLabel}
+              <Activity className="w-3 h-3 text-lab-label" />{' '}
+              <span ref={statLabelElRef}>{modeDef.isTracking ? 'ON TARGET' : 'REACTION'}</span>
             </div>
-            <div className="text-sm sm:text-base font-bold text-lab-ink">
-              {statValue}
+            <div ref={statValueElRef} className="text-sm sm:text-base font-bold text-lab-ink">
+              ---
             </div>
           </div>
         </div>
       </div>
 
-      {/* Crisp 2px Perimeter Hit/Miss Feedback (zero blur or translucent wash) */}
-      {lastFeedback && (
+      {/* Crisp 2px Perimeter Hit/Miss Feedback (static node driven by ref, zero React re-renders) */}
+      <div
+        ref={feedbackElRef}
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none opacity-0"
+      />
+
+      {/* Fixed Center Screen Crosshair in First-Person Pointer Lock Mode */}
+      {isFpsMode && !isPaused && (
         <div
-          key={`${lastFeedback.type}-${lastFeedback.time}`}
-          className={`absolute inset-0 pointer-events-none animate-feedback-flash ${
-            lastFeedback.type === 'hit'
-              ? 'border-2 border-console-cyan/45'
-              : lastFeedback.type === 'wrong'
-                ? 'border-2 border-signal-warn/65'
-                : 'border-2 border-signal-danger/55'
-          }`}
-        />
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none flex items-center justify-center z-20"
+        >
+          <CrosshairPreview
+            style={visualConfig?.crosshair ?? 'plus'}
+            size={crosshairSizePx}
+            active
+            interactive={false}
+            customUrl={customCrosshairUrl}
+            color={visualConfig?.crosshairColor ?? DEFAULT_CROSSHAIR_COLOR}
+          />
+        </div>
       )}
 
       {/* Ready Countdown Overlay (solid dark veil, no backdrop-filter) */}
       {countdown !== null && (
-        <div className="absolute inset-0 bg-[#0B0B0B]/82 flex flex-col items-center justify-center pointer-events-auto z-30">
+        <div
+          onClick={() => {
+            if (isFpsMode) onRequestPointerLock?.();
+          }}
+          className="absolute inset-0 bg-[#0B0B0B]/82 flex flex-col items-center justify-center pointer-events-auto z-30"
+        >
           <div className="lab-hero-frame rounded-md px-8 py-7 text-center space-y-4 max-w-md mx-4">
             <BracketChip tone="cyan" dot>
               {modeDef.name} // {difficulty.toUpperCase()} // Commencing
@@ -192,6 +315,36 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
             <p className="text-[13px] font-sans text-lab-ink/90">
               {modeDef.objective}
             </p>
+            {isFpsMode && (
+              <div className="text-[11px] font-mono uppercase tracking-wider text-console-cyan">
+                First-Person Pointer Lock Active &bull; Click once to capture mouse early
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Click-to-Lock Pointer Veil when Countdown finishes without active browser Pointer Lock */}
+      {isFpsMode && countdown === null && needsPointerLock && !isPaused && (
+        <div
+          onClick={() => {
+            onRequestPointerLock?.();
+          }}
+          className="absolute inset-0 bg-[#0B0B0B]/74 flex flex-col items-center justify-center pointer-events-auto z-30 cursor-pointer"
+        >
+          <div className="lab-hero-frame rounded-md px-8 py-6 text-center space-y-3 max-w-md mx-4">
+            <BracketChip tone="cyan" dot>
+              First-Person Aiming Ready
+            </BracketChip>
+            <h2 className="text-2xl font-display font-bold uppercase tracking-wider text-lab-peak">
+              Click Anywhere to Lock Cursor
+            </h2>
+            <p className="text-[13px] font-sans text-lab-ink/85">
+              Center crosshair is locked at the screen center. Move your mouse to turn around the arena. Press <span className="font-mono text-console-cyan">ESC</span> anytime to pause.
+            </p>
+            <div className="text-[11px] font-mono text-lab-label">
+              Session timer stays paused at {lastTimeRef.current.toFixed(1)}s until cursor locks.
+            </div>
           </div>
         </div>
       )}
@@ -208,9 +361,113 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
                 Drill Paused
               </h2>
               <p className="text-xs font-mono text-lab-label tabular-nums">
-                {modeDef.name} &bull; {timeLeft.toFixed(1)}s remaining
+                {modeDef.name} &bull; {lastTimeRef.current.toFixed(1)}s remaining
               </p>
+              <div className="pt-1 flex items-center justify-center gap-2 flex-wrap">
+                <BracketChip tone={isRankedEligible ? 'ok' : 'warn'} dot>
+                  {isRankedEligible ? 'Ranked Eligible Run' : 'Unranked Run'}
+                </BracketChip>
+                {!isRankedEligible && rankedReasons[0] && (
+                  <span className="text-[11px] font-mono text-signal-warn">{rankedReasons[0]}</span>
+                )}
+              </div>
             </div>
+
+            {onUpdateVisualConfig && visualConfig && (
+              <div className="p-3 rounded-sm bg-lab-void/90 border border-lab-rule text-left space-y-2.5">
+                <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider">
+                  <span className="text-console-cyan">Live Visuals (Ranked-Safe)</span>
+                  <span className="text-lab-label">No reset</span>
+                </div>
+                {isFpsMode && (
+                  <div className="space-y-1 pb-1 border-b border-lab-rule/60">
+                    <div className="flex items-center justify-between text-[11px] font-mono">
+                      <span className="text-lab-ink">FPS Sensitivity</span>
+                      <span className="text-console-cyan font-bold tabular-nums">
+                        {fpsSensitivity.toFixed(2)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={FPS_SENSITIVITY_MIN}
+                      max={FPS_SENSITIVITY_MAX}
+                      step={0.05}
+                      value={fpsSensitivity}
+                      onChange={(e) =>
+                        onUpdateVisualConfig({ fpsSensitivity: Number(e.target.value) })
+                      }
+                      aria-label="First-person mouse sensitivity"
+                      className="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-lab-bevel [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-console-cyan"
+                    />
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono text-lab-ink">Target Color</span>
+                  <div className="flex items-center gap-1.5">
+                    {VISUAL_COLOR_PRESETS.map((c) => {
+                      const active = (visualConfig.targetColor ?? DEFAULT_TARGET_COLOR).toLowerCase() === c.hex.toLowerCase();
+                      return (
+                        <button
+                          key={`pause-tc-${c.id}`}
+                          type="button"
+                          onClick={() => onUpdateVisualConfig({ targetColor: c.hex })}
+                          title={c.label}
+                          className={`w-4 h-4 rounded-full border cursor-pointer ${
+                            active ? 'border-white scale-125' : 'border-white/30'
+                          }`}
+                          style={{ backgroundColor: c.hex }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono text-lab-ink">Crosshair Color</span>
+                  <div className="flex items-center gap-1.5">
+                    {VISUAL_COLOR_PRESETS.map((c) => {
+                      const active = (visualConfig.crosshairColor ?? DEFAULT_CROSSHAIR_COLOR).toLowerCase() === c.hex.toLowerCase();
+                      return (
+                        <button
+                          key={`pause-cc-${c.id}`}
+                          type="button"
+                          onClick={() => onUpdateVisualConfig({ crosshairColor: c.hex })}
+                          title={c.label}
+                          className={`w-4 h-4 rounded-full border cursor-pointer ${
+                            active ? 'border-white scale-125' : 'border-white/30'
+                          }`}
+                          style={{ backgroundColor: c.hex }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-1 flex-wrap pt-0.5">
+                  {CROSSHAIR_OPTIONS.map((opt) => {
+                    const shortLabel =
+                      opt.id === 'open_plus'
+                        ? 'Open+'
+                        : opt.id === 'plus_no_center'
+                          ? 'Gap+'
+                          : opt.label;
+                    return (
+                      <button
+                        key={`pause-ch-${opt.id}`}
+                        type="button"
+                        title={opt.label}
+                        onClick={() => onUpdateVisualConfig({ crosshair: opt.id })}
+                        className={`px-1.5 py-0.5 rounded-sm text-[10px] font-mono uppercase border cursor-pointer ${
+                          visualConfig.crosshair === opt.id
+                            ? 'bg-lab-chassis border-console-cyan text-console-cyan'
+                            : 'bg-lab-void border-lab-rule text-lab-label hover:text-lab-peak'
+                        }`}
+                      >
+                        {shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="space-y-2.5">
               {onResume && (
                 <Button
@@ -252,7 +509,11 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
       <div className="flex items-center justify-between text-[11px] font-mono text-lab-ink/85 max-w-5xl mx-auto w-full gap-4">
         <div className="flex items-center gap-2 bg-[#0B0B0B]/80 px-2.5 py-1 rounded-sm border border-lab-rule">
           <Crosshair className="w-3.5 h-3.5 text-console-cyan" />
-          <span>RAYCAST HIT ENGINE ACTIVE &bull; FREE CURSOR</span>
+          <span>
+            {isFpsMode
+              ? `FIRST-PERSON POINTER LOCK • CENTER RAY • SENS ${fpsSensitivity.toFixed(2)}`
+              : 'RAYCAST HIT ENGINE ACTIVE • FREE CURSOR'}
+          </span>
         </div>
         <div className="flex items-center gap-3">
           <span className="hidden sm:inline bg-[#0B0B0B]/80 px-2.5 py-1 rounded-sm border border-lab-rule">

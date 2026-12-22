@@ -468,29 +468,77 @@ export function computeSessionMetrics(
     correctionFreqHz = Number((errSignFlips / activeSec).toFixed(2));
   }
 
-  // Switching metrics
+  // Switching metrics (actual hit-to-hit travel distances + transfer timing)
   let switchTimeMs: number | null = null;
   let firstShotSwitchAccPct: number | null = null;
   let wastedShotsPerSwitch: number | null = null;
+  let meanSwitchDistNdc: number | null = null;
+  let shortSwitchSharePct: number | null = null;
+  let longSwitchSharePct: number | null = null;
 
-  if (input.category === 'switching' && hitShots.length >= ANALYTICS_CONFIG.MIN_SAMPLES_SWITCH_TRANSITIONS) {
-    switchTimeMs = medianHitIntervalVal !== null ? Math.round(medianHitIntervalVal) : null;
-    let cleanFirst = 0;
-    let totalWasted = 0;
-    let switchCount = 0;
-    for (let i = 1; i < hitShots.length; i++) {
-      switchCount++;
-      const prevT = hitShots[i - 1].tMs;
-      const curT = hitShots[i].tMs;
-      const inBetweenMisses = shots.filter(
-        (s) => !s.hit && s.tMs > prevT && s.tMs < curT
-      ).length;
-      if (inBetweenMisses === 0) cleanFirst++;
-      totalWasted += inBetweenMisses;
+  if (input.category === 'switching') {
+    const killedTargets = telemetry.targets
+      .filter((t) => t.outcome === 'hit' && t.endTimeMs !== null)
+      .sort((a, b) => (a.endTimeMs ?? 0) - (b.endTimeMs ?? 0));
+
+    if (killedTargets.length >= ANALYTICS_CONFIG.MIN_SAMPLES_SWITCH_TRANSITIONS) {
+      const killIntervals: number[] = [];
+      const travelDists: number[] = [];
+      let shortCount = 0;
+      let longCount = 0;
+
+      const getEndNdc = (t: (typeof killedTargets)[number]): [number, number] => {
+        if (t.pathNdc.length > 0) {
+          const last = t.pathNdc[t.pathNdc.length - 1];
+          return [last[1], last[2]];
+        }
+        return t.spawnNdc;
+      };
+
+      for (let i = 1; i < killedTargets.length; i++) {
+        const prev = killedTargets[i - 1];
+        const cur = killedTargets[i];
+        if (cur.endTimeMs !== null && prev.endTimeMs !== null) {
+          killIntervals.push(Math.max(1, cur.endTimeMs - prev.endTimeMs));
+        }
+        const pNdc = getEndNdc(prev);
+        const cNdc = getEndNdc(cur);
+        const dist = Math.hypot(cNdc[0] - pNdc[0], cNdc[1] - pNdc[1]);
+        travelDists.push(dist);
+        if (dist < 0.55) shortCount++;
+        else longCount++;
+      }
+
+      if (switchTimeMs === null && killIntervals.length > 0) {
+        switchTimeMs = Math.round(median(killIntervals) ?? 0);
+      }
+      const distAvg = mean(travelDists);
+      if (distAvg !== null) {
+        meanSwitchDistNdc = Number(distAvg.toFixed(4));
+        shortSwitchSharePct = Number(((shortCount / travelDists.length) * 100).toFixed(1));
+        longSwitchSharePct = Number(((longCount / travelDists.length) * 100).toFixed(1));
+      }
     }
-    if (switchCount > 0) {
-      firstShotSwitchAccPct = Number(((cleanFirst / switchCount) * 100).toFixed(1));
-      wastedShotsPerSwitch = Number((totalWasted / switchCount).toFixed(2));
+
+    if (hitShots.length >= ANALYTICS_CONFIG.MIN_SAMPLES_SWITCH_TRANSITIONS) {
+      switchTimeMs = medianHitIntervalVal !== null ? Math.round(medianHitIntervalVal) : switchTimeMs;
+      let cleanFirst = 0;
+      let totalWasted = 0;
+      let switchCount = 0;
+      for (let i = 1; i < hitShots.length; i++) {
+        switchCount++;
+        const prevT = hitShots[i - 1].tMs;
+        const curT = hitShots[i].tMs;
+        const inBetweenMisses = shots.filter(
+          (s) => !s.hit && s.tMs > prevT && s.tMs < curT
+        ).length;
+        if (inBetweenMisses === 0) cleanFirst++;
+        totalWasted += inBetweenMisses;
+      }
+      if (switchCount > 0) {
+        firstShotSwitchAccPct = Number(((cleanFirst / switchCount) * 100).toFixed(1));
+        wastedShotsPerSwitch = Number((totalWasted / switchCount).toFixed(2));
+      }
     }
   }
 
@@ -587,6 +635,9 @@ export function computeSessionMetrics(
     switchTimeMs,
     firstShotSwitchAccPct,
     wastedShotsPerSwitch,
+    meanSwitchDistNdc,
+    shortSwitchSharePct,
+    longSwitchSharePct,
 
     reactionMedianMs,
     reactionIqrMs,

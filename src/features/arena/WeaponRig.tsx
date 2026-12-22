@@ -63,7 +63,7 @@ function computeArmTransform(
  * Reusable first-person tactical sleeves + armored gloves rig.
  * Positioned in weapon-local space around per-weapon right/left hand anchors.
  */
-export const TacticalArmsRig: React.FC<TacticalArmsRigProps> = ({
+export const TacticalArmsRig: React.FC<TacticalArmsRigProps> = React.memo(({
   rightHandAnchor,
   leftHandAnchor,
   gripStyle,
@@ -280,4 +280,4 @@ export const TacticalArmsRig: React.FC<TacticalArmsRigProps> = ({
       </group>
     </group>
   );
-};
+});

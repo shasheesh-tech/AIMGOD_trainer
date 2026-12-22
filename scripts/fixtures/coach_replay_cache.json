@@ -2840,6 +2840,3365 @@
         ],
         "runningSummaryUpdate": "priority_switching (1.13/s, 73.9%) -> focus on Snap Tiles."
       }
+    },
+    "h_4.0.0_d63e8661": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "GRIDSHOT — 2.27 hits/s @ 93.2%",
+        "diagnosisSummary": "Descriptive briefing (1/3 comparable runs recorded). Tiers remain PROVISIONAL while calibration data accumulates. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 2.27 hits/s at 93.2% Accuracy: 68 clean hits from 73 shots over 30s (Unranked, 126mm eff · 1.00x adj, 441ms median split).",
+          "Strong Core Precision (68% Bullseye Hits): Average shot landed within 29.0% of target radius at 93.2% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "With bullseye hits and accuracy already high, push target-to-target cadence ~10% faster and accept slightly looser core margins."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "speed_switch",
+            "goal": "Push target-to-target cadence ~10% faster while keeping >= 90% accuracy"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 2.27
+          },
+          {
+            "label": "accuracyPct",
+            "value": 93.2
+          },
+          {
+            "label": "hits",
+            "value": 68
+          }
+        ],
+        "runningSummaryUpdate": "gridshot (2.27/s, 93.2%) -> focus on Speed Switch."
+      }
+    },
+    "h_4.0.0_0d7c289e": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "GRIDSHOT — 2.27 hits/s @ 93.2%",
+        "diagnosisSummary": "Descriptive briefing (1/3 comparable runs recorded). Tiers remain PROVISIONAL while calibration data accumulates. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 2.27 hits/s at 93.2% Accuracy: 68 clean hits from 73 shots over 30s (Unranked, 126mm eff · 1.00x adj, 441ms median split).",
+          "Strong Core Precision (68% Bullseye Hits): Average shot landed within 29.0% of target radius at 93.2% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "With bullseye hits and accuracy already high, push target-to-target cadence ~10% faster and accept slightly looser core margins."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "speed_switch",
+            "goal": "Push target-to-target cadence ~10% faster while keeping >= 90% accuracy"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your gridshot run (2.27 hits/s at 93.2% accuracy, 30s): Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps. Next step: Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 2.27
+          },
+          {
+            "label": "accuracyPct",
+            "value": 93.2
+          },
+          {
+            "label": "hits",
+            "value": 68
+          }
+        ],
+        "runningSummaryUpdate": "gridshot (2.27/s, 93.2%) -> focus on Speed Switch."
+      }
+    },
+    "h_4.0.0_588f34cc": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "GRIDSHOT — 1.97 hits/s @ 83.1%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Overshoot Tendency (44% Overflicks): Cursor crossed past target center before stopping on approach. Brake slightly earlier before perimeter entry rather than micro-reversing.",
+        "strengths": [
+          "Observed Output: 1.97 hits/s at 83.1% Accuracy: 118 clean hits from 142 shots over 60s (Ranked, 126mm eff · 1.00x adj, 508ms median split)."
+        ],
+        "bottlenecks": [
+          "Overshoot Tendency (44% Overflicks): Cursor crossed past target center before stopping on approach. Brake slightly earlier before perimeter entry rather than micro-reversing.",
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Brake smoothly before perimeter entry to hold overflicks < 30%"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.97
+          },
+          {
+            "label": "accuracyPct",
+            "value": 83.1
+          },
+          {
+            "label": "hits",
+            "value": 118
+          }
+        ],
+        "runningSummaryUpdate": "gridshot (1.97/s, 83.1%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_b81035a3": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "GRIDSHOT — 1.97 hits/s @ 83.1%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Overshoot Tendency (44% Overflicks): Cursor crossed past target center before stopping on approach. Brake slightly earlier before perimeter entry rather than micro-reversing.",
+        "strengths": [
+          "Observed Output: 1.97 hits/s at 83.1% Accuracy: 118 clean hits from 142 shots over 60s (Ranked, 126mm eff · 1.00x adj, 508ms median split)."
+        ],
+        "bottlenecks": [
+          "Overshoot Tendency (44% Overflicks): Cursor crossed past target center before stopping on approach. Brake slightly earlier before perimeter entry rather than micro-reversing.",
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Brake smoothly before perimeter entry to hold overflicks < 30%"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Pace telemetry: 1.97 hits/s over 60s, median TTK 465ms at 83.1% accuracy. Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.97
+          },
+          {
+            "label": "accuracyPct",
+            "value": 83.1
+          },
+          {
+            "label": "hits",
+            "value": 118
+          }
+        ],
+        "runningSummaryUpdate": "gridshot (1.97/s, 83.1%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_42dcc6b1": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "SIXSHOT — 1.20 hits/s @ 87.8%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.20 hits/s at 87.8% Accuracy: 72 clean hits from 82 shots over 60s (Unranked, 26mm eff · 1.35x adj, 833ms median split).",
+          "Strong Core Precision (79% Bullseye Hits): Average shot landed within 29.0% of target radius at 87.8% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "With bullseye hits and accuracy already high, push target-to-target cadence ~10% faster and accept slightly looser core margins."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "speed_switch",
+            "goal": "Push target-to-target cadence ~10% faster while keeping >= 90% accuracy"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.2
+          },
+          {
+            "label": "accuracyPct",
+            "value": 87.8
+          },
+          {
+            "label": "hits",
+            "value": 72
+          }
+        ],
+        "runningSummaryUpdate": "sixshot (1.20/s, 87.8%) -> focus on Speed Switch."
+      }
+    },
+    "h_4.0.0_18f9835d": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "SIXSHOT — 1.20 hits/s @ 87.8%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.20 hits/s at 87.8% Accuracy: 72 clean hits from 82 shots over 60s (Unranked, 26mm eff · 1.35x adj, 833ms median split).",
+          "Strong Core Precision (79% Bullseye Hits): Average shot landed within 29.0% of target radius at 87.8% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "With bullseye hits and accuracy already high, push target-to-target cadence ~10% faster and accept slightly looser core margins."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "speed_switch",
+            "goal": "Push target-to-target cadence ~10% faster while keeping >= 90% accuracy"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your sixshot run (1.20 hits/s at 87.8% accuracy, 60s): Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps. Next step: Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.2
+          },
+          {
+            "label": "accuracyPct",
+            "value": 87.8
+          },
+          {
+            "label": "hits",
+            "value": 72
+          }
+        ],
+        "runningSummaryUpdate": "sixshot (1.20/s, 87.8%) -> focus on Speed Switch."
+      }
+    },
+    "h_4.0.0_e52ff382": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "SPIDERSHOT — 1.27 hits/s @ 84.4%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.27 hits/s at 84.4% Accuracy: 38 clean hits from 45 shots over 30s (Unranked, 114mm eff · 1.00x adj, 787ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.27
+          },
+          {
+            "label": "accuracyPct",
+            "value": 84.4
+          },
+          {
+            "label": "hits",
+            "value": 38
+          }
+        ],
+        "runningSummaryUpdate": "spidershot (1.27/s, 84.4%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_81baf374": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "SPIDERSHOT — 1.27 hits/s @ 84.4%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.27 hits/s at 84.4% Accuracy: 38 clean hits from 45 shots over 30s (Unranked, 114mm eff · 1.00x adj, 787ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your spidershot run (1.27 hits/s at 84.4% accuracy, 30s): Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps. Next step: Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.27
+          },
+          {
+            "label": "accuracyPct",
+            "value": 84.4
+          },
+          {
+            "label": "hits",
+            "value": 38
+          }
+        ],
+        "runningSummaryUpdate": "spidershot (1.27/s, 84.4%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_a4e1f4ad": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "SNAP TILES — 1.40 hits/s @ 65.6%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.40 hits/s at 65.6% Accuracy: 42 clean hits from 64 shots over 30s (Unranked, 94mm eff · 1.00x adj, 714ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.4
+          },
+          {
+            "label": "accuracyPct",
+            "value": 65.6
+          },
+          {
+            "label": "hits",
+            "value": 42
+          }
+        ],
+        "runningSummaryUpdate": "snap_tiles (1.40/s, 65.6%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_644fbc12": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "SNAP TILES — 1.40 hits/s @ 65.6%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.40 hits/s at 65.6% Accuracy: 42 clean hits from 64 shots over 30s (Unranked, 94mm eff · 1.00x adj, 714ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Pace telemetry: 1.40 hits/s over 30s, median TTK 480ms at 65.6% accuracy. Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.4
+          },
+          {
+            "label": "accuracyPct",
+            "value": 65.6
+          },
+          {
+            "label": "hits",
+            "value": 42
+          }
+        ],
+        "runningSummaryUpdate": "snap_tiles (1.40/s, 65.6%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_d0754ac1": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "READING WALL — 1.04 hits/s @ 83.9%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Pace Taper in Final Third (-19%): Elimination cadence dropped in the final third compared with the opening third. Relax mouse grip tension after the midpoint.",
+        "strengths": [
+          "Observed Output: 1.04 hits/s at 83.9% Accuracy: 94 clean hits from 112 shots over 90s (Unranked, 41mm eff · 1.24x adj, 962ms median split)."
+        ],
+        "bottlenecks": [
+          "Pace Taper in Final Third (-19%): Elimination cadence dropped in the final third compared with the opening third. Relax mouse grip tension after the midpoint."
+        ],
+        "actionCues": [
+          "Exhale between bursts and lighten mouse grip pressure after the 15-second mark to prevent forearm lockup."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "streak_mode",
+            "goal": "Maintain relaxed mouse grip and even rhythm through 60s"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.04
+          },
+          {
+            "label": "accuracyPct",
+            "value": 83.9
+          },
+          {
+            "label": "hits",
+            "value": 94
+          }
+        ],
+        "runningSummaryUpdate": "reading_wall (1.04/s, 83.9%) -> focus on Streak Mode."
+      }
+    },
+    "h_4.0.0_fb49ab55": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "READING WALL — 1.04 hits/s @ 83.9%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Pace Taper in Final Third (-19%): Elimination cadence dropped in the final third compared with the opening third. Relax mouse grip tension after the midpoint.",
+        "strengths": [
+          "Observed Output: 1.04 hits/s at 83.9% Accuracy: 94 clean hits from 112 shots over 90s (Unranked, 41mm eff · 1.24x adj, 962ms median split)."
+        ],
+        "bottlenecks": [
+          "Pace Taper in Final Third (-19%): Elimination cadence dropped in the final third compared with the opening third. Relax mouse grip tension after the midpoint."
+        ],
+        "actionCues": [
+          "Exhale between bursts and lighten mouse grip pressure after the 15-second mark to prevent forearm lockup."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "streak_mode",
+            "goal": "Maintain relaxed mouse grip and even rhythm through 60s"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Pace telemetry: 1.04 hits/s over 90s, median TTK 740ms at 83.9% accuracy. Exhale between bursts and lighten mouse grip pressure after the 15-second mark to prevent forearm lockup.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.04
+          },
+          {
+            "label": "accuracyPct",
+            "value": 83.9
+          },
+          {
+            "label": "hits",
+            "value": 94
+          }
+        ],
+        "runningSummaryUpdate": "reading_wall (1.04/s, 83.9%) -> focus on Streak Mode."
+      }
+    },
+    "h_4.0.0_3416dab4": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "MICROSHOT — 1.53 hits/s @ 93.9%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.53 hits/s at 93.9% Accuracy: 46 clean hits from 49 shots over 30s (Unranked, 21mm eff · 1.34x adj, 654ms median split).",
+          "Strong Core Precision (86% Bullseye Hits): Average shot landed within 19.0% of target radius at 93.9% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "With bullseye hits and accuracy already high, push target-to-target cadence ~10% faster and accept slightly looser core margins."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "speed_switch",
+            "goal": "Push target-to-target cadence ~10% faster while keeping >= 90% accuracy"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.53
+          },
+          {
+            "label": "accuracyPct",
+            "value": 93.9
+          },
+          {
+            "label": "hits",
+            "value": 46
+          }
+        ],
+        "runningSummaryUpdate": "microshot (1.53/s, 93.9%) -> focus on Speed Switch."
+      }
+    },
+    "h_4.0.0_5342f876": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "MICROSHOT — 1.53 hits/s @ 93.9%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.53 hits/s at 93.9% Accuracy: 46 clean hits from 49 shots over 30s (Unranked, 21mm eff · 1.34x adj, 654ms median split).",
+          "Strong Core Precision (86% Bullseye Hits): Average shot landed within 19.0% of target radius at 93.9% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "With bullseye hits and accuracy already high, push target-to-target cadence ~10% faster and accept slightly looser core margins."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "speed_switch",
+            "goal": "Push target-to-target cadence ~10% faster while keeping >= 90% accuracy"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "You can ask me about this microshot run (1.53 hits/s, 93.9% acc), how to fix specific mechanics (overflicking, tracking lag, reaction), or which 3-drill block to play next (Static Practice (Legacy) -> Speed Switch -> Multi-Target Switching). Live LLM mode also handles general FPS aiming questions once your Supabase ai-coach Edge Function & GEMINI_API_KEY are connected.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.53
+          },
+          {
+            "label": "accuracyPct",
+            "value": 93.9
+          },
+          {
+            "label": "hits",
+            "value": 46
+          }
+        ],
+        "runningSummaryUpdate": "microshot (1.53/s, 93.9%) -> focus on Speed Switch."
+      }
+    },
+    "h_4.0.0_04ce04d5": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "WIDE FLICK — 0.82 hits/s @ 81.7%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Uneven Target Cadence (Split CV 0.52): Hit-to-hit timing fluctuated between fast streaks and stalled pauses. Metronome pacing helps maintain smooth, repeatable cadence.",
+        "strengths": [
+          "Observed Output: 0.82 hits/s at 81.7% Accuracy: 49 clean hits from 60 shots over 60s (Ranked, 98mm eff · 0.88x adj, 1220ms median split)."
+        ],
+        "bottlenecks": [
+          "Uneven Target Cadence (Split CV 0.52): Hit-to-hit timing fluctuated between fast streaks and stalled pauses. Metronome pacing helps maintain smooth, repeatable cadence."
+        ],
+        "actionCues": [
+          "Exhale between bursts and lighten mouse grip pressure after the 15-second mark to prevent forearm lockup."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "streak_mode",
+            "goal": "Build a steady metronome click cadence without stalled pauses"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.82
+          },
+          {
+            "label": "accuracyPct",
+            "value": 81.7
+          },
+          {
+            "label": "hits",
+            "value": 49
+          }
+        ],
+        "runningSummaryUpdate": "wide_flick (0.82/s, 81.7%) -> focus on Streak Mode."
+      }
+    },
+    "h_4.0.0_e163a981": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "WIDE FLICK — 0.82 hits/s @ 81.7%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Uneven Target Cadence (Split CV 0.52): Hit-to-hit timing fluctuated between fast streaks and stalled pauses. Metronome pacing helps maintain smooth, repeatable cadence.",
+        "strengths": [
+          "Observed Output: 0.82 hits/s at 81.7% Accuracy: 49 clean hits from 60 shots over 60s (Ranked, 98mm eff · 0.88x adj, 1220ms median split)."
+        ],
+        "bottlenecks": [
+          "Uneven Target Cadence (Split CV 0.52): Hit-to-hit timing fluctuated between fast streaks and stalled pauses. Metronome pacing helps maintain smooth, repeatable cadence."
+        ],
+        "actionCues": [
+          "Exhale between bursts and lighten mouse grip pressure after the 15-second mark to prevent forearm lockup."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "streak_mode",
+            "goal": "Build a steady metronome click cadence without stalled pauses"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Yes — following the 3-drill block (Static Practice (Legacy) -> Streak Mode -> Multi-Target Switching) targets your exact bottleneck: Uneven Target Cadence (Split CV 0.52): Hit-to-hit timing fluctuated between fast streaks and stalled pauses. Metronome pacing helps maintain smooth, repeatable cadence.. Focus on repeating clean reps across 3-5 comparable runs at 120mm so your 30-day rolling median trends upward.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.82
+          },
+          {
+            "label": "accuracyPct",
+            "value": 81.7
+          },
+          {
+            "label": "hits",
+            "value": 49
+          }
+        ],
+        "runningSummaryUpdate": "wide_flick (0.82/s, 81.7%) -> focus on Streak Mode."
+      }
+    },
+    "h_4.0.0_88ed1009": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "STRAFE TRACK — 0.80 hits/s @ 92.3%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 79.4% On-Target: Crosshair leads ahead of target velocity (+0.020). Matching velocity smoothly extends unbroken lock windows.",
+        "strengths": [
+          "Tracking Alignment: 79.4% On-Target: Crosshair leads ahead of target velocity (+0.020). Matching velocity smoothly extends unbroken lock windows."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "reactive_tracking",
+            "goal": "Stay glued smoothly to current target velocity rather than guessing turns"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.8
+          },
+          {
+            "label": "accuracyPct",
+            "value": 92.3
+          },
+          {
+            "label": "hits",
+            "value": 24
+          }
+        ],
+        "runningSummaryUpdate": "strafe_track (0.80/s, 92.3%) -> focus on Reactive Tracking."
+      }
+    },
+    "h_4.0.0_0ce1eec0": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "STRAFE TRACK — 0.80 hits/s @ 92.3%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 79.4% On-Target: Crosshair leads ahead of target velocity (+0.020). Matching velocity smoothly extends unbroken lock windows.",
+        "strengths": [
+          "Tracking Alignment: 79.4% On-Target: Crosshair leads ahead of target velocity (+0.020). Matching velocity smoothly extends unbroken lock windows."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "reactive_tracking",
+            "goal": "Stay glued smoothly to current target velocity rather than guessing turns"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your strafe_track run (0.80 hits/s at 92.3% accuracy, 30s): Tracking Alignment: 79.4% On-Target: Crosshair leads ahead of target velocity (+0.020). Matching velocity smoothly extends unbroken lock windows. Next step: Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.8
+          },
+          {
+            "label": "accuracyPct",
+            "value": 92.3
+          },
+          {
+            "label": "hits",
+            "value": 24
+          }
+        ],
+        "runningSummaryUpdate": "strafe_track (0.80/s, 92.3%) -> focus on Reactive Tracking."
+      }
+    },
+    "h_4.0.0_1042091a": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "STRAFE TRACK — 0.52 hits/s @ 77.5%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Strafe Reacquisition Latency (460ms): Re-locking after losing target contact took a median 460ms. Reactive Tracking sharpens direction-change recovery.",
+        "strengths": [
+          "Tracking Alignment: 44.2% On-Target: Crosshair trails behind target reversals (-0.240). Accelerate slightly sooner when targets switch direction."
+        ],
+        "bottlenecks": [
+          "Strafe Reacquisition Latency (460ms): Re-locking after losing target contact took a median 460ms. Reactive Tracking sharpens direction-change recovery."
+        ],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "strafe_track",
+            "goal": "React immediately on strafe flips to tighten velocity match"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.52
+          },
+          {
+            "label": "accuracyPct",
+            "value": 77.5
+          },
+          {
+            "label": "hits",
+            "value": 31
+          }
+        ],
+        "runningSummaryUpdate": "strafe_track (0.52/s, 77.5%) -> focus on Strafe Track."
+      }
+    },
+    "h_4.0.0_ed9d4961": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "STRAFE TRACK — 0.52 hits/s @ 77.5%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Strafe Reacquisition Latency (460ms): Re-locking after losing target contact took a median 460ms. Reactive Tracking sharpens direction-change recovery.",
+        "strengths": [
+          "Tracking Alignment: 44.2% On-Target: Crosshair trails behind target reversals (-0.240). Accelerate slightly sooner when targets switch direction."
+        ],
+        "bottlenecks": [
+          "Strafe Reacquisition Latency (460ms): Re-locking after losing target contact took a median 460ms. Reactive Tracking sharpens direction-change recovery."
+        ],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "strafe_track",
+            "goal": "React immediately on strafe flips to tighten velocity match"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your strafe_track run (0.52 hits/s at 77.5% accuracy, 60s): Strafe Reacquisition Latency (460ms): Re-locking after losing target contact took a median 460ms. Reactive Tracking sharpens direction-change recovery. Next step: Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.52
+          },
+          {
+            "label": "accuracyPct",
+            "value": 77.5
+          },
+          {
+            "label": "hits",
+            "value": 31
+          }
+        ],
+        "runningSummaryUpdate": "strafe_track (0.52/s, 77.5%) -> focus on Strafe Track."
+      }
+    },
+    "h_4.0.0_e2d01e5b": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "REACTIVE TRACKING — 0.60 hits/s @ 75.0%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Strafe Reacquisition Latency (430ms): Re-locking after losing target contact took a median 430ms. Reactive Tracking sharpens direction-change recovery.",
+        "strengths": [
+          "Tracking Alignment: 48.0% On-Target: Crosshair trails behind target reversals (-0.110). Accelerate slightly sooner when targets switch direction."
+        ],
+        "bottlenecks": [
+          "Strafe Reacquisition Latency (430ms): Re-locking after losing target contact took a median 430ms. Reactive Tracking sharpens direction-change recovery."
+        ],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "strafe_track",
+            "goal": "React immediately on strafe flips to tighten velocity match"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.6
+          },
+          {
+            "label": "accuracyPct",
+            "value": 75
+          },
+          {
+            "label": "hits",
+            "value": 18
+          }
+        ],
+        "runningSummaryUpdate": "reactive_tracking (0.60/s, 75.0%) -> focus on Strafe Track."
+      }
+    },
+    "h_4.0.0_9b6508ea": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "REACTIVE TRACKING — 0.60 hits/s @ 75.0%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Strafe Reacquisition Latency (430ms): Re-locking after losing target contact took a median 430ms. Reactive Tracking sharpens direction-change recovery.",
+        "strengths": [
+          "Tracking Alignment: 48.0% On-Target: Crosshair trails behind target reversals (-0.110). Accelerate slightly sooner when targets switch direction."
+        ],
+        "bottlenecks": [
+          "Strafe Reacquisition Latency (430ms): Re-locking after losing target contact took a median 430ms. Reactive Tracking sharpens direction-change recovery."
+        ],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "strafe_track",
+            "goal": "React immediately on strafe flips to tighten velocity match"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Pace telemetry: 0.60 hits/s over 30s, median TTK 370ms at 75.0% accuracy. Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.6
+          },
+          {
+            "label": "accuracyPct",
+            "value": 75
+          },
+          {
+            "label": "hits",
+            "value": 18
+          }
+        ],
+        "runningSummaryUpdate": "reactive_tracking (0.60/s, 75.0%) -> focus on Strafe Track."
+      }
+    },
+    "h_4.0.0_252308f8": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "CIRCLE TRACK — 0.67 hits/s @ 90.9%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 71.5% On-Target: Sustained 71.5% alignment across 60s (40 eliminations).",
+        "strengths": [
+          "Tracking Alignment: 71.5% On-Target: Sustained 71.5% alignment across 60s (40 eliminations)."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Drive the primary flick confidently across 90–100% of distance on a single arc, saving tiny wrist motion only for final settling.",
+          "Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "gridshot",
+            "goal": "Focus on smooth visual confirmation paired with steady cadence"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.67
+          },
+          {
+            "label": "accuracyPct",
+            "value": 90.9
+          },
+          {
+            "label": "hits",
+            "value": 40
+          }
+        ],
+        "runningSummaryUpdate": "circle_track (0.67/s, 90.9%) -> focus on Gridshot."
+      }
+    },
+    "h_4.0.0_325d179e": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "CIRCLE TRACK — 0.67 hits/s @ 90.9%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 71.5% On-Target: Sustained 71.5% alignment across 60s (40 eliminations).",
+        "strengths": [
+          "Tracking Alignment: 71.5% On-Target: Sustained 71.5% alignment across 60s (40 eliminations)."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Drive the primary flick confidently across 90–100% of distance on a single arc, saving tiny wrist motion only for final settling.",
+          "Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "gridshot",
+            "goal": "Focus on smooth visual confirmation paired with steady cadence"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "You can ask me about this circle_track run (0.67 hits/s, 90.9% acc), how to fix specific mechanics (overflicking, tracking lag, reaction), or which 3-drill block to play next (Circle / Orbit Track -> Gridshot -> Evasive Switch). Live LLM mode also handles general FPS aiming questions once your Supabase ai-coach Edge Function & GEMINI_API_KEY are connected.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.67
+          },
+          {
+            "label": "accuracyPct",
+            "value": 90.9
+          },
+          {
+            "label": "hits",
+            "value": 40
+          }
+        ],
+        "runningSummaryUpdate": "circle_track (0.67/s, 90.9%) -> focus on Gridshot."
+      }
+    },
+    "h_4.0.0_d86d4541": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "AIR TRACK — 0.63 hits/s @ 79.2%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 52.3% On-Target: Crosshair leads ahead of target velocity (+0.250). Matching velocity smoothly extends unbroken lock windows.",
+        "strengths": [
+          "Tracking Alignment: 52.3% On-Target: Crosshair leads ahead of target velocity (+0.250). Matching velocity smoothly extends unbroken lock windows."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "reactive_tracking",
+            "goal": "Stay glued smoothly to current target velocity rather than guessing turns"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.63
+          },
+          {
+            "label": "accuracyPct",
+            "value": 79.2
+          },
+          {
+            "label": "hits",
+            "value": 19
+          }
+        ],
+        "runningSummaryUpdate": "air_track (0.63/s, 79.2%) -> focus on Reactive Tracking."
+      }
+    },
+    "h_4.0.0_814961fb": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "AIR TRACK — 0.63 hits/s @ 79.2%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 52.3% On-Target: Crosshair leads ahead of target velocity (+0.250). Matching velocity smoothly extends unbroken lock windows.",
+        "strengths": [
+          "Tracking Alignment: 52.3% On-Target: Crosshair leads ahead of target velocity (+0.250). Matching velocity smoothly extends unbroken lock windows."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "reactive_tracking",
+            "goal": "Stay glued smoothly to current target velocity rather than guessing turns"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your air_track run (0.63 hits/s at 79.2% accuracy, 30s): Tracking Alignment: 52.3% On-Target: Crosshair leads ahead of target velocity (+0.250). Matching velocity smoothly extends unbroken lock windows. Next step: Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.63
+          },
+          {
+            "label": "accuracyPct",
+            "value": 79.2
+          },
+          {
+            "label": "hits",
+            "value": 19
+          }
+        ],
+        "runningSummaryUpdate": "air_track (0.63/s, 79.2%) -> focus on Reactive Tracking."
+      }
+    },
+    "h_4.0.0_15744afd": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "HEALTHBAR TRACK — 0.58 hits/s @ 85.4%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 63.0% On-Target: Sustained 63.0% alignment across 60s (35 eliminations).",
+        "strengths": [
+          "Tracking Alignment: 63.0% On-Target: Sustained 63.0% alignment across 60s (35 eliminations)."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Drive the primary flick confidently across 90–100% of distance on a single arc, saving tiny wrist motion only for final settling.",
+          "Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "gridshot",
+            "goal": "Focus on smooth visual confirmation paired with steady cadence"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.58
+          },
+          {
+            "label": "accuracyPct",
+            "value": 85.4
+          },
+          {
+            "label": "hits",
+            "value": 35
+          }
+        ],
+        "runningSummaryUpdate": "healthbar_track (0.58/s, 85.4%) -> focus on Gridshot."
+      }
+    },
+    "h_4.0.0_13704aa1": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "HEALTHBAR TRACK — 0.58 hits/s @ 85.4%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 63.0% On-Target: Sustained 63.0% alignment across 60s (35 eliminations).",
+        "strengths": [
+          "Tracking Alignment: 63.0% On-Target: Sustained 63.0% alignment across 60s (35 eliminations)."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Drive the primary flick confidently across 90–100% of distance on a single arc, saving tiny wrist motion only for final settling.",
+          "Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "gridshot",
+            "goal": "Focus on smooth visual confirmation paired with steady cadence"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your healthbar_track run (0.58 hits/s at 85.4% accuracy, 60s): Tracking Alignment: 63.0% On-Target: Sustained 63.0% alignment across 60s (35 eliminations). Next step: Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.58
+          },
+          {
+            "label": "accuracyPct",
+            "value": 85.4
+          },
+          {
+            "label": "hits",
+            "value": 35
+          }
+        ],
+        "runningSummaryUpdate": "healthbar_track (0.58/s, 85.4%) -> focus on Gridshot."
+      }
+    },
+    "h_4.0.0_2865539a": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "MULTI TARGET SWITCHING — 1.03 hits/s @ 77.5%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Switching Transfer Cost (68% 1st-shot): Missed shots during transitions slowed chain clearing. Spot the next target peripherally before firing the finishing shot on the active one.",
+        "strengths": [
+          "Observed Output: 1.03 hits/s at 77.5% Accuracy: 31 clean hits from 40 shots over 30s (Unranked, 108mm eff · 1.00x adj, 971ms median split)."
+        ],
+        "bottlenecks": [
+          "Switching Transfer Cost (68% 1st-shot): Missed shots during transitions slowed chain clearing. Spot the next target peripherally before firing the finishing shot on the active one."
+        ],
+        "actionCues": [
+          "Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry.",
+          "Use peripheral vision to lock target N+1 while finishing target N, firing one clean confirming shot per switch."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "sequential_switching",
+            "goal": "Land first-shot switch eliminations >= 85%"
+          },
+          {
+            "mode": "reading_wall",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.03
+          },
+          {
+            "label": "accuracyPct",
+            "value": 77.5
+          },
+          {
+            "label": "hits",
+            "value": 31
+          }
+        ],
+        "runningSummaryUpdate": "multi_target_switching (1.03/s, 77.5%) -> focus on Sequential Switching."
+      }
+    },
+    "h_4.0.0_767b7459": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "MULTI TARGET SWITCHING — 1.03 hits/s @ 77.5%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Switching Transfer Cost (68% 1st-shot): Missed shots during transitions slowed chain clearing. Spot the next target peripherally before firing the finishing shot on the active one.",
+        "strengths": [
+          "Observed Output: 1.03 hits/s at 77.5% Accuracy: 31 clean hits from 40 shots over 30s (Unranked, 108mm eff · 1.00x adj, 971ms median split)."
+        ],
+        "bottlenecks": [
+          "Switching Transfer Cost (68% 1st-shot): Missed shots during transitions slowed chain clearing. Spot the next target peripherally before firing the finishing shot on the active one."
+        ],
+        "actionCues": [
+          "Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry.",
+          "Use peripheral vision to lock target N+1 while finishing target N, firing one clean confirming shot per switch."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "sequential_switching",
+            "goal": "Land first-shot switch eliminations >= 85%"
+          },
+          {
+            "mode": "reading_wall",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your multi_target_switching run (1.03 hits/s at 77.5% accuracy, 30s): Switching Transfer Cost (68% 1st-shot): Missed shots during transitions slowed chain clearing. Spot the next target peripherally before firing the finishing shot on the active one. Next step: Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.03
+          },
+          {
+            "label": "accuracyPct",
+            "value": 77.5
+          },
+          {
+            "label": "hits",
+            "value": 31
+          }
+        ],
+        "runningSummaryUpdate": "multi_target_switching (1.03/s, 77.5%) -> focus on Sequential Switching."
+      }
+    },
+    "h_4.0.0_bfa6da30": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "SPEED SWITCH — 1.93 hits/s @ 95.1%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.93 hits/s at 95.1% Accuracy: 58 clean hits from 61 shots over 30s (Unranked, 101mm eff · 1.00x adj, 518ms median split).",
+          "Strong Core Precision (68% Bullseye Hits): Average shot landed within 29.0% of target radius at 95.1% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "With bullseye hits and accuracy already high, push target-to-target cadence ~10% faster and accept slightly looser core margins."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "speed_switch",
+            "goal": "Push target-to-target cadence ~10% faster while keeping >= 90% accuracy"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.93
+          },
+          {
+            "label": "accuracyPct",
+            "value": 95.1
+          },
+          {
+            "label": "hits",
+            "value": 58
+          }
+        ],
+        "runningSummaryUpdate": "speed_switch (1.93/s, 95.1%) -> focus on Speed Switch."
+      }
+    },
+    "h_4.0.0_916672db": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "SPEED SWITCH — 1.93 hits/s @ 95.1%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.93 hits/s at 95.1% Accuracy: 58 clean hits from 61 shots over 30s (Unranked, 101mm eff · 1.00x adj, 518ms median split).",
+          "Strong Core Precision (68% Bullseye Hits): Average shot landed within 29.0% of target radius at 95.1% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "With bullseye hits and accuracy already high, push target-to-target cadence ~10% faster and accept slightly looser core margins."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "speed_switch",
+            "goal": "Push target-to-target cadence ~10% faster while keeping >= 90% accuracy"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Pace telemetry: 1.93 hits/s over 30s, median TTK 410ms at 95.1% accuracy. Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.93
+          },
+          {
+            "label": "accuracyPct",
+            "value": 95.1
+          },
+          {
+            "label": "hits",
+            "value": 58
+          }
+        ],
+        "runningSummaryUpdate": "speed_switch (1.93/s, 95.1%) -> focus on Speed Switch."
+      }
+    },
+    "h_4.0.0_65fa625b": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "EVASIVE SWITCH — 1.07 hits/s @ 80.0%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Right-Side Miss Concentration (12/16 misses): Over 70% of misses occurred on one horizontal side of the range — check centered forearm pivot posture and sweep across full range edges.",
+        "strengths": [
+          "Observed Output: 1.07 hits/s at 80.0% Accuracy: 64 clean hits from 80 shots over 60s (Unranked, 42mm eff · 1.38x adj, 935ms median split)."
+        ],
+        "bottlenecks": [
+          "Right-Side Miss Concentration (12/16 misses): Over 70% of misses occurred on one horizontal side of the range — check centered forearm pivot posture and sweep across full range edges."
+        ],
+        "actionCues": [
+          "Re-center forearm pivot posture and sweep intentionally into your weaker screen quadrant during warm-up sets."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "spidershot",
+            "goal": "Center wrist pivot and snap cleanly into weaker perimeter corners"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.07
+          },
+          {
+            "label": "accuracyPct",
+            "value": 80
+          },
+          {
+            "label": "hits",
+            "value": 64
+          }
+        ],
+        "runningSummaryUpdate": "evasive_switch (1.07/s, 80.0%) -> focus on Spidershot."
+      }
+    },
+    "h_4.0.0_89dc9ee3": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "EVASIVE SWITCH — 1.07 hits/s @ 80.0%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Right-Side Miss Concentration (12/16 misses): Over 70% of misses occurred on one horizontal side of the range — check centered forearm pivot posture and sweep across full range edges.",
+        "strengths": [
+          "Observed Output: 1.07 hits/s at 80.0% Accuracy: 64 clean hits from 80 shots over 60s (Unranked, 42mm eff · 1.38x adj, 935ms median split)."
+        ],
+        "bottlenecks": [
+          "Right-Side Miss Concentration (12/16 misses): Over 70% of misses occurred on one horizontal side of the range — check centered forearm pivot posture and sweep across full range edges."
+        ],
+        "actionCues": [
+          "Re-center forearm pivot posture and sweep intentionally into your weaker screen quadrant during warm-up sets."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "spidershot",
+            "goal": "Center wrist pivot and snap cleanly into weaker perimeter corners"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Right-Side Miss Concentration (12/16 misses): Over 70% of misses occurred on one horizontal side of the range — check centered forearm pivot posture and sweep across full range edges. Focus cue: Re-center forearm pivot posture and sweep intentionally into your weaker screen quadrant during warm-up sets.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.07
+          },
+          {
+            "label": "accuracyPct",
+            "value": 80
+          },
+          {
+            "label": "hits",
+            "value": 64
+          }
+        ],
+        "runningSummaryUpdate": "evasive_switch (1.07/s, 80.0%) -> focus on Spidershot."
+      }
+    },
+    "h_4.0.0_428926c0": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "PRIORITY SWITCHING — 1.13 hits/s @ 73.9%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.13 hits/s at 73.9% Accuracy: 34 clean hits from 46 shots over 30s (Unranked, 114mm eff · 1.00x adj, 885ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+          "Switching Transfer Cost (71% 1st-shot): Missed shots during transitions slowed chain clearing. Spot the next target peripherally before firing the finishing shot on the active one."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry.",
+          "Use peripheral vision to lock target N+1 while finishing target N, firing one clean confirming shot per switch."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.13
+          },
+          {
+            "label": "accuracyPct",
+            "value": 73.9
+          },
+          {
+            "label": "hits",
+            "value": 34
+          }
+        ],
+        "runningSummaryUpdate": "priority_switching (1.13/s, 73.9%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_7a8d1ceb": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "PRIORITY SWITCHING — 1.13 hits/s @ 73.9%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.13 hits/s at 73.9% Accuracy: 34 clean hits from 46 shots over 30s (Unranked, 114mm eff · 1.00x adj, 885ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+          "Switching Transfer Cost (71% 1st-shot): Missed shots during transitions slowed chain clearing. Spot the next target peripherally before firing the finishing shot on the active one."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry.",
+          "Use peripheral vision to lock target N+1 while finishing target N, firing one clean confirming shot per switch."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your priority_switching run (1.13 hits/s at 73.9% accuracy, 30s): Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps. Next step: Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.13
+          },
+          {
+            "label": "accuracyPct",
+            "value": 73.9
+          },
+          {
+            "label": "hits",
+            "value": 34
+          }
+        ],
+        "runningSummaryUpdate": "priority_switching (1.13/s, 73.9%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_2f7c6ba4": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "REFLEXSHOT — 1.40 hits/s @ 95.5%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.40 hits/s at 95.5% Accuracy: 42 clean hits from 44 shots over 30s (Unranked, 82mm eff · 1.00x adj, 714ms median split).",
+          "Strong Core Precision (68% Bullseye Hits): Average shot landed within 29.0% of target radius at 95.5% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "With bullseye hits and accuracy already high, push target-to-target cadence ~10% faster and accept slightly looser core margins."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "speed_switch",
+            "goal": "Push target-to-target cadence ~10% faster while keeping >= 90% accuracy"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.4
+          },
+          {
+            "label": "accuracyPct",
+            "value": 95.5
+          },
+          {
+            "label": "hits",
+            "value": 42
+          }
+        ],
+        "runningSummaryUpdate": "reflexshot (1.40/s, 95.5%) -> focus on Speed Switch."
+      }
+    },
+    "h_4.0.0_a2f85cc7": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "REFLEXSHOT — 1.40 hits/s @ 95.5%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.40 hits/s at 95.5% Accuracy: 42 clean hits from 44 shots over 30s (Unranked, 82mm eff · 1.00x adj, 714ms median split).",
+          "Strong Core Precision (68% Bullseye Hits): Average shot landed within 29.0% of target radius at 95.5% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "With bullseye hits and accuracy already high, push target-to-target cadence ~10% faster and accept slightly looser core margins."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "speed_switch",
+            "goal": "Push target-to-target cadence ~10% faster while keeping >= 90% accuracy"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Pace telemetry: 1.40 hits/s over 30s, median TTK 265ms at 95.5% accuracy. Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.4
+          },
+          {
+            "label": "accuracyPct",
+            "value": 95.5
+          },
+          {
+            "label": "hits",
+            "value": 42
+          }
+        ],
+        "runningSummaryUpdate": "reflexshot (1.40/s, 95.5%) -> focus on Speed Switch."
+      }
+    },
+    "h_4.0.0_16b511d1": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "DECISION SHOT — 0.97 hits/s @ 72.5%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 0.97 hits/s at 72.5% Accuracy: 29 clean hits from 40 shots over 30s (Unranked, 41mm eff · 1.45x adj, 1031ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+          "Early Trigger / Decoy Impulsivity: Detected 4 ultra-fast (<95ms) guesses. Wait for visual confirmation before clicking."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Stay relaxed at neutral crosshair readiness and confirm color/target identity cleanly instead of twitch-pre-firing."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.97
+          },
+          {
+            "label": "accuracyPct",
+            "value": 72.5
+          },
+          {
+            "label": "hits",
+            "value": 29
+          }
+        ],
+        "runningSummaryUpdate": "decision_shot (0.97/s, 72.5%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_9cffdd8b": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "DECISION SHOT — 0.97 hits/s @ 72.5%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 0.97 hits/s at 72.5% Accuracy: 29 clean hits from 40 shots over 30s (Unranked, 41mm eff · 1.45x adj, 1031ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+          "Early Trigger / Decoy Impulsivity: Detected 4 ultra-fast (<95ms) guesses. Wait for visual confirmation before clicking."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Stay relaxed at neutral crosshair readiness and confirm color/target identity cleanly instead of twitch-pre-firing."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps. Focus cue: Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.97
+          },
+          {
+            "label": "accuracyPct",
+            "value": 72.5
+          },
+          {
+            "label": "hits",
+            "value": 29
+          }
+        ],
+        "runningSummaryUpdate": "decision_shot (0.97/s, 72.5%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_5891a947": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "REACTIONSHOT — 0.85 hits/s @ 85.0%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 0.85 hits/s at 85.0% Accuracy: 51 clean hits from 60 shots over 60s (Ranked, 114mm eff · 1.00x adj, 1176ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.85
+          },
+          {
+            "label": "accuracyPct",
+            "value": 85
+          },
+          {
+            "label": "hits",
+            "value": 51
+          }
+        ],
+        "runningSummaryUpdate": "reactionshot (0.85/s, 85.0%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_b40c7c54": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "REACTIONSHOT — 0.85 hits/s @ 85.0%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 0.85 hits/s at 85.0% Accuracy: 51 clean hits from 60 shots over 60s (Ranked, 114mm eff · 1.00x adj, 1176ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Pace telemetry: 0.85 hits/s over 60s, median TTK 385ms at 85.0% accuracy. Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.85
+          },
+          {
+            "label": "accuracyPct",
+            "value": 85
+          },
+          {
+            "label": "hits",
+            "value": 51
+          }
+        ],
+        "runningSummaryUpdate": "reactionshot (0.85/s, 85.0%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_eaba206c": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.713Z",
+      "output": {
+        "headline": "SURVIVALSHOT — 1.27 hits/s @ 80.0%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.27 hits/s at 80.0% Accuracy: 76 clean hits from 95 shots over 60s (Ranked, 114mm eff · 1.00x adj, 787ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+          "Accuracy Drop Under Wave Pressure (68.5% vs 80.0%): Shot accuracy dipped when multiple active threats approached perimeter limits. Prioritize closest threats calmly at consistent tempo."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Stay relaxed at neutral crosshair readiness and confirm color/target identity cleanly instead of twitch-pre-firing."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.27
+          },
+          {
+            "label": "accuracyPct",
+            "value": 80
+          },
+          {
+            "label": "hits",
+            "value": 76
+          }
+        ],
+        "runningSummaryUpdate": "survivalshot (1.27/s, 80.0%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_3cb84617": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.714Z",
+      "output": {
+        "headline": "SURVIVALSHOT — 1.27 hits/s @ 80.0%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.27 hits/s at 80.0% Accuracy: 76 clean hits from 95 shots over 60s (Ranked, 114mm eff · 1.00x adj, 787ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+          "Accuracy Drop Under Wave Pressure (68.5% vs 80.0%): Shot accuracy dipped when multiple active threats approached perimeter limits. Prioritize closest threats calmly at consistent tempo."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Stay relaxed at neutral crosshair readiness and confirm color/target identity cleanly instead of twitch-pre-firing."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your survivalshot run (1.27 hits/s at 80.0% accuracy, 60s): Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps. Next step: Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.27
+          },
+          {
+            "label": "accuracyPct",
+            "value": 80
+          },
+          {
+            "label": "hits",
+            "value": 76
+          }
+        ],
+        "runningSummaryUpdate": "survivalshot (1.27/s, 80.0%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_e0d468a2": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.714Z",
+      "output": {
+        "headline": "INCOMING TARGETS — 0.49 hits/s @ 75.9%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 0.49 hits/s at 75.9% Accuracy: 44 clean hits from 58 shots over 90s (Unranked, 44mm eff · 1.40x adj, 2041ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.49
+          },
+          {
+            "label": "accuracyPct",
+            "value": 75.9
+          },
+          {
+            "label": "hits",
+            "value": 44
+          }
+        ],
+        "runningSummaryUpdate": "incoming_targets (0.49/s, 75.9%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_89b411dc": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.714Z",
+      "output": {
+        "headline": "INCOMING TARGETS — 0.49 hits/s @ 75.9%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 0.49 hits/s at 75.9% Accuracy: 44 clean hits from 58 shots over 90s (Unranked, 44mm eff · 1.40x adj, 2041ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Pace telemetry: 0.49 hits/s over 90s, median TTK 580ms at 75.9% accuracy. Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.49
+          },
+          {
+            "label": "accuracyPct",
+            "value": 75.9
+          },
+          {
+            "label": "hits",
+            "value": 44
+          }
+        ],
+        "runningSummaryUpdate": "incoming_targets (0.49/s, 75.9%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_ae6b87ee": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.714Z",
+      "output": {
+        "headline": "STATIC PRACTICE — 1.37 hits/s @ 91.1%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Observed Output: 1.37 hits/s at 91.1% Accuracy: 41 clean hits from 45 shots over 30s (Unranked, 120mm eff · 1.00x adj).",
+        "strengths": [
+          "Observed Output: 1.37 hits/s at 91.1% Accuracy: 41 clean hits from 45 shots over 30s (Unranked, 120mm eff · 1.00x adj)."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Drive the primary flick confidently across 90–100% of distance on a single arc, saving tiny wrist motion only for final settling.",
+          "Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "snap_tiles",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "gridshot",
+            "goal": "Focus on smooth visual confirmation paired with steady cadence"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.37
+          },
+          {
+            "label": "accuracyPct",
+            "value": 91.1
+          },
+          {
+            "label": "hits",
+            "value": 41
+          }
+        ],
+        "runningSummaryUpdate": "static_practice (1.37/s, 91.1%) -> focus on Gridshot."
+      }
+    },
+    "h_4.0.0_42cd2842": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.714Z",
+      "output": {
+        "headline": "STATIC PRACTICE — 1.37 hits/s @ 91.1%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Observed Output: 1.37 hits/s at 91.1% Accuracy: 41 clean hits from 45 shots over 30s (Unranked, 120mm eff · 1.00x adj).",
+        "strengths": [
+          "Observed Output: 1.37 hits/s at 91.1% Accuracy: 41 clean hits from 45 shots over 30s (Unranked, 120mm eff · 1.00x adj)."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Drive the primary flick confidently across 90–100% of distance on a single arc, saving tiny wrist motion only for final settling.",
+          "Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "snap_tiles",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "gridshot",
+            "goal": "Focus on smooth visual confirmation paired with steady cadence"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Current run telemetry (static_practice, 30s, 120mm standard): Score 7900, 41 hits / 4 misses (91.1% acc), 1.37 hits/s, Provisional Rating 49/100 (Silver).",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.37
+          },
+          {
+            "label": "accuracyPct",
+            "value": 91.1
+          },
+          {
+            "label": "hits",
+            "value": 41
+          }
+        ],
+        "runningSummaryUpdate": "static_practice (1.37/s, 91.1%) -> focus on Gridshot."
+      }
+    },
+    "h_4.0.0_9cd0a46d": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.714Z",
+      "output": {
+        "headline": "GRIDSHOT — 0.57 hits/s @ 87.2%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 0.57 hits/s at 87.2% Accuracy: 34 clean hits from 39 shots over 60s (Unranked, 126mm eff · 1.00x adj, 1754ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.57
+          },
+          {
+            "label": "accuracyPct",
+            "value": 87.2
+          },
+          {
+            "label": "hits",
+            "value": 34
+          }
+        ],
+        "runningSummaryUpdate": "gridshot (0.57/s, 87.2%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_a87f834e": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T08:25:08.714Z",
+      "output": {
+        "headline": "GRIDSHOT — 0.57 hits/s @ 87.2%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 0.57 hits/s at 87.2% Accuracy: 34 clean hits from 39 shots over 60s (Unranked, 126mm eff · 1.00x adj, 1754ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "static_practice",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "snap_tiles",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your gridshot run (0.57 hits/s at 87.2% accuracy, 60s): Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps. Next step: Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.57
+          },
+          {
+            "label": "accuracyPct",
+            "value": 87.2
+          },
+          {
+            "label": "hits",
+            "value": 34
+          }
+        ],
+        "runningSummaryUpdate": "gridshot (0.57/s, 87.2%) -> focus on Snap Tiles."
+      }
+    },
+    "h_4.0.0_8ae4cbfa": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.104Z",
+      "output": {
+        "headline": "SIXSHOT — 1.20 hits/s @ 87.8%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.20 hits/s at 87.8% Accuracy: 72 clean hits from 82 shots over 60s (Unranked, 26mm eff · 1.39x adj, 833ms median split).",
+          "Strong Core Precision (79% Bullseye Hits): Average shot landed within 29.0% of target radius at 87.8% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "With bullseye hits and accuracy already high, push target-to-target cadence ~10% faster and accept slightly looser core margins."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "snap_tiles",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "speed_switch",
+            "goal": "Push target-to-target cadence ~10% faster while keeping >= 90% accuracy"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.2
+          },
+          {
+            "label": "accuracyPct",
+            "value": 87.8
+          },
+          {
+            "label": "hits",
+            "value": 72
+          }
+        ],
+        "runningSummaryUpdate": "sixshot (1.20/s, 87.8%) -> focus on Speed Switch."
+      }
+    },
+    "h_4.0.0_39af56b8": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.104Z",
+      "output": {
+        "headline": "SIXSHOT — 1.20 hits/s @ 87.8%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.20 hits/s at 87.8% Accuracy: 72 clean hits from 82 shots over 60s (Unranked, 26mm eff · 1.39x adj, 833ms median split).",
+          "Strong Core Precision (79% Bullseye Hits): Average shot landed within 29.0% of target radius at 87.8% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "With bullseye hits and accuracy already high, push target-to-target cadence ~10% faster and accept slightly looser core margins."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "snap_tiles",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "speed_switch",
+            "goal": "Push target-to-target cadence ~10% faster while keeping >= 90% accuracy"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your sixshot run (1.20 hits/s at 87.8% accuracy, 60s): Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps. Next step: Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.2
+          },
+          {
+            "label": "accuracyPct",
+            "value": 87.8
+          },
+          {
+            "label": "hits",
+            "value": 72
+          }
+        ],
+        "runningSummaryUpdate": "sixshot (1.20/s, 87.8%) -> focus on Speed Switch."
+      }
+    },
+    "h_4.0.0_14cc71df": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.104Z",
+      "output": {
+        "headline": "STRAFE TRACK — 0.80 hits/s @ 92.3%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 79.4% On-Target: Crosshair leads ahead of target velocity (+0.020). Matching velocity smoothly extends unbroken lock windows.",
+        "strengths": [
+          "Tracking Alignment: 79.4% On-Target: Crosshair leads ahead of target velocity (+0.020). Matching velocity smoothly extends unbroken lock windows."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "reactive_tracking",
+            "goal": "Stay glued smoothly to current target velocity rather than guessing turns"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.8
+          },
+          {
+            "label": "accuracyPct",
+            "value": 92.3
+          },
+          {
+            "label": "hits",
+            "value": 24
+          }
+        ],
+        "runningSummaryUpdate": "strafe_track (0.80/s, 92.3%) -> focus on Reactive Tracking."
+      }
+    },
+    "h_4.0.0_87cf13ba": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.104Z",
+      "output": {
+        "headline": "STRAFE TRACK — 0.80 hits/s @ 92.3%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 79.4% On-Target: Crosshair leads ahead of target velocity (+0.020). Matching velocity smoothly extends unbroken lock windows.",
+        "strengths": [
+          "Tracking Alignment: 79.4% On-Target: Crosshair leads ahead of target velocity (+0.020). Matching velocity smoothly extends unbroken lock windows."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "reactive_tracking",
+            "goal": "Stay glued smoothly to current target velocity rather than guessing turns"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your strafe_track run (0.80 hits/s at 92.3% accuracy, 30s): Tracking Alignment: 79.4% On-Target: Crosshair leads ahead of target velocity (+0.020). Matching velocity smoothly extends unbroken lock windows. Next step: Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.8
+          },
+          {
+            "label": "accuracyPct",
+            "value": 92.3
+          },
+          {
+            "label": "hits",
+            "value": 24
+          }
+        ],
+        "runningSummaryUpdate": "strafe_track (0.80/s, 92.3%) -> focus on Reactive Tracking."
+      }
+    },
+    "h_4.0.0_f9b87a94": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.104Z",
+      "output": {
+        "headline": "STRAFE TRACK — 0.52 hits/s @ 77.5%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Strafe Reacquisition Latency (460ms): Re-locking after losing target contact took a median 460ms. Reactive Tracking sharpens direction-change recovery.",
+        "strengths": [
+          "Tracking Alignment: 44.2% On-Target: Crosshair trails behind target reversals (-0.240). Accelerate slightly sooner when targets switch direction."
+        ],
+        "bottlenecks": [
+          "Strafe Reacquisition Latency (460ms): Re-locking after losing target contact took a median 460ms. Reactive Tracking sharpens direction-change recovery."
+        ],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "strafe_track",
+            "goal": "React immediately on strafe flips to tighten velocity match"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.52
+          },
+          {
+            "label": "accuracyPct",
+            "value": 77.5
+          },
+          {
+            "label": "hits",
+            "value": 31
+          }
+        ],
+        "runningSummaryUpdate": "strafe_track (0.52/s, 77.5%) -> focus on Strafe Track."
+      }
+    },
+    "h_4.0.0_8e93d69f": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.104Z",
+      "output": {
+        "headline": "STRAFE TRACK — 0.52 hits/s @ 77.5%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Strafe Reacquisition Latency (460ms): Re-locking after losing target contact took a median 460ms. Reactive Tracking sharpens direction-change recovery.",
+        "strengths": [
+          "Tracking Alignment: 44.2% On-Target: Crosshair trails behind target reversals (-0.240). Accelerate slightly sooner when targets switch direction."
+        ],
+        "bottlenecks": [
+          "Strafe Reacquisition Latency (460ms): Re-locking after losing target contact took a median 460ms. Reactive Tracking sharpens direction-change recovery."
+        ],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "strafe_track",
+            "goal": "React immediately on strafe flips to tighten velocity match"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your strafe_track run (0.52 hits/s at 77.5% accuracy, 60s): Strafe Reacquisition Latency (460ms): Re-locking after losing target contact took a median 460ms. Reactive Tracking sharpens direction-change recovery. Next step: Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.52
+          },
+          {
+            "label": "accuracyPct",
+            "value": 77.5
+          },
+          {
+            "label": "hits",
+            "value": 31
+          }
+        ],
+        "runningSummaryUpdate": "strafe_track (0.52/s, 77.5%) -> focus on Strafe Track."
+      }
+    },
+    "h_4.0.0_c0fa4fa6": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.104Z",
+      "output": {
+        "headline": "REACTIVE TRACKING — 0.60 hits/s @ 75.0%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Strafe Reacquisition Latency (430ms): Re-locking after losing target contact took a median 430ms. Reactive Tracking sharpens direction-change recovery.",
+        "strengths": [
+          "Tracking Alignment: 48.0% On-Target: Crosshair trails behind target reversals (-0.110). Accelerate slightly sooner when targets switch direction."
+        ],
+        "bottlenecks": [
+          "Strafe Reacquisition Latency (430ms): Re-locking after losing target contact took a median 430ms. Reactive Tracking sharpens direction-change recovery."
+        ],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "strafe_track",
+            "goal": "React immediately on strafe flips to tighten velocity match"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.6
+          },
+          {
+            "label": "accuracyPct",
+            "value": 75
+          },
+          {
+            "label": "hits",
+            "value": 18
+          }
+        ],
+        "runningSummaryUpdate": "reactive_tracking (0.60/s, 75.0%) -> focus on Strafe Track."
+      }
+    },
+    "h_4.0.0_cab2a1f7": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.104Z",
+      "output": {
+        "headline": "REACTIVE TRACKING — 0.60 hits/s @ 75.0%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Strafe Reacquisition Latency (430ms): Re-locking after losing target contact took a median 430ms. Reactive Tracking sharpens direction-change recovery.",
+        "strengths": [
+          "Tracking Alignment: 48.0% On-Target: Crosshair trails behind target reversals (-0.110). Accelerate slightly sooner when targets switch direction."
+        ],
+        "bottlenecks": [
+          "Strafe Reacquisition Latency (430ms): Re-locking after losing target contact took a median 430ms. Reactive Tracking sharpens direction-change recovery."
+        ],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "strafe_track",
+            "goal": "React immediately on strafe flips to tighten velocity match"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Pace telemetry: 0.60 hits/s over 30s, median TTK 370ms at 75.0% accuracy. Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.6
+          },
+          {
+            "label": "accuracyPct",
+            "value": 75
+          },
+          {
+            "label": "hits",
+            "value": 18
+          }
+        ],
+        "runningSummaryUpdate": "reactive_tracking (0.60/s, 75.0%) -> focus on Strafe Track."
+      }
+    },
+    "h_4.0.0_99d092ce": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.104Z",
+      "output": {
+        "headline": "CIRCLE TRACK — 0.67 hits/s @ 90.9%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 71.5% On-Target: Sustained 71.5% alignment across 60s (40 eliminations).",
+        "strengths": [
+          "Tracking Alignment: 71.5% On-Target: Sustained 71.5% alignment across 60s (40 eliminations)."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Drive the primary flick confidently across 90–100% of distance on a single arc, saving tiny wrist motion only for final settling.",
+          "Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "gridshot",
+            "goal": "Focus on smooth visual confirmation paired with steady cadence"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.67
+          },
+          {
+            "label": "accuracyPct",
+            "value": 90.9
+          },
+          {
+            "label": "hits",
+            "value": 40
+          }
+        ],
+        "runningSummaryUpdate": "circle_track (0.67/s, 90.9%) -> focus on Gridshot."
+      }
+    },
+    "h_4.0.0_e0aaab50": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.104Z",
+      "output": {
+        "headline": "CIRCLE TRACK — 0.67 hits/s @ 90.9%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 71.5% On-Target: Sustained 71.5% alignment across 60s (40 eliminations).",
+        "strengths": [
+          "Tracking Alignment: 71.5% On-Target: Sustained 71.5% alignment across 60s (40 eliminations)."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Drive the primary flick confidently across 90–100% of distance on a single arc, saving tiny wrist motion only for final settling.",
+          "Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "gridshot",
+            "goal": "Focus on smooth visual confirmation paired with steady cadence"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "You can ask me about this circle_track run (0.67 hits/s, 90.9% acc), how to fix specific mechanics (overflicking, tracking lag, reaction), or which 3-drill block to play next (Circle / Orbit Track -> Gridshot -> Evasive Switch). Live LLM mode also handles general FPS aiming questions once your Supabase ai-coach Edge Function & GEMINI_API_KEY are connected.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.67
+          },
+          {
+            "label": "accuracyPct",
+            "value": 90.9
+          },
+          {
+            "label": "hits",
+            "value": 40
+          }
+        ],
+        "runningSummaryUpdate": "circle_track (0.67/s, 90.9%) -> focus on Gridshot."
+      }
+    },
+    "h_4.0.0_cdc009d2": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.104Z",
+      "output": {
+        "headline": "AIR TRACK — 0.63 hits/s @ 79.2%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 52.3% On-Target: Crosshair leads ahead of target velocity (+0.250). Matching velocity smoothly extends unbroken lock windows.",
+        "strengths": [
+          "Tracking Alignment: 52.3% On-Target: Crosshair leads ahead of target velocity (+0.250). Matching velocity smoothly extends unbroken lock windows."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "reactive_tracking",
+            "goal": "Stay glued smoothly to current target velocity rather than guessing turns"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.63
+          },
+          {
+            "label": "accuracyPct",
+            "value": 79.2
+          },
+          {
+            "label": "hits",
+            "value": 19
+          }
+        ],
+        "runningSummaryUpdate": "air_track (0.63/s, 79.2%) -> focus on Reactive Tracking."
+      }
+    },
+    "h_4.0.0_048bf3d6": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.104Z",
+      "output": {
+        "headline": "AIR TRACK — 0.63 hits/s @ 79.2%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 52.3% On-Target: Crosshair leads ahead of target velocity (+0.250). Matching velocity smoothly extends unbroken lock windows.",
+        "strengths": [
+          "Tracking Alignment: 52.3% On-Target: Crosshair leads ahead of target velocity (+0.250). Matching velocity smoothly extends unbroken lock windows."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "reactive_tracking",
+            "goal": "Stay glued smoothly to current target velocity rather than guessing turns"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your air_track run (0.63 hits/s at 79.2% accuracy, 30s): Tracking Alignment: 52.3% On-Target: Crosshair leads ahead of target velocity (+0.250). Matching velocity smoothly extends unbroken lock windows. Next step: Read target shoulder velocity before switching direction; avoid predicting flips early when targets juke.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.63
+          },
+          {
+            "label": "accuracyPct",
+            "value": 79.2
+          },
+          {
+            "label": "hits",
+            "value": 19
+          }
+        ],
+        "runningSummaryUpdate": "air_track (0.63/s, 79.2%) -> focus on Reactive Tracking."
+      }
+    },
+    "h_4.0.0_79badb60": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.104Z",
+      "output": {
+        "headline": "HEALTHBAR TRACK — 0.58 hits/s @ 85.4%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 63.0% On-Target: Sustained 63.0% alignment across 60s (35 eliminations).",
+        "strengths": [
+          "Tracking Alignment: 63.0% On-Target: Sustained 63.0% alignment across 60s (35 eliminations)."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Drive the primary flick confidently across 90–100% of distance on a single arc, saving tiny wrist motion only for final settling.",
+          "Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "gridshot",
+            "goal": "Focus on smooth visual confirmation paired with steady cadence"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.58
+          },
+          {
+            "label": "accuracyPct",
+            "value": 85.4
+          },
+          {
+            "label": "hits",
+            "value": 35
+          }
+        ],
+        "runningSummaryUpdate": "healthbar_track (0.58/s, 85.4%) -> focus on Gridshot."
+      }
+    },
+    "h_4.0.0_93d8dc9c": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.104Z",
+      "output": {
+        "headline": "HEALTHBAR TRACK — 0.58 hits/s @ 85.4%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Tracking Alignment: 63.0% On-Target: Sustained 63.0% alignment across 60s (35 eliminations).",
+        "strengths": [
+          "Tracking Alignment: 63.0% On-Target: Sustained 63.0% alignment across 60s (35 eliminations)."
+        ],
+        "bottlenecks": [],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Drive the primary flick confidently across 90–100% of distance on a single arc, saving tiny wrist motion only for final settling.",
+          "Delay click release by ~25ms until crosshair sits inside the inner target core rather than clicking at perimeter entry."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "circle_track",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "gridshot",
+            "goal": "Focus on smooth visual confirmation paired with steady cadence"
+          },
+          {
+            "mode": "evasive_switch",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Based on your healthbar_track run (0.58 hits/s at 85.4% accuracy, 60s): Tracking Alignment: 63.0% On-Target: Sustained 63.0% alignment across 60s (35 eliminations). Next step: Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.58
+          },
+          {
+            "label": "accuracyPct",
+            "value": 85.4
+          },
+          {
+            "label": "hits",
+            "value": 35
+          }
+        ],
+        "runningSummaryUpdate": "healthbar_track (0.58/s, 85.4%) -> focus on Gridshot."
+      }
+    },
+    "h_4.0.0_d9ae6fce": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.105Z",
+      "output": {
+        "headline": "REFLEXSHOT — 1.40 hits/s @ 95.5%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.40 hits/s at 95.5% Accuracy: 42 clean hits from 44 shots over 30s (Unranked, 150mm eff · 1.00x adj, 714ms median split).",
+          "Strong Core Precision (68% Bullseye Hits): Average shot landed within 29.0% of target radius at 95.5% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "With bullseye hits and accuracy already high, push target-to-target cadence ~10% faster and accept slightly looser core margins."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "snap_tiles",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "speed_switch",
+            "goal": "Push target-to-target cadence ~10% faster while keeping >= 90% accuracy"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.4
+          },
+          {
+            "label": "accuracyPct",
+            "value": 95.5
+          },
+          {
+            "label": "hits",
+            "value": 42
+          }
+        ],
+        "runningSummaryUpdate": "reflexshot (1.40/s, 95.5%) -> focus on Speed Switch."
+      }
+    },
+    "h_4.0.0_e11fadbd": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.105Z",
+      "output": {
+        "headline": "REFLEXSHOT — 1.40 hits/s @ 95.5%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 1.40 hits/s at 95.5% Accuracy: 42 clean hits from 44 shots over 30s (Unranked, 150mm eff · 1.00x adj, 714ms median split).",
+          "Strong Core Precision (68% Bullseye Hits): Average shot landed within 29.0% of target radius at 95.5% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "With bullseye hits and accuracy already high, push target-to-target cadence ~10% faster and accept slightly looser core margins."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "snap_tiles",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "speed_switch",
+            "goal": "Push target-to-target cadence ~10% faster while keeping >= 90% accuracy"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Pace telemetry: 1.40 hits/s over 30s, median TTK 265ms at 95.5% accuracy. Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 1.4
+          },
+          {
+            "label": "accuracyPct",
+            "value": 95.5
+          },
+          {
+            "label": "hits",
+            "value": 42
+          }
+        ],
+        "runningSummaryUpdate": "reflexshot (1.40/s, 95.5%) -> focus on Speed Switch."
+      }
+    },
+    "h_4.0.0_b719eb71": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.105Z",
+      "output": {
+        "headline": "DECISION SHOT — 0.97 hits/s @ 72.5%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 0.97 hits/s at 72.5% Accuracy: 29 clean hits from 40 shots over 30s (Unranked, 47mm eff · 1.57x adj, 1031ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+          "Early Trigger / Decoy Impulsivity: Detected 4 ultra-fast (<95ms) guesses. Wait for visual confirmation before clicking."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Stay relaxed at neutral crosshair readiness and confirm color/target identity cleanly instead of twitch-pre-firing."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "snap_tiles",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "sixshot",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.97
+          },
+          {
+            "label": "accuracyPct",
+            "value": 72.5
+          },
+          {
+            "label": "hits",
+            "value": 29
+          }
+        ],
+        "runningSummaryUpdate": "decision_shot (0.97/s, 72.5%) -> focus on Sixshot."
+      }
+    },
+    "h_4.0.0_3745efef": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.105Z",
+      "output": {
+        "headline": "DECISION SHOT — 0.97 hits/s @ 72.5%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 0.97 hits/s at 72.5% Accuracy: 29 clean hits from 40 shots over 30s (Unranked, 47mm eff · 1.57x adj, 1031ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+          "Early Trigger / Decoy Impulsivity: Detected 4 ultra-fast (<95ms) guesses. Wait for visual confirmation before clicking."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+          "Stay relaxed at neutral crosshair readiness and confirm color/target identity cleanly instead of twitch-pre-firing."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "snap_tiles",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "sixshot",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps. Focus cue: Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.97
+          },
+          {
+            "label": "accuracyPct",
+            "value": 72.5
+          },
+          {
+            "label": "hits",
+            "value": 29
+          }
+        ],
+        "runningSummaryUpdate": "decision_shot (0.97/s, 72.5%) -> focus on Sixshot."
+      }
+    },
+    "h_4.0.0_76b86c57": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.105Z",
+      "output": {
+        "headline": "REACTIONSHOT — 0.85 hits/s @ 85.0%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 0.85 hits/s at 85.0% Accuracy: 51 clean hits from 60 shots over 60s (Ranked, 150mm eff · 1.00x adj, 1176ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "snap_tiles",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "sixshot",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.85
+          },
+          {
+            "label": "accuracyPct",
+            "value": 85
+          },
+          {
+            "label": "hits",
+            "value": 51
+          }
+        ],
+        "runningSummaryUpdate": "reactionshot (0.85/s, 85.0%) -> focus on Sixshot."
+      }
+    },
+    "h_4.0.0_7383ae8c": {
+      "provider": "mock",
+      "model": "deterministic-p3-fixture",
+      "recordedAt": "2026-12-22T10:22:48.105Z",
+      "output": {
+        "headline": "REACTIONSHOT — 0.85 hits/s @ 85.0%",
+        "diagnosisSummary": "Tiers are marked PROVISIONAL while benchmarks calibrate. Coaching highlights use your exact telemetry and personal comparable rolling baseline. Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps.",
+        "strengths": [
+          "Observed Output: 0.85 hits/s at 85.0% Accuracy: 51 clean hits from 60 shots over 60s (Ranked, 150mm eff · 1.00x adj, 1176ms median split)."
+        ],
+        "bottlenecks": [
+          "Curved / Corrective Flick Paths (1% eff): Flick trajectories showed extra travel or direction reversals before clicking. Focus on direct straight-line arm sweeps."
+        ],
+        "actionCues": [
+          "Initiate braking ~15–20% before target perimeter rather than reacting after passing center."
+        ],
+        "recommendedDrills": [
+          {
+            "mode": "snap_tiles",
+            "goal": "Aim for >= 93% accuracy before accelerating pace"
+          },
+          {
+            "mode": "sixshot",
+            "goal": "Trace razor-straight lines from spawn to core"
+          },
+          {
+            "mode": "multi_target_switching",
+            "goal": "Re-test tempo and first-shot cleanliness against your baseline"
+          }
+        ],
+        "reply": "Pace telemetry: 0.85 hits/s over 60s, median TTK 385ms at 85.0% accuracy. Initiate braking ~15–20% before target perimeter rather than reacting after passing center.",
+        "citedNumbers": [
+          {
+            "label": "hitsPerSec",
+            "value": 0.85
+          },
+          {
+            "label": "accuracyPct",
+            "value": 85
+          },
+          {
+            "label": "hits",
+            "value": 51
+          }
+        ],
+        "runningSummaryUpdate": "reactionshot (0.85/s, 85.0%) -> focus on Sixshot."
+      }
     }
   }
 }

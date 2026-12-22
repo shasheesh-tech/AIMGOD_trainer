@@ -195,7 +195,7 @@ function pickFallbackDrillForAxis(axis?: string): ShootingMode {
     case 'consistency':
       return 'streak_mode';
     default:
-      return 'static_practice';
+      return 'snap_tiles';
   }
 }
 
@@ -210,9 +210,9 @@ export function buildPrescribedTrainingBlock(
   // Slot 1: Controlled Warm-up / Form Reset
   const warmupMode: ShootingMode = currentDef.isTracking
     ? 'circle_track'
-    : currentMode === 'static_practice'
-      ? 'snap_tiles'
-      : 'static_practice';
+    : currentMode === 'snap_tiles'
+      ? 'gridshot'
+      : 'snap_tiles';
 
   // Slot 2: Primary Bottleneck from detected signal tags or weakest skill axis (if enough data)
   const primarySignal = coachSummary.signalTags[0];

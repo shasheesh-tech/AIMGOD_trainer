@@ -1,15 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  CUSTOM_SIZE_DEFAULT_MM,
   CUSTOM_SIZE_MAX_MM,
   CUSTOM_SIZE_MIN_MM,
   DifficultyPreset,
   SessionConfig,
   ShootingMode,
-  SIZE_PRESETS,
   TrainingCategory,
 } from '../../types';
 import { getModeDefinition } from '../../engine/modes';
+import { resolveConfiguredDiameterMm } from '../../engine/ranked';
 import { getWeaponDefinition } from '../../engine/weapons';
 import { preloadWeaponModels } from '../arena/WeaponMeshes';
 import type { PlaylistStep, TrainingPlaylist } from '../../engine/playlists';
@@ -142,10 +141,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     }
   };
 
-  const effectiveDiameterMm =
-    config.targetSize === 'custom'
-      ? config.customSizeMm ?? CUSTOM_SIZE_DEFAULT_MM
-      : SIZE_PRESETS[config.targetSize as Exclude<typeof config.targetSize, 'custom'>];
+  const effectiveDiameterMm = resolveConfiguredDiameterMm(config);
 
   const effectiveScaledMm = Math.round(effectiveDiameterMm * activeModeDef.radiusScale);
 

@@ -16,8 +16,10 @@ interface WeaponEffectsProps {
   weapon: WeaponDefinition;
   muzzleRef: React.RefObject<THREE.Group | null>;
   shotEventRef: React.MutableRefObject<WeaponShotEvent | null>;
+  isFpsMode?: boolean;
 }
 
+const CENTER_NDC = new THREE.Vector2(0, 0);
 const TRACER_POOL_SIZE = 6;
 const TRACER_DURATION_MS = 85;
 const IMPACT_DURATION_MS = 160;
@@ -34,10 +36,11 @@ interface TracerSlot {
  * Purely visual weapon firing VFX (muzzle flash, tracers, and target/wall impact rings).
  * Does NOT affect target hit detection, pointer raycasting, or scoring.
  */
-export const WeaponEffects: React.FC<WeaponEffectsProps> = ({
+export const WeaponEffects: React.FC<WeaponEffectsProps> = React.memo(({
   weapon,
   muzzleRef,
   shotEventRef,
+  isFpsMode = false,
 }) => {
   const { camera, pointer } = useThree();
 
@@ -120,13 +123,13 @@ export const WeaponEffects: React.FC<WeaponEffectsProps> = ({
         muzzleWorld.set(0.24, -0.18, camera.position.z - 0.85);
       }
 
-      // Determine visual tracer destination along the actual pointer ray
+      // Determine visual tracer destination along the active aim ray (center screen in FPS mode)
       if (pendingShot.targetPoint) {
         endWorld.set(...pendingShot.targetPoint);
       } else {
-        raycaster.setFromCamera(pointer, camera);
+        raycaster.setFromCamera(isFpsMode ? CENTER_NDC : pointer, camera);
         const hitPlane = raycaster.ray.intersectPlane(Z_TARGET_PLANE, endWorld);
-        if (!hitPlane) {
+        if (!hitPlane || hitPlane.distanceTo(raycaster.ray.origin) > 22) {
           endWorld.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, 10);
         }
       }
@@ -295,4 +298,4 @@ export const WeaponEffects: React.FC<WeaponEffectsProps> = ({
       </mesh>
     </group>
   );
-};
+});

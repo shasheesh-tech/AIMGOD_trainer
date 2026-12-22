@@ -17,27 +17,49 @@ interface ArenaSceneProps {
   simulationRef: React.MutableRefObject<AimSimulation | null>;
   isPlayingRef: React.MutableRefObject<boolean>;
   isPausedRef: React.MutableRefObject<boolean>;
+  isFpsMode: boolean;
+  fpsSensitivity: number;
+  resetAimNonce: number;
   mode: ShootingMode;
   shape: TargetShape;
   /** Effective scene-space target radius */
   targetRadius: number;
   customUrl?: string;
+  targetColor?: string;
   theme: ArenaTheme;
   weaponId: WeaponId;
   shotEventRef: React.MutableRefObject<WeaponShotEvent | null>;
   onTargetHit: (
     id: string,
     pointerNdc?: [number, number],
-    targetNdc?: [number, number]
+    targetNdc?: [number, number],
+    targetPoint?: [number, number, number]
   ) => void;
   onMissClick: (
     pointerNdc?: [number, number],
-    nearestTargetNdc?: [number, number]
+    nearestTargetNdc?: [number, number],
+    targetPoint?: [number, number, number]
   ) => void;
 }
 
 const NO_RAYCAST = () => {};
+const NO_MISS = () => {};
 const TMP_VEC = new THREE.Vector3();
+const MISS_END_VEC = new THREE.Vector3();
+const CENTER_NDC = new THREE.Vector2(0, 0);
+const Z_TARGET_PLANE = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+const EYE_POSITION: [number, number, number] = [0, 0, 7.5];
+const MAX_PITCH_RAD = (80 * Math.PI) / 180; // ±80 deg clamp prevents flipping upside down
+// Valorant-feel yaw/pitch conversion: 0.07 deg per mouse count scaled by sensitivity
+const DEG_PER_COUNT_BASE = 0.07;
+
+const SHADOW_CIRCLE_GEOMETRY = new THREE.CircleGeometry(1, 20);
+const SHADOW_CIRCLE_MATERIAL = new THREE.MeshBasicMaterial({
+  color: '#020305',
+  transparent: true,
+  opacity: 0.28,
+  depthWrite: false,
+});
 
 /** Soft floor shadow disc synced directly to target X/Z coordinates on range floor */
 const TargetFloorShadow: React.FC<{
@@ -45,7 +67,7 @@ const TargetFloorShadow: React.FC<{
   initialPos: [number, number, number];
   radius: number;
   positionsMapRef: React.MutableRefObject<Map<string, [number, number, number]>>;
-}> = ({ targetId, initialPos, radius, positionsMapRef }) => {
+}> = React.memo(({ targetId, initialPos, radius, positionsMapRef }) => {
   const meshRef = useRef<THREE.Mesh>(null);
   useFrame(() => {
     const m = meshRef.current;
@@ -61,13 +83,12 @@ const TargetFloorShadow: React.FC<{
       ref={meshRef}
       position={[initialPos[0], -3.33, initialPos[2]]}
       rotation={[-Math.PI / 2, 0, 0]}
+      geometry={SHADOW_CIRCLE_GEOMETRY}
+      material={SHADOW_CIRCLE_MATERIAL}
       raycast={NO_RAYCAST}
-    >
-      <circleGeometry args={[1, 20]} />
-      <meshBasicMaterial color="#020305" transparent opacity={0.28} depthWrite={false} />
-    </mesh>
+    />
   );
-};
+});
 
 const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
   targets,
@@ -75,25 +96,36 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
   simulationRef,
   isPlayingRef,
   isPausedRef,
+  isFpsMode,
+  fpsSensitivity,
+  resetAimNonce,
   mode,
   shape,
   targetRadius,
   customUrl,
+  targetColor,
   theme,
   weaponId,
   shotEventRef,
   onTargetHit,
   onMissClick,
 }) => {
-  const { camera, pointer } = useThree();
+  const { camera, pointer, gl } = useThree();
   const themeSpec = getArenaThemeDefinition(theme);
   const room = themeSpec.room;
   const meshMapRef = useRef<Map<string, THREE.Mesh>>(new Map());
+  const coverMeshesRef = useRef<(THREE.Mesh | null)[]>([null, null]);
   const positionsMapRef = useRef<Map<string, [number, number, number]>>(new Map());
   const hpRatiosMapRef = useRef<Map<string, number>>(new Map());
   const simTimeMsRef = useRef<number>(0);
   const trackingAlignedIdRef = useRef<string | null>(null);
+  const yawRef = useRef<number>(0);
+  const pitchRef = useRef<number>(0);
+  const sensitivityRef = useRef<number>(fpsSensitivity);
+  const fpsRaycasterRef = useRef<THREE.Raycaster>(new THREE.Raycaster());
   const [customTexture, setCustomTexture] = useState<THREE.Texture | null>(null);
+
+  sensitivityRef.current = fpsSensitivity;
 
   const scenario = useMemo(() => getScenarioDefinition(mode), [mode]);
   const isTrackingMode = scenario.isTracking;
@@ -159,14 +191,187 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
     return () => {
       simulationRef.current?.setNdcProjector(undefined);
     };
-  }, [simulationRef, camera, targets.length]);
+  }, [simulationRef, camera]);
+
+  // Reset virtual eye position & camera angles when drill/session resets or mode switches
+  useEffect(() => {
+    yawRef.current = 0;
+    pitchRef.current = 0;
+    camera.position.set(EYE_POSITION[0], EYE_POSITION[1], EYE_POSITION[2]);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(0, 0, 0, 'YXZ');
+    camera.updateMatrixWorld();
+  }, [camera, mode, isFpsMode, resetAimNonce]);
+
+  // First-person raw/coalesced Pointer Lock look + instant center-screen ray fire
+  useEffect(() => {
+    if (!isFpsMode) return;
+    const canvas = gl.domElement;
+    let sawRawUpdate = false;
+
+    const applyMovementSamples = (ev: PointerEvent | MouseEvent) => {
+      if (
+        !isPlayingRef.current ||
+        isPausedRef.current ||
+        document.pointerLockElement !== canvas
+      ) {
+        return;
+      }
+
+      const radPerCount =
+        sensitivityRef.current * DEG_PER_COUNT_BASE * (Math.PI / 180);
+
+      let dx = 0;
+      let dy = 0;
+      const coalesced =
+        typeof (ev as PointerEvent).getCoalescedEvents === 'function'
+          ? (ev as PointerEvent).getCoalescedEvents()
+          : null;
+
+      if (coalesced && coalesced.length > 0) {
+        for (let i = 0; i < coalesced.length; i += 1) {
+          dx += coalesced[i].movementX || 0;
+          dy += coalesced[i].movementY || 0;
+        }
+      } else {
+        dx = ev.movementX || 0;
+        dy = ev.movementY || 0;
+      }
+
+      if (dx === 0 && dy === 0) return;
+
+      // Accumulate pure relative mouse delta directly (no delta-time scaling, no smoothing, no clamping)
+      yawRef.current -= dx * radPerCount;
+      pitchRef.current = THREE.MathUtils.clamp(
+        pitchRef.current - dy * radPerCount,
+        -MAX_PITCH_RAD,
+        MAX_PITCH_RAD
+      );
+      camera.position.set(EYE_POSITION[0], EYE_POSITION[1], EYE_POSITION[2]);
+      camera.rotation.set(pitchRef.current, yawRef.current, 0, 'YXZ');
+    };
+
+    const handleRawPointerUpdate = (ev: Event) => {
+      sawRawUpdate = true;
+      applyMovementSamples(ev as PointerEvent);
+    };
+
+    const handlePointerMoveFallback = (ev: PointerEvent) => {
+      if (sawRawUpdate) return;
+      applyMovementSamples(ev);
+    };
+
+    const handlePointerLockReset = () => {
+      if (document.pointerLockElement !== canvas) {
+        sawRawUpdate = false;
+      }
+    };
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      if (
+        !isPlayingRef.current ||
+        isPausedRef.current ||
+        document.pointerLockElement !== canvas
+      ) {
+        return;
+      }
+
+      // Sync exact camera matrix and cast unified ray from center of screen (0, 0)
+      camera.position.set(EYE_POSITION[0], EYE_POSITION[1], EYE_POSITION[2]);
+      camera.rotation.set(pitchRef.current, yawRef.current, 0, 'YXZ');
+      camera.updateMatrixWorld();
+
+      const raycaster = fpsRaycasterRef.current;
+      raycaster.setFromCamera(CENTER_NDC, camera);
+
+      const meshes = Array.from(meshMapRef.current.values());
+      const hits = meshes.length > 0 ? raycaster.intersectObjects(meshes, false) : [];
+      const pillars = coverMeshesRef.current.filter((m): m is THREE.Mesh => Boolean(m));
+      const coverHits =
+        pillars.length > 0
+          ? raycaster.intersectObjects(pillars, false)
+          : [];
+      const coverBlockedPoint =
+        coverHits.length > 0 &&
+        (hits.length === 0 || coverHits[0].distance < hits[0].distance)
+          ? coverHits[0].point
+          : null;
+
+      if (!coverBlockedPoint && hits.length > 0) {
+        const hitId = hits[0].object.userData.targetId as string | undefined;
+        if (hitId) {
+          const pos = simulationRef.current?.positions.get(hitId);
+          let tNdc: [number, number] | undefined;
+          if (pos) {
+            TMP_VEC.set(pos[0], pos[1], pos[2]).project(camera);
+            tNdc = [TMP_VEC.x, TMP_VEC.y];
+          }
+          const pt = hits[0].point;
+          onTargetHit(hitId, [0, 0], tNdc, [pt.x, pt.y, pt.z]);
+          return;
+        }
+      }
+
+      let nearestNdc: [number, number] | undefined;
+      let bestDist = Infinity;
+      const sim = simulationRef.current;
+      if (sim) {
+        for (const pos of sim.positions.values()) {
+          TMP_VEC.set(pos[0], pos[1], pos[2]).project(camera);
+          const d = Math.hypot(TMP_VEC.x, TMP_VEC.y);
+          if (d < bestDist) {
+            bestDist = d;
+            nearestNdc = [TMP_VEC.x, TMP_VEC.y];
+          }
+        }
+      }
+
+      const hitPlane = coverBlockedPoint ? null : raycaster.ray.intersectPlane(Z_TARGET_PLANE, MISS_END_VEC);
+      const missPt: [number, number, number] = coverBlockedPoint
+        ? [coverBlockedPoint.x, coverBlockedPoint.y, coverBlockedPoint.z]
+        : hitPlane && hitPlane.distanceTo(raycaster.ray.origin) <= 22
+          ? [hitPlane.x, hitPlane.y, hitPlane.z]
+          : [
+              raycaster.ray.origin.x + raycaster.ray.direction.x * 9.5,
+              raycaster.ray.origin.y + raycaster.ray.direction.y * 9.5,
+              raycaster.ray.origin.z + raycaster.ray.direction.z * 9.5,
+            ];
+      onMissClick([0, 0], nearestNdc, missPt);
+    };
+
+    const supportsRaw = 'onpointerrawupdate' in window;
+    if (supportsRaw) {
+      window.addEventListener('pointerrawupdate', handleRawPointerUpdate);
+    }
+    window.addEventListener('pointermove', handlePointerMoveFallback);
+    document.addEventListener('pointerlockchange', handlePointerLockReset);
+    canvas.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      if (supportsRaw) {
+        window.removeEventListener('pointerrawupdate', handleRawPointerUpdate);
+      }
+      window.removeEventListener('pointermove', handlePointerMoveFallback);
+      document.removeEventListener('pointerlockchange', handlePointerLockReset);
+      canvas.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, [isFpsMode, gl, camera, isPlayingRef, isPausedRef, simulationRef, onTargetHit, onMissClick]);
 
   // Drive simulation movement, cursor trajectory capture & continuous tracking inside R3F frame loop
   useFrame((state, delta) => {
     const sim = simulationRef.current;
     if (!sim || !isPlayingRef.current || isPausedRef.current) return;
 
-    sim.sampleCursorFrame(state.pointer.x, state.pointer.y, delta);
+    if (isFpsMode) {
+      camera.position.set(EYE_POSITION[0], EYE_POSITION[1], EYE_POSITION[2]);
+      camera.rotation.set(pitchRef.current, yawRef.current, 0, 'YXZ');
+      camera.updateMatrixWorld();
+    }
+
+    const aimNdcX = isFpsMode ? 0 : state.pointer.x;
+    const aimNdcY = isFpsMode ? 0 : state.pointer.y;
+
+    sim.sampleCursorFrame(aimNdcX, aimNdcY, delta);
     sim.tick(delta);
     simTimeMsRef.current = sim.activeTimeMs;
     positionsMapRef.current = sim.positions;
@@ -176,7 +381,10 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
       const meshes = Array.from(meshMapRef.current.values());
       let alignedId: string | null = null;
       if (meshes.length > 0) {
-        state.raycaster.setFromCamera(state.pointer, state.camera);
+        state.raycaster.setFromCamera(
+          isFpsMode ? CENTER_NDC : state.pointer,
+          state.camera
+        );
         const hits = state.raycaster.intersectObjects(meshes, false);
         if (hits.length > 0) {
           alignedId = (hits[0].object.userData.targetId as string) ?? null;
@@ -187,15 +395,12 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
       let minDist: number | null = null;
       for (const pos of sim.positions.values()) {
         const [tx, ty] = projectWorldToNdc(pos);
-        const d = Math.hypot(state.pointer.x - tx, state.pointer.y - ty);
+        const d = Math.hypot(aimNdcX - tx, aimNdcY - ty);
         if (minDist === null || d < minDist) minDist = d;
       }
 
       trackingAlignedIdRef.current = alignedId;
-      sim.handleTrackingFrame(alignedId, delta, undefined, minDist, [
-        state.pointer.x,
-        state.pointer.y,
-      ]);
+      sim.handleTrackingFrame(alignedId, delta, undefined, minDist, [aimNdcX, aimNdcY]);
       hpRatiosMapRef.current = sim.hpRatios;
     }
   });
@@ -269,16 +474,19 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
       <pointLight position={[-4.5, 2.2, 4.5]} intensity={0.48} color={room.accentColor} />
       <pointLight position={[4.5, -1.5, 4.5]} intensity={0.35} color={room.dirLightColor} />
 
-      <ArenaEnvironment3D theme={theme} onMiss={handleMiss} />
+      <ArenaEnvironment3D theme={theme} onMiss={isFpsMode ? NO_MISS : handleMiss} />
 
       {/* Cover Pillars for Bot Peek scenario (opaque ballistic cover occluding retreated bots) */}
       {scenario.hasCoverPillars && (
         <group>
-          {[-2.55, 2.55].map((px) => (
+          {[-2.55, 2.55].map((px, idx) => (
             <mesh
               key={`cover-${px}`}
+              ref={(el) => {
+                coverMeshesRef.current[idx] = el;
+              }}
               position={[px, -0.35, 0.35]}
-              onPointerDown={handleMiss}
+              onPointerDown={isFpsMode ? NO_MISS : handleMiss}
             >
               <boxGeometry args={[1.05, 3.6, 0.4]} />
               <meshStandardMaterial
@@ -326,6 +534,7 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
           shape={shape}
           radius={targetRadius * target.radiusScale}
           customTexture={customTexture}
+          targetColor={targetColor}
           variant={target.variant}
           sequenceNumber={target.sequenceNumber}
           isPriority={target.isPriority}
@@ -336,6 +545,7 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
           isTrackingMode={isTrackingMode}
           hasHpBar={hasHpBar}
           trackingAlignedIdRef={trackingAlignedIdRef}
+          disablePointerHit={isFpsMode}
           onHit={handleTargetClick}
         />
       ))}
@@ -349,13 +559,18 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
           shape={shape}
           radius={targetRadius * target.radiusScale}
           customTexture={customTexture}
+          targetColor={targetColor}
           variant={target.variant}
           isDying
           hitTime={target.hitTime}
         />
       ))}
 
-      <WeaponViewModel weaponId={weaponId} shotEventRef={shotEventRef} />
+      <WeaponViewModel
+        weaponId={weaponId}
+        shotEventRef={shotEventRef}
+        isFpsMode={isFpsMode}
+      />
     </>
   );
 };

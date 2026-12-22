@@ -34,6 +34,7 @@ export type SkillTag =
 
 export type SpawnPattern =
   | 'grid_cells'
+  | 'switch_grid_4x4'
   | 'wall_cluster'
   | 'random_region'
   | 'spidershot_alternate'
@@ -132,6 +133,8 @@ export interface ScenarioDefinition {
   /** True when the mode can serve as an official assessment scenario */
   isBenchmarkEligible: boolean;
   recommendedDuration: 30 | 60 | 90;
+  /** Optional ranked default diameter in mm (defaults to 120mm; 150mm for Reaction) */
+  defaultDiameterMm?: number;
   radiusScale: number;
   baseCount: number;
   spawnPattern: SpawnPattern;

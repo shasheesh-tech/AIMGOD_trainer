@@ -11,9 +11,7 @@ import {
   Target,
 } from 'lucide-react';
 import {
-  CUSTOM_SIZE_DEFAULT_MM,
   SessionConfig,
-  SIZE_PRESETS,
 } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { PageFrame } from '../../components/ui/PageFrame';
@@ -27,6 +25,7 @@ import {
   getEffectiveCrosshairSizePx,
 } from '../../utils/crosshair';
 import { getCategoryDefinition, getModeDefinition } from '../../engine/modes';
+import { evaluateRankedEligibility, resolveConfiguredDiameterMm } from '../../engine/ranked';
 import { getWeaponDefinition } from '../../engine/weapons';
 import { getArenaThemeDefinition } from '../../engine/arenas';
 
@@ -51,11 +50,9 @@ export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
   const categoryDef = getCategoryDefinition(modeDef.category);
   const themeDef = getArenaThemeDefinition(config.arenaTheme);
   const weaponDef = getWeaponDefinition(config.weapon);
+  const rankedReport = evaluateRankedEligibility(config, false);
 
-  const diameterMm =
-    config.targetSize === 'custom'
-      ? (config.customSizeMm ?? CUSTOM_SIZE_DEFAULT_MM)
-      : SIZE_PRESETS[config.targetSize];
+  const diameterMm = resolveConfiguredDiameterMm(config);
 
   const effectiveMm = Math.round(diameterMm * modeDef.radiusScale);
 
@@ -92,6 +89,9 @@ export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
 
             <div className="flex items-center gap-2 flex-wrap">
               <BracketChip tone="neutral">{categoryDef.label}</BracketChip>
+              <BracketChip tone={rankedReport.eligible ? 'ok' : 'warn'} dot>
+                {rankedReport.eligible ? 'Ranked Eligible' : 'Unranked Session'}
+              </BracketChip>
               {config.isBenchmark && <BracketChip tone="warn">60s Benchmark</BracketChip>}
               {playlistStatus && (
                 <BracketChip tone="ok">
@@ -107,6 +107,11 @@ export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
               <p className="text-[13px] font-sans text-lab-ink/85 mt-1.5 leading-relaxed">
                 {modeDef.objective}
               </p>
+              {!rankedReport.eligible && (
+                <div className="mt-2.5 p-2.5 rounded-sm bg-signal-warn/10 border border-signal-warn/35 text-[11px] font-mono text-signal-warn">
+                  Unranked Mode: {rankedReport.reasons.join(' · ')}. Full results, history &amp; AIMY coaching remain enabled, without leaderboard submission.
+                </div>
+              )}
             </div>
           </div>
 
@@ -248,6 +253,7 @@ export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
                       size={Math.max(12, Math.min(30, Math.round(getEffectiveCrosshairSizePx(config) * 0.65)))}
                       active
                       customUrl={config.customCrosshairUrl}
+                      color={config.crosshairColor}
                     />
                   </div>
                   <span className="text-xs font-mono font-semibold uppercase text-lab-peak">

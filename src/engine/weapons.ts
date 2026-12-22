@@ -143,7 +143,7 @@ export const WEAPON_CATALOG: Record<WeaponId, WeaponDefinition> = {
     rightHandAnchor: [0.005, -0.048, 0.145],
     leftHandAnchor: [-0.012, -0.006, -0.155],
     gripStyle: 'rifle_underbarrel',
-    recommendedModes: ['spidershot', 'reflexshot', 'popup_reaction', 'static_practice'],
+    recommendedModes: ['spidershot', 'reflexshot', 'popup_reaction', 'snap_tiles'],
     recommendedLabel: 'Spidershot · Reflex · Precision',
     recoil: {
       kickBack: 0.068,

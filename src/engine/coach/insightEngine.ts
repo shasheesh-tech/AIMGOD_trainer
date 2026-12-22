@@ -2,8 +2,10 @@ import { ANALYTICS_CONFIG } from '../../config/analyticsConfig';
 import type { ComputedMetricsSummary, RatingBreakdown, SessionResult, ShootingMode } from '../../types';
 import { computeRollingBaseline } from '../baselines/computeBaselines';
 import { getModeDefinition } from '../modes';
+import { isSessionRankedEligible } from '../ranked';
 import { getComparabilityKey } from '../rating/skillProfile';
 import { RATING_CONFIG_STATUS } from '../rating/thresholds';
+import { getScenarioDefinition } from '../scenarios/registry';
 import {
   CoachKnowledgeRule,
   CoachSignalTag,
@@ -43,8 +45,19 @@ export function generateSessionInsights(
   ratingBreakdown?: RatingBreakdown
 ): SessionCoachSummary {
   const modeDef = getModeDefinition(result.config.mode);
+  const scenario = getScenarioDefinition(result.config.mode);
   const cm: ComputedMetricsSummary | undefined = result.computedMetrics;
   const key = getComparabilityKey(result);
+  const isTrackThenSwitch = result.config.mode === 'track_then_switch';
+  const isRandomDelayDrill =
+    scenario.respawn.type === 'random_delay' || scenario.behavior === 'peek_cover';
+  const isMovingClickDrill =
+    !modeDef.isTracking &&
+    (scenario.behavior === 'bounce_2d' || scenario.behavior === 'peek_cover');
+  const isMicroOrDeepDrill =
+    scenario.radiusScale < 0.7 || scenario.spawnBounds.z < -1.0;
+  const isTtlStrobeDrill = Boolean(scenario.lifetimeMs && scenario.lifetimeMs < 1150);
+  const isRankedRun = isSessionRankedEligible(result);
 
   const normalizedAll = history.some(
     (r) =>
@@ -95,7 +108,19 @@ export function generateSessionInsights(
   const hitsPerSec =
     cm?.hitsPerSec ?? Number((result.hits / Math.max(1, result.config.duration)).toFixed(2));
 
-  if (modeDef.isTracking) {
+  if (isTrackThenSwitch) {
+    const onTgt = cm?.onTargetPct ?? result.modeMetrics?.trackingAccuracy ?? result.accuracy;
+    const switchRate = Number((result.hits / Math.max(1, result.config.duration)).toFixed(2));
+    insights.push({
+      id: 'track-then-switch-snapshot',
+      title: `Track+Switch Output: ${switchRate.toFixed(2)} switches/s at ${onTgt.toFixed(1)}% Beam`,
+      detail: `Sustained ${onTgt.toFixed(1)}% alignment across moving shields (${result.hits} kills in ${result.config.duration}s${
+        cm?.meanSwitchDistNdc ? `, mean travel ${cm.meanSwitchDistNdc.toFixed(2)} NDC` : ''
+      }). Smooth beam control plus snappy transfers drive this rating.`,
+      kind: 'descriptive',
+      metricTag: `${switchRate.toFixed(2)}/s · ${onTgt.toFixed(0)}%`,
+    });
+  } else if (modeDef.isTracking) {
     const onTgt = cm?.onTargetPct ?? result.modeMetrics?.trackingAccuracy ?? result.accuracy;
     if (cm?.leadLagBias !== null && cm?.leadLagBias !== undefined) {
       if (cm.leadLagBias > 0.008) pushTag('tracking_lead');
@@ -132,13 +157,15 @@ export function generateSessionInsights(
       });
     }
   } else {
+    const effMm = ratingBreakdown?.effectiveDiameterMm ?? Math.round(120 * scenario.radiusScale);
     const diffMultStr = ratingBreakdown
-      ? `${ratingBreakdown.difficultyMultiplier.toFixed(2)}x diff adj`
-      : `${result.config.targetSize}`;
+      ? `${effMm}mm eff · ${ratingBreakdown.difficultyMultiplier.toFixed(2)}x adj`
+      : `${effMm}mm`;
+    const rankedTag = isRankedRun ? 'Ranked' : 'Unranked';
     insights.push({
       id: 'pace-accuracy-snapshot',
       title: `Observed Output: ${hitsPerSec.toFixed(2)} hits/s at ${result.accuracy.toFixed(1)}% Accuracy`,
-      detail: `${result.hits} clean hits from ${result.totalShots} shots over ${result.config.duration}s (${diffMultStr}${
+      detail: `${result.hits} clean hits from ${result.totalShots} shots over ${result.config.duration}s (${rankedTag}, ${diffMultStr}${
         cm?.medianHitIntervalMs ? `, ${cm.medianHitIntervalMs}ms median split` : ''
       }).`,
       kind: 'descriptive',
@@ -156,8 +183,12 @@ export function generateSessionInsights(
       kind: 'info',
     });
   } else {
-    // Flick deceleration
-    if (cm.overflickRatePct !== null && cm.overflickRatePct >= 42) {
+    // Flick deceleration (ONLY evaluate on discrete flick/switch/reaction clicks — never flag tracking corrections as bad flicks!)
+    const overflickCutoff =
+      isMovingClickDrill || result.config.mode === 'spidershot' || result.config.mode === 'wide_flick'
+        ? 50
+        : 42;
+    if (!modeDef.isTracking && cm.overflickRatePct !== null && cm.overflickRatePct >= overflickCutoff) {
       pushTag('overflick');
       recommendedDrillId = recommendedDrillId ?? 'snap_tiles';
       insights.push({
@@ -165,13 +196,13 @@ export function generateSessionInsights(
         title: `Overshoot Tendency (${cm.overflickRatePct.toFixed(0)}% Overflicks)`,
         detail:
           'Cursor crossed past target center before stopping on approach. Brake slightly earlier before perimeter entry rather than micro-reversing.',
-        cue: 'Drill Snap Tiles (30s) aiming for crisp single-stop halts.',
+        cue: 'Drill Snap Tiles (60s) aiming for crisp single-stop halts.',
         kind: 'focus',
         metricTag: `${cm.overflickRatePct.toFixed(0)}% overflick`,
         signalTag: 'overflick',
         recommendedMode: 'snap_tiles',
       });
-    } else if (cm.underflickRatePct !== null && cm.underflickRatePct >= 42) {
+    } else if (!modeDef.isTracking && cm.underflickRatePct !== null && cm.underflickRatePct >= overflickCutoff) {
       pushTag('underflick');
       recommendedDrillId = recommendedDrillId ?? 'wide_flick';
       insights.push({
@@ -179,7 +210,7 @@ export function generateSessionInsights(
         title: `Short-Stop Pattern (${cm.underflickRatePct.toFixed(0)}% Underflicks)`,
         detail:
           'Initial flicks stopped short along the approach vector before micro-correcting. Drive full flick distance cleanly in one motion.',
-        cue: 'Run Wide Flick (30s) to build confident full-amplitude sweeps.',
+        cue: 'Run Wide Flick (60s) to build confident full-amplitude sweeps.',
         kind: 'focus',
         metricTag: `${cm.underflickRatePct.toFixed(0)}% underflick`,
         signalTag: 'underflick',
@@ -187,20 +218,25 @@ export function generateSessionInsights(
       });
     }
 
-    // Center offset precision vs speed headroom
-    if (cm.meanCenterOffsetPct !== null && cm.centerHitRatePct !== null) {
-      if (cm.centerHitRatePct >= 48 && result.accuracy >= 92) {
+    // Center offset precision vs speed headroom (scaled to drill size & dynamic difficulty)
+    const precisionAccBar =
+      isMovingClickDrill || isMicroOrDeepDrill || isTtlStrobeDrill || (scenario.decoyChance ?? 0) > 0
+        ? 84
+        : 91;
+    const edgeOffsetBar = isMicroOrDeepDrill ? 64 : 56;
+    if (!modeDef.isTracking && cm.meanCenterOffsetPct !== null && cm.centerHitRatePct !== null) {
+      if (cm.centerHitRatePct >= 44 && result.accuracy >= precisionAccBar) {
         pushTag('speed_headroom');
         insights.push({
           id: 'center-precision',
           title: `Strong Core Precision (${cm.centerHitRatePct.toFixed(0)}% Bullseye Hits)`,
-          detail: `Average shot landed within ${cm.meanCenterOffsetPct.toFixed(1)}% of target radius at ${result.accuracy.toFixed(1)}% accuracy. You have clear headroom to push tempo slightly faster.`,
+          detail: `Average shot landed within ${cm.meanCenterOffsetPct.toFixed(1)}% of target radius at ${result.accuracy.toFixed(1)}% accuracy on this drill's hitbox scale. You have headroom to push tempo slightly faster.`,
           kind: 'positive',
           metricTag: `${cm.meanCenterOffsetPct.toFixed(1)}% offset`,
           signalTag: 'speed_headroom',
           recommendedMode: modeDef.category === 'flick' ? 'gridshot' : 'speed_switch',
         });
-      } else if (cm.meanCenterOffsetPct > 56) {
+      } else if (cm.meanCenterOffsetPct > edgeOffsetBar) {
         pushTag('edge_hits');
         recommendedDrillId = recommendedDrillId ?? 'microshot';
         insights.push({
@@ -217,10 +253,12 @@ export function generateSessionInsights(
       }
     }
 
-    // Path efficiency / jitter corrections
+    // Path efficiency / jitter corrections (skip tracking modes & curved dynamic reads)
     if (
-      (cm.pathEfficiency !== null && cm.pathEfficiency < 78) ||
-      (cm.directionReversalsPerKill !== null && cm.directionReversalsPerKill >= 1.8)
+      !modeDef.isTracking &&
+      !isMovingClickDrill &&
+      ((cm.pathEfficiency !== null && cm.pathEfficiency < 76) ||
+        (cm.directionReversalsPerKill !== null && cm.directionReversalsPerKill >= 1.9))
     ) {
       pushTag('path_noise');
       recommendedDrillId = recommendedDrillId ?? 'snap_tiles';
@@ -274,8 +312,8 @@ export function generateSessionInsights(
       }
     }
 
-    // Late-session fatigue & split rhythm CV
-    if (cm.firstVsLastThirdPaceDeltaPct !== null && cm.firstVsLastThirdPaceDeltaPct <= -12) {
+    // Late-session fatigue & split rhythm CV (NEVER flag random-delay Reaction/Peek spawns as uneven rhythm!)
+    if (!isRandomDelayDrill && cm.firstVsLastThirdPaceDeltaPct !== null && cm.firstVsLastThirdPaceDeltaPct <= -12) {
       pushTag('fatigue_taper');
       insights.push({
         id: 'late-fatigue',
@@ -286,7 +324,7 @@ export function generateSessionInsights(
         metricTag: `${cm.firstVsLastThirdPaceDeltaPct.toFixed(0)}% split Δ`,
         signalTag: 'fatigue_taper',
       });
-    } else if (cm.interHitCv !== null && cm.interHitCv >= 0.28) {
+    } else if (!isRandomDelayDrill && !modeDef.isTracking && cm.interHitCv !== null && cm.interHitCv >= 0.28) {
       pushTag('rhythm_variance');
       insights.push({
         id: 'split-variance',

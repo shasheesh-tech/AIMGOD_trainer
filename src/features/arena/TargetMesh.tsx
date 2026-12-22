@@ -14,6 +14,7 @@ interface TargetMeshProps {
   /** Scene-space radius for this target (already converted from mm, mode scale & preset) */
   radius: number;
   customTexture?: THREE.Texture | null;
+  targetColor?: string;
   onHit?: (id: string) => void;
   /** Go / No-Go variant */
   variant?: 'standard' | 'decoy';
@@ -32,6 +33,8 @@ interface TargetMeshProps {
   /** When true, plays a brief non-interactive disappear transition */
   isDying?: boolean;
   hitTime?: number;
+  /** Disables R3F cursor click handler when Pointer-Lock center raycasting owns hit detection */
+  disablePointerHit?: boolean;
 }
 
 const SPAWN_DURATION_S = 0.085;
@@ -101,6 +104,7 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
   shape,
   radius,
   customTexture,
+  targetColor,
   onHit,
   variant = 'standard',
   sequenceNumber,
@@ -114,6 +118,7 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
   trackingAlignedIdRef,
   isDying = false,
   hitTime,
+  disablePointerHit = false,
 }) => {
   const groupRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
@@ -188,10 +193,6 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
 
       const opacity = Math.max(0, 1 - Math.pow(t, 1.4));
       if (stdMatRef.current) {
-        if (!stdMatRef.current.transparent) {
-          stdMatRef.current.transparent = true;
-          stdMatRef.current.needsUpdate = true;
-        }
         stdMatRef.current.opacity = opacity;
         stdMatRef.current.emissiveIntensity = 0.95 * (1 - t);
       }
@@ -239,10 +240,6 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
       const isAligned =
         isTrackingMode && trackingAlignedIdRef?.current === id;
       const targetOpacity = isDimmed ? 0.34 : 1;
-      if (stdMatRef.current.transparent !== (targetOpacity < 1)) {
-        stdMatRef.current.transparent = targetOpacity < 1;
-        stdMatRef.current.needsUpdate = true;
-      }
       stdMatRef.current.opacity = targetOpacity;
       stdMatRef.current.emissiveIntensity = isAligned
         ? 0.95
@@ -267,26 +264,33 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
   };
 
   const raycastOverride = isDying ? NO_RAYCAST : undefined;
-  const pointerHandler = isDying ? undefined : handlePointerDown;
+  const pointerHandler = isDying || disablePointerHit ? undefined : handlePointerDown;
   const isDecoy = variant === 'decoy';
   const priorityAccent = isPriority && !isDimmed && sequenceNumber === undefined;
 
   const resolveColors = () => {
-    if (isDecoy) return { color: '#ff2e63', emissive: '#880b2b' };
-    if (priorityAccent) return { color: '#ffaa00', emissive: '#cc7700' };
+    if (isDecoy) return { color: '#ff2e63', emissive: '#880b2b', isVeryDark: false };
+    if (priorityAccent) return { color: '#ffaa00', emissive: '#cc7700', isVeryDark: false };
+    if (targetColor && /^#[0-9a-fA-F]{6}$/.test(targetColor)) {
+      const c = new THREE.Color(targetColor);
+      const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+      const isVeryDark = lum < 0.08;
+      const em = c.clone().multiplyScalar(isVeryDark ? 0.15 : 0.42);
+      return { color: targetColor, emissive: `#${em.getHexString()}`, isVeryDark };
+    }
     switch (shape) {
       case 'box':
-        return { color: '#ff6b35', emissive: '#9e2a00' };
+        return { color: '#ff6b35', emissive: '#9e2a00', isVeryDark: false };
       case 'cylinder':
-        return { color: '#ffaa00', emissive: '#996300' };
+        return { color: '#ffaa00', emissive: '#996300', isVeryDark: false };
       case 'torus':
-        return { color: '#b5179e', emissive: '#6d0c5f' };
+        return { color: '#b5179e', emissive: '#6d0c5f', isVeryDark: false };
       case 'diamond':
-        return { color: '#4cc9f0', emissive: '#127399' };
+        return { color: '#4cc9f0', emissive: '#127399', isVeryDark: false };
       case 'triangle':
-        return { color: '#00f59b', emissive: '#006b42' };
+        return { color: '#00f59b', emissive: '#006b42', isVeryDark: false };
       default:
-        return { color: '#00f0ff', emissive: '#006b75' };
+        return { color: '#00f0ff', emissive: '#006b75', isVeryDark: false };
     }
   };
 
@@ -313,7 +317,7 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
       );
     }
 
-    const { color, emissive } = resolveColors();
+    const { color, emissive, isVeryDark } = resolveColors();
     let geometry: THREE.BufferGeometry = UNIT_GEOMETRIES.sphere;
     let rotation: [number, number, number] | undefined;
 
@@ -333,23 +337,45 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
     }
 
     return (
-      <mesh
-        ref={meshRef}
-        geometry={geometry}
-        scale={radius}
-        rotation={rotation}
-        onPointerDown={pointerHandler}
-        raycast={raycastOverride}
-      >
-        <meshStandardMaterial
-          ref={stdMatRef}
-          color={color}
-          emissive={emissive}
-          emissiveIntensity={isDecoy ? 0.55 : 0.35}
-          roughness={shape === 'diamond' ? 0.2 : 0.26}
-          metalness={shape === 'diamond' || shape === 'torus' ? 0.42 : 0.35}
-        />
-      </mesh>
+      <>
+        <mesh
+          ref={meshRef}
+          geometry={geometry}
+          scale={radius}
+          rotation={rotation}
+          onPointerDown={pointerHandler}
+          raycast={raycastOverride}
+        >
+          <meshStandardMaterial
+            ref={stdMatRef}
+            color={color}
+            emissive={emissive}
+            emissiveIntensity={isDecoy ? 0.55 : isVeryDark ? 0.18 : 0.35}
+            transparent
+            opacity={isDimmed ? 0.34 : 1}
+            depthWrite={!isDimmed}
+            roughness={shape === 'diamond' || isVeryDark ? 0.2 : 0.26}
+            metalness={isVeryDark ? 0.5 : shape === 'diamond' || shape === 'torus' ? 0.42 : 0.35}
+          />
+        </mesh>
+        {isVeryDark && !isDying && (
+          <mesh
+            geometry={geometry}
+            scale={radius * 1.055}
+            rotation={rotation}
+            raycast={NO_RAYCAST}
+          >
+            <meshBasicMaterial
+              color="#e2e8f0"
+              side={THREE.BackSide}
+              transparent
+              opacity={isDimmed ? 0.28 : 0.72}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+        )}
+      </>
     );
   };
 

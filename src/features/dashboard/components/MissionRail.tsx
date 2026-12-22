@@ -13,6 +13,7 @@ import {
   TrainingCategory,
 } from '../../../types';
 import { getCategoryDefinition, getModeDefinition } from '../../../engine/modes';
+import { evaluateRankedEligibility } from '../../../engine/ranked';
 import { getWeaponDefinition } from '../../../engine/weapons';
 import { getArenaThemeDefinition } from '../../../engine/arenas';
 import {
@@ -39,8 +40,8 @@ interface MissionRailProps {
 
 const DURATION_OPTIONS: { value: SessionDuration; label: string; desc: string }[] = [
   { value: 15, label: '15s', desc: 'Blitz' },
-  { value: 30, label: '30s', desc: 'Std' },
-  { value: 60, label: '60s', desc: '1m' },
+  { value: 30, label: '30s', desc: 'Short' },
+  { value: 60, label: '60s', desc: 'Ranked' },
   { value: 90, label: '90s', desc: '1.5m' },
   { value: 120, label: '2m', desc: 'Long' },
   { value: 150, label: '2.5m', desc: 'Ext' },
@@ -81,6 +82,7 @@ export const MissionRail: React.FC<MissionRailProps> = ({
   const weaponDef = getWeaponDefinition(config.weapon);
   const themeDef = getArenaThemeDefinition(config.arenaTheme);
   const crosshairPx = getEffectiveCrosshairSizePx(config);
+  const rankedReport = evaluateRankedEligibility(config, false);
   const metrics = getCategoryMetricsList(modeDef.category);
 
   const [telemetryOpen, setTelemetryOpen] = useState(false);
@@ -164,6 +166,7 @@ export const MissionRail: React.FC<MissionRailProps> = ({
           size={Math.max(12, Math.min(18, Math.round(crosshairPx * 0.44)))}
           active
           customUrl={config.customCrosshairUrl}
+          color={config.crosshairColor}
         />
       ),
     },
@@ -262,8 +265,15 @@ export const MissionRail: React.FC<MissionRailProps> = ({
 
             <div className="flex flex-wrap items-center gap-1.5">
               <BracketChip tone="neutral">{categoryDef.label}</BracketChip>
-              <BracketChip tone="neutral">{modeDef.difficulty}</BracketChip>
+              <BracketChip tone={rankedReport.eligible ? 'ok' : 'warn'} dot>
+                {rankedReport.eligible ? 'Ranked' : 'Unranked'}
+              </BracketChip>
             </div>
+            {!rankedReport.eligible && (
+              <div className="px-2 py-1.5 rounded-sm bg-signal-warn/10 border border-signal-warn/30 text-[11px] font-mono text-signal-warn leading-snug">
+                Unranked: {rankedReport.reasons[0]} (Visuals stay Ranked-safe; Results &amp; AIMY remain active).
+              </div>
+            )}
 
             <p className="text-[13px] font-sans text-lab-ink/85 leading-snug line-clamp-2">
               {modeDef.objective}
@@ -318,7 +328,7 @@ export const MissionRail: React.FC<MissionRailProps> = ({
                 Session Duration
               </span>
               <span className="text-xs font-mono font-bold text-console-cyan tabular-nums">
-                {config.duration}s
+                {config.duration}s {config.duration === 60 ? '(Ranked)' : '(Unranked)'}
               </span>
             </div>
 

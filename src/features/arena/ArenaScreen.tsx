@@ -2,69 +2,73 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
+  DEFAULT_FPS_SENSITIVITY,
   SessionConfig,
   SessionResult,
-  SIZE_PRESETS,
   MM_TO_SCENE,
-  CUSTOM_SIZE_DEFAULT_MM,
 } from '../../types';
+import { isFirstPersonAimMode } from '../../config/analyticsConfig';
 import { ArenaScene } from './ArenaScene';
-import { ArenaHUD } from './ArenaHUD';
+import { ArenaHUD, ArenaHudLiveBridge } from './ArenaHUD';
 import { getCrosshairCursorCss, getEffectiveCrosshairSizePx } from '../../utils/crosshair';
 import {
   AimSimulation,
   EngineTarget,
   DyingTarget,
-  SimulationHudSnapshot,
 } from '../../engine/simulation';
 import { getModeDefinition } from '../../engine/modes';
+import { evaluateRankedEligibility, resolveConfiguredDiameterMm } from '../../engine/ranked';
 import type { WeaponShotEvent } from './WeaponEffects';
 import { WebGLErrorBoundary } from '../../components/ui/WebGLErrorBoundary';
 
 interface ArenaScreenProps {
   config: SessionConfig;
+  onUpdateVisualConfig?: (partial: Partial<SessionConfig>) => void;
   onFinishSession: (result: SessionResult) => void;
   onExit: () => void;
 }
 
 const CANVAS_CAMERA = { position: [0, 0, 7.5] as [number, number, number], fov: 50 };
-const CANVAS_GL = { antialias: true, toneMapping: THREE.ACESFilmicToneMapping };
-const CANVAS_DPR: [number, number] = [1, 2];
+const CANVAS_GL = {
+  antialias: true,
+  powerPreference: 'high-performance' as const,
+  toneMapping: THREE.ACESFilmicToneMapping,
+};
+const CANVAS_DPR: [number, number] = [1, 1.5];
 const HIT_TRANSITION_MS = 105;
 
 function configToBaseRadius(config: SessionConfig): number {
-  const diameterMm =
-    config.targetSize === 'custom'
-      ? config.customSizeMm ?? CUSTOM_SIZE_DEFAULT_MM
-      : SIZE_PRESETS[config.targetSize];
+  const diameterMm = resolveConfiguredDiameterMm(config);
   return (diameterMm / 2) * MM_TO_SCENE;
 }
 
 export const ArenaScreen: React.FC<ArenaScreenProps> = ({
   config,
+  onUpdateVisualConfig,
   onFinishSession,
   onExit,
 }) => {
   const baseRadius = configToBaseRadius(config);
   const modeDef = useMemo(() => getModeDefinition(config.mode), [config.mode]);
+  const isFpsMode = isFirstPersonAimMode(config.mode);
+  const fpsSensitivity = config.fpsSensitivity ?? DEFAULT_FPS_SENSITIVITY;
+  const crosshairSizePx = getEffectiveCrosshairSizePx(config);
+  const rankedEligibility = useMemo(() => evaluateRankedEligibility(config, false), [
+    config.mode,
+    config.duration,
+    config.difficulty,
+    config.targetSize,
+    config.customSizeMm,
+    config.customTargetCount,
+    config.customSpeedMult,
+  ]);
 
   // HUD & Pause State
   const [countdown, setCountdown] = useState<number | null>(3);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isPaused, setIsPaused] = useState<boolean>(false);
-  const [restartNonce, setRestartNonce] = useState<number>(0);
-  const [timeLeft, setTimeLeft] = useState<number>(config.duration);
-  const [hud, setHud] = useState<SimulationHudSnapshot>({
-    score: 0,
-    hits: 0,
-    misses: 0,
-    accuracy: 100,
-    avgReactionMs: 0,
-  });
-  const [lastFeedback, setLastFeedback] = useState<{
-    type: 'hit' | 'miss' | 'wrong';
-    time: number;
-  } | null>(null);
+  const [needsPointerLock, setNeedsPointerLock] = useState<boolean>(false);
+  const [restartNonce, setRestartNonce] = useState<number>(1);
 
   // Active & transient dying targets
   const [targets, setTargets] = useState<EngineTarget[]>([]);
@@ -74,8 +78,12 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
   );
 
   const simulationRef = useRef<AimSimulation | null>(null);
+  const hudBridgeRef = useRef<ArenaHudLiveBridge | null>(null);
+  const canvasElRef = useRef<HTMLCanvasElement | null>(null);
   const isPlayingRef = useRef(false);
   const isPausedRef = useRef(false);
+  const needsPointerLockRef = useRef(false);
+  const resumeOnNextLockRef = useRef(false);
   const hasEndedRef = useRef(false);
   const dyingTimeoutsRef = useRef<Set<number>>(new Set());
   const shotEventRef = useRef<WeaponShotEvent | null>(null);
@@ -83,15 +91,61 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
 
   isPlayingRef.current = isPlaying;
   isPausedRef.current = isPaused;
+  needsPointerLockRef.current = needsPointerLock;
+
+  const requestFpsPointerLock = useCallback(() => {
+    const el = canvasElRef.current;
+    if (!el || typeof el.requestPointerLock !== 'function') return;
+
+    const handleLockFailure = () => {
+      if (resumeOnNextLockRef.current && !hasEndedRef.current) {
+        resumeOnNextLockRef.current = false;
+        setIsPaused(false);
+        setIsPlaying(false);
+        setNeedsPointerLock(true);
+      }
+    };
+
+    try {
+      // Request raw unadjusted hardware mouse motion (zero OS acceleration or DWM buffering)
+      const res = (
+        el.requestPointerLock as (opts?: { unadjustedMovement?: boolean }) => Promise<void> | void
+      )({ unadjustedMovement: true });
+      if (res && typeof res.catch === 'function') {
+        res.catch((err: unknown) => {
+          const msg = err instanceof Error ? err.name : '';
+          if (msg === 'NotSupportedError') {
+            try {
+              const fallbackRes = el.requestPointerLock() as unknown;
+              if (fallbackRes && typeof (fallbackRes as Promise<void>).catch === 'function') {
+                (fallbackRes as Promise<void>).catch(handleLockFailure);
+              }
+            } catch {
+              handleLockFailure();
+            }
+          } else {
+            handleLockFailure();
+          }
+        });
+      }
+    } catch {
+      try {
+        el.requestPointerLock();
+      } catch {
+        handleLockFailure();
+      }
+    }
+  }, []);
 
   // Initialize reusable simulation engine for this session (or restart)
   useEffect(() => {
     const timeouts = dyingTimeoutsRef.current;
     hasEndedRef.current = false;
+    resumeOnNextLockRef.current = false;
     setIsPaused(false);
     setIsPlaying(false);
+    setNeedsPointerLock(false);
     setCountdown(3);
-    setTimeLeft(config.duration);
     setDyingTargets([]);
 
     const sim = new AimSimulation(config, baseRadius, {
@@ -106,22 +160,46 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
         }, HIT_TRANSITION_MS);
         timeouts.add(tid);
       },
-      onFeedback: (type, timeMs) => {
-        setLastFeedback({ type, time: timeMs });
+      onFeedback: (type) => {
+        hudBridgeRef.current?.flashFeedback(type);
       },
     });
 
     simulationRef.current = sim;
     setEffectiveRadius(sim.getEffectiveRadius());
+    if (typeof window !== 'undefined') {
+      sim.setViewportSize(window.innerWidth, window.innerHeight);
+    }
     sim.init();
-    setHud(sim.getHudSnapshot());
+    hudBridgeRef.current?.updateMetrics(config.duration, sim.getHudSnapshot());
+
+    const onResize = () => {
+      if (typeof window !== 'undefined') {
+        simulationRef.current?.setViewportSize(window.innerWidth, window.innerHeight);
+      }
+    };
+    window.addEventListener('resize', onResize);
 
     return () => {
+      window.removeEventListener('resize', onResize);
       timeouts.forEach((tid) => window.clearTimeout(tid));
       timeouts.clear();
       simulationRef.current = null;
     };
-  }, [config, baseRadius, restartNonce]);
+    // Visual customizations (targetColor, crosshair*, arenaTheme, weapon) are intentionally omitted
+    // so changing visuals mid-session updates live without resetting simulation or leaderboard eligibility.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    config.mode,
+    config.duration,
+    config.difficulty,
+    config.targetShape,
+    config.seed,
+    config.customTargetCount,
+    config.customSpeedMult,
+    baseRadius,
+    restartNonce,
+  ]);
 
   // Pre-match countdown
   useEffect(() => {
@@ -130,25 +208,86 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
         if (prev === null) return null;
         if (prev > 1) return prev - 1;
         window.clearInterval(id);
-        simulationRef.current?.resetInitialSpawnTimers();
-        setIsPlaying(true);
+        if (!isFpsMode) {
+          simulationRef.current?.resetInitialSpawnTimers();
+          setIsPlaying(true);
+          return null;
+        }
+        const canvas = canvasElRef.current;
+        if (canvas && document.pointerLockElement === canvas) {
+          simulationRef.current?.resetInitialSpawnTimers();
+          setNeedsPointerLock(false);
+          setIsPlaying(true);
+        } else {
+          requestFpsPointerLock();
+          setNeedsPointerLock(true);
+        }
         return null;
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [restartNonce]);
+  }, [restartNonce, isFpsMode, requestFpsPointerLock]);
 
-  // Escape & Tab-Blur / Visibility Pause Guard (prevents timer & reaction drift)
+  // Escape, Pointer Lock exit & Tab-Blur / Visibility Pause Guard (excludes paused time cleanly)
   useEffect(() => {
     const triggerPause = (reason: 'manual' | 'blur' | 'visibility') => {
       simulationRef.current?.markPauseStart(performance.now(), reason);
       setIsPaused(true);
+      if (isFpsMode && document.pointerLockElement) {
+        try {
+          document.exitPointerLock?.();
+        } catch {
+          // ignore exit errors
+        }
+      }
+    };
+    const handlePointerLockChange = () => {
+      if (!isFpsMode) return;
+      const canvas = canvasElRef.current;
+      const locked = Boolean(canvas && document.pointerLockElement === canvas);
+
+      if (locked) {
+        if (!isPlayingRef.current && !hasEndedRef.current && needsPointerLockRef.current) {
+          if (simulationRef.current && simulationRef.current.activeTimeMs > 0) {
+            simulationRef.current.markPauseEnd(performance.now());
+          } else {
+            simulationRef.current?.resetInitialSpawnTimers();
+          }
+          setNeedsPointerLock(false);
+          setIsPaused(false);
+          setIsPlaying(true);
+          return;
+        }
+        if (isPausedRef.current && resumeOnNextLockRef.current && !hasEndedRef.current) {
+          resumeOnNextLockRef.current = false;
+          simulationRef.current?.markPauseEnd(performance.now());
+          setNeedsPointerLock(false);
+          setIsPaused(false);
+          setIsPlaying(true);
+        }
+      } else if (isPlayingRef.current && !isPausedRef.current && !hasEndedRef.current) {
+        triggerPause('manual');
+      }
+    };
+    const handlePointerLockError = () => {
+      if (!isFpsMode || hasEndedRef.current) return;
+      if (resumeOnNextLockRef.current) {
+        resumeOnNextLockRef.current = false;
+        setIsPaused(false);
+        setIsPlaying(false);
+        setNeedsPointerLock(true);
+      }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isPlayingRef.current && !hasEndedRef.current) {
         if (isPausedRef.current) {
-          simulationRef.current?.markPauseEnd(performance.now());
-          setIsPaused(false);
+          if (isFpsMode) {
+            resumeOnNextLockRef.current = true;
+            requestFpsPointerLock();
+          } else {
+            simulationRef.current?.markPauseEnd(performance.now());
+            setIsPaused(false);
+          }
         } else {
           triggerPause('manual');
         }
@@ -166,16 +305,27 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
     };
 
     window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('pointerlockchange', handlePointerLockChange);
+    document.addEventListener('pointerlockerror', handlePointerLockError);
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('blur', handleBlur);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('pointerlockchange', handlePointerLockChange);
+      document.removeEventListener('pointerlockerror', handlePointerLockError);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('blur', handleBlur);
+      if (document.pointerLockElement) {
+        try {
+          document.exitPointerLock?.();
+        } catch {
+          // ignore
+        }
+      }
     };
-  }, []);
+  }, [isFpsMode, requestFpsPointerLock]);
 
-  // Pause-safe countdown synced strictly to simulation's activeTimeMs
+  // Pause-safe countdown synced strictly to simulation activeTimeMs (no parent React re-renders)
   useEffect(() => {
     if (!isPlaying || isPaused) return;
 
@@ -185,16 +335,22 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
       const sim = simulationRef.current;
       const elapsed = sim ? sim.activeTimeMs : 0;
       const remaining = Math.max(0, (durationMs - elapsed) / 1000);
-      setTimeLeft(remaining);
 
       if (sim) {
-        setHud(sim.getHudSnapshot());
+        hudBridgeRef.current?.updateMetrics(remaining, sim.getHudSnapshot());
       }
 
       if (remaining <= 0 && !hasEndedRef.current) {
         hasEndedRef.current = true;
         window.clearInterval(id);
         setIsPlaying(false);
+        if (document.pointerLockElement) {
+          try {
+            document.exitPointerLock?.();
+          } catch {
+            // ignore
+          }
+        }
 
         const result = sim
           ? sim.buildResult()
@@ -222,7 +378,8 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
     (
       hitId: string,
       pointerNdc?: [number, number],
-      targetNdc?: [number, number]
+      targetNdc?: [number, number],
+      targetPoint?: [number, number, number]
     ) => {
       if (
         !isPlayingRef.current ||
@@ -234,21 +391,29 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
       }
       const now = performance.now();
       const hitPos = simulationRef.current.positions.get(hitId);
+      const resolvedPoint =
+        targetPoint ?? (hitPos ? ([...hitPos] as [number, number, number]) : undefined);
       shotCounterRef.current += 1;
       shotEventRef.current = {
         id: shotCounterRef.current,
         timeMs: now,
         hit: true,
-        targetPoint: hitPos ? ([...hitPos] as [number, number, number]) : undefined,
+        targetPoint: resolvedPoint,
       };
       simulationRef.current.handleHit(hitId, undefined, pointerNdc, targetNdc);
-      setHud(simulationRef.current.getHudSnapshot());
+      const sim = simulationRef.current;
+      const rem = Math.max(0, (config.duration * 1000 - sim.activeTimeMs) / 1000);
+      hudBridgeRef.current?.updateMetrics(rem, sim.getHudSnapshot());
     },
-    []
+    [config.duration]
   );
 
   const handleMissClick = useCallback(
-    (pointerNdc?: [number, number], nearestTargetNdc?: [number, number]) => {
+    (
+      pointerNdc?: [number, number],
+      nearestTargetNdc?: [number, number],
+      targetPoint?: [number, number, number]
+    ) => {
       if (
         !isPlayingRef.current ||
         isPausedRef.current ||
@@ -263,11 +428,14 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
         id: shotCounterRef.current,
         timeMs: now,
         hit: false,
+        targetPoint,
       };
       simulationRef.current.handleMiss(undefined, pointerNdc, nearestTargetNdc);
-      setHud(simulationRef.current.getHudSnapshot());
+      const sim = simulationRef.current;
+      const rem = Math.max(0, (config.duration * 1000 - sim.activeTimeMs) / 1000);
+      hudBridgeRef.current?.updateMetrics(rem, sim.getHudSnapshot());
     },
-    []
+    [config.duration]
   );
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
@@ -277,6 +445,63 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
   const handleRestart = useCallback(() => {
     setRestartNonce((n) => n + 1);
   }, []);
+
+  const visualConfigProp = useMemo(
+    () => ({
+      targetColor: config.targetColor,
+      crosshair: config.crosshair,
+      crosshairColor: config.crosshairColor,
+      arenaTheme: config.arenaTheme,
+    }),
+    [config.targetColor, config.crosshair, config.crosshairColor, config.arenaTheme]
+  );
+
+  const handlePauseHud = useCallback(() => {
+    simulationRef.current?.markPauseStart(performance.now(), 'manual');
+    setIsPaused(true);
+    if (document.pointerLockElement) {
+      try {
+        document.exitPointerLock?.();
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
+  const handleResumeHud = useCallback(() => {
+    if (isFpsMode) {
+      const canvas = canvasElRef.current;
+      if (canvas && document.pointerLockElement === canvas) {
+        simulationRef.current?.markPauseEnd(performance.now());
+        setIsPaused(false);
+      } else {
+        resumeOnNextLockRef.current = true;
+        requestFpsPointerLock();
+      }
+    } else {
+      simulationRef.current?.markPauseEnd(performance.now());
+      setIsPaused(false);
+    }
+  }, [isFpsMode, requestFpsPointerLock]);
+
+  const handleAbortHud = useCallback(() => {
+    if (document.pointerLockElement) {
+      try {
+        document.exitPointerLock?.();
+      } catch {
+        // ignore
+      }
+    }
+    simulationRef.current?.markInterrupted();
+    onExit();
+  }, [onExit]);
+
+  const handleCanvasCreated = useCallback(
+    ({ gl }: { gl: THREE.WebGLRenderer }) => {
+      canvasElRef.current = gl.domElement;
+    },
+    []
+  );
 
   return (
     <div
@@ -292,42 +517,40 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
         mode={config.mode}
         difficulty={config.difficulty ?? 'standard'}
         weaponId={config.weapon}
-        timeLeft={timeLeft}
-        score={hud.score}
-        hits={hud.hits}
-        misses={hud.misses}
-        accuracy={hud.accuracy}
-        avgReactionTime={hud.avgReactionMs}
-        modeStatLabel={hud.modeStatLabel}
-        modeStatValue={hud.modeStatValue}
+        isFpsMode={isFpsMode}
+        needsPointerLock={needsPointerLock}
+        fpsSensitivity={fpsSensitivity}
+        crosshairSizePx={crosshairSizePx}
+        customCrosshairUrl={config.customCrosshairUrl}
+        isRankedEligible={rankedEligibility.eligible}
+        rankedReasons={rankedEligibility.reasons}
+        visualConfig={visualConfigProp}
+        onUpdateVisualConfig={onUpdateVisualConfig}
+        onRequestPointerLock={requestFpsPointerLock}
+        initialTimeLeft={config.duration}
+        hudBridgeRef={hudBridgeRef}
         countdown={countdown}
         isPaused={isPaused}
-        lastFeedback={lastFeedback}
-        onPause={() => {
-          simulationRef.current?.markPauseStart(performance.now(), 'manual');
-          setIsPaused(true);
-        }}
-        onResume={() => {
-          simulationRef.current?.markPauseEnd(performance.now());
-          setIsPaused(false);
-        }}
+        onPause={handlePauseHud}
+        onResume={handleResumeHud}
         onRestart={handleRestart}
-        onAbort={() => {
-          simulationRef.current?.markInterrupted();
-          onExit();
-        }}
+        onAbort={handleAbortHud}
       />
 
       <div
         className="w-full h-full"
         style={{
-          cursor: isPaused
-            ? 'default'
-            : getCrosshairCursorCss(
-                config.crosshair,
-                getEffectiveCrosshairSizePx(config),
-                config.customCrosshairUrl
-              ),
+          cursor:
+            isPaused || needsPointerLock || countdown !== null
+              ? 'default'
+              : isFpsMode
+                ? 'none'
+                : getCrosshairCursorCss(
+                    config.crosshair,
+                    crosshairSizePx,
+                    config.customCrosshairUrl,
+                    config.crosshairColor
+                  ),
         }}
       >
         <WebGLErrorBoundary
@@ -349,17 +572,26 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
             </div>
           }
         >
-          <Canvas camera={CANVAS_CAMERA} gl={CANVAS_GL} dpr={CANVAS_DPR}>
+          <Canvas
+            camera={CANVAS_CAMERA}
+            gl={CANVAS_GL}
+            dpr={CANVAS_DPR}
+            onCreated={handleCanvasCreated}
+          >
             <ArenaScene
               targets={targets}
               dyingTargets={dyingTargets}
               simulationRef={simulationRef}
               isPlayingRef={isPlayingRef}
               isPausedRef={isPausedRef}
+              isFpsMode={isFpsMode}
+              fpsSensitivity={fpsSensitivity}
+              resetAimNonce={restartNonce}
               mode={config.mode}
               shape={config.targetShape}
               targetRadius={effectiveRadius}
               customUrl={config.customTargetUrl}
+              targetColor={config.targetColor}
               theme={config.arenaTheme}
               weaponId={config.weapon}
               shotEventRef={shotEventRef}

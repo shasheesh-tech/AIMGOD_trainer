@@ -65,14 +65,20 @@ export function runCalibrationFeasibilityChecks(): FeasibilityCheckResult {
           );
         }
       } else {
-        // Compute physical ceiling for delay-bound / HP-bound modes
+        // Compute physical ceiling for active-exposure / delay-bound / HP-bound modes
         let physicalMaxHps = 6.0;
-        if (s.respawn.type === 'random_delay') {
+        let masterCap = 4.0;
+        if (s.category === 'reaction') {
+          physicalMaxHps = 7.14; // ~140ms human visual reaction floor during active target presence
+          masterCap = physicalMaxHps * 0.85;
+        } else if (s.respawn.type === 'random_delay') {
           const minDelaySec = Math.max(0.1, (s.respawn.minDelayMs ?? 250) / 1000);
           physicalMaxHps = 1 / (minDelaySec + 0.14);
+          masterCap = Math.min(4.0, physicalMaxHps * 0.9);
         } else if (s.hp && s.hpDrainPerSec) {
           const effHp = s.hp * (s.presets[preset]?.hpMult ?? 1);
           physicalMaxHps = s.hpDrainPerSec / Math.max(1, effHp);
+          masterCap = Math.min(4.0, physicalMaxHps * 0.9);
         }
 
         if (celestialBand.thresholdValue > physicalMaxHps) {
@@ -80,9 +86,9 @@ export function runCalibrationFeasibilityChecks(): FeasibilityCheckResult {
             `[${s.id}/${preset}] Celestial (${celestialBand.thresholdValue} hits/s) exceeds physical max (${physicalMaxHps.toFixed(2)} hits/s)`
           );
         }
-        if (masterBand.thresholdValue > Math.min(4.0, physicalMaxHps * 0.9)) {
+        if (masterBand.thresholdValue > masterCap) {
           failures.push(
-            `[${s.id}/${preset}] Master (${masterBand.thresholdValue} hits/s) unreachable within plausible human/physical cap (${Math.min(4.0, physicalMaxHps * 0.9).toFixed(2)})`
+            `[${s.id}/${preset}] Master (${masterBand.thresholdValue} hits/s) unreachable within plausible human/physical cap (${masterCap.toFixed(2)})`
           );
         }
       }

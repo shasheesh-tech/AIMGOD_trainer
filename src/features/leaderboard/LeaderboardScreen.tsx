@@ -1,21 +1,33 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownUp,
   Award,
+  Globe,
   Layers,
   Medal,
   Play,
   Search,
   Sparkles,
   Target,
-  TrendingUp,
   Trophy,
+  Users,
 } from 'lucide-react';
 import type { SessionResult, ShootingMode, TrainingCategory } from '../../types';
-import { TRAINING_CATEGORIES, TRAINING_MODES, getCategoryDefinition } from '../../engine/modes';
+import { TRAINING_CATEGORIES, TRAINING_MODES, getCategoryDefinition, getModeDefinition } from '../../engine/modes';
+import { isSessionRankedEligible } from '../../engine/ranked';
 import { computeRatingFromSession, getProvisionalModeTiers, RATING_CONFIG_STATUS } from '../../engine/rating/thresholds';
 import { computeSkillProfile, ratingToTierName } from '../../engine/rating/skillProfile';
-import { TIER_LADDER_STOPS } from '../../config/analyticsConfig';
+import {
+  ANALYTICS_CONFIG,
+  getActiveScoringVersionForMode,
+  TIER_LADDER_STOPS,
+} from '../../config/analyticsConfig';
+import {
+  fetchDrillLeaderboard,
+  fetchPlayerModePositions,
+  GlobalDrillLeaderboardEntry,
+  GlobalPlayerModePosition,
+} from '../../services/trainingRepository';
 import { PageFrame } from '../../components/ui/PageFrame';
 import { InstrumentPanel } from '../../components/ui/InstrumentPanel';
 import { BracketChip, SignalTone } from '../../components/ui/BracketChip';
@@ -110,14 +122,67 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortBy, setSortBy] = useState<SortKey>('default');
+  const [selectedDrillBoard, setSelectedDrillBoard] = useState<ShootingMode>('gridshot');
+  const [drillEntries, setDrillEntries] = useState<GlobalDrillLeaderboardEntry[]>([]);
+  const [drillBoardAvailable, setDrillBoardAvailable] = useState<boolean>(true);
+  const [loadingBoard, setLoadingBoard] = useState<boolean>(false);
+  const [globalPositions, setGlobalPositions] = useState<
+    Partial<Record<ShootingMode, GlobalPlayerModePosition>>
+  >({});
 
   const validHistory = useMemo(() => history.filter((s) => !s.interrupted), [history]);
-  const skillProfile = useMemo(() => computeSkillProfile(validHistory), [validHistory]);
+  const rankedHistory = useMemo(
+    () =>
+      validHistory.filter(
+        (s) =>
+          isSessionRankedEligible(s) &&
+          (s.scoringVersion ?? 1) === getActiveScoringVersionForMode(s.config.mode)
+      ),
+    [validHistory]
+  );
+  const legacyRankedCount = useMemo(
+    () =>
+      validHistory.filter(
+        (s) =>
+          isSessionRankedEligible(s) &&
+          (s.scoringVersion ?? 1) !== getActiveScoringVersionForMode(s.config.mode)
+      ).length,
+    [validHistory]
+  );
+  const unrankedCount = validHistory.length - rankedHistory.length;
+  const skillProfile = useMemo(() => computeSkillProfile(rankedHistory), [rankedHistory]);
 
-  // Build standing row per shooting mode across all 5 categories & 37 scenarios
+  useEffect(() => {
+    let cancelled = false;
+    void fetchPlayerModePositions().then((res) => {
+      if (cancelled || !res.ok || !res.data) return;
+      setGlobalPositions(res.data.positions);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [rankedHistory.length]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingBoard(true);
+    void fetchDrillLeaderboard(selectedDrillBoard, 50).then((res) => {
+      if (cancelled) return;
+      setLoadingBoard(false);
+      if (res.ok && res.data) {
+        setDrillBoardAvailable(res.data.available);
+        setDrillEntries(res.data.entries);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDrillBoard, rankedHistory.length]);
+
+  // Build standing row per shooting mode strictly from Ranked-Eligible runs (60s, Std, 120mm, uninterrupted)
   const allRows: ModeStandingRow[] = useMemo(() => {
     const grouped = new Map<ShootingMode, SessionResult[]>();
-    for (const run of validHistory) {
+    for (const run of rankedHistory) {
       const m = run.config?.mode;
       if (!m) continue;
       const arr = grouped.get(m);
@@ -203,7 +268,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
         vsGoldPct,
       };
     });
-  }, [validHistory]);
+  }, [rankedHistory]);
 
   // Category summaries comparing player's standing across all 5 categories
   const categoryStandings = useMemo(() => {
@@ -298,10 +363,12 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-display font-bold uppercase tracking-wide text-lab-peak">
-              Overall Standings &amp; Mode Leaderboard
+              Ranked Drill Leaderboards &amp; Skill Standings
             </h1>
             <p className="text-[13px] font-sans text-lab-label">
-              Compare your overall score, Personal Best, and difficulty-calibrated tier standing across all 5 categories and {allRows.length} shooting scenarios.
+              Strict 60s Standard-Preset Ranked eligibility across all {allRows.length} drills (Gridshot FPS v{ANALYTICS_CONFIG.FPS_SCORING_VERSION}; fixed-camera drills v{ANALYTICS_CONFIG.SCORING_VERSION}; visual crosshair, target color, and theme remain Ranked-safe). Arcade Score, Skill Rating, and Leaderboard Position are shown separately.
+              {unrankedCount > 0 && ` (${unrankedCount} Unranked runs remain accessible in History.)`}
+              {legacyRankedCount > 0 && ` (${legacyRankedCount} prior v1/v2 runs are archived separately in History.)`}
             </p>
           </div>
 
@@ -374,7 +441,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
               {overallStandings.activeCategories} <span className="text-xs font-mono text-lab-label">/ 5</span>
             </div>
             <div className="text-[11px] font-mono text-lab-label mt-0.5">
-              {validHistory.length} total recorded runs
+              {rankedHistory.length} ranked &bull; {unrankedCount} unranked
             </div>
           </div>
         </div>
@@ -465,7 +532,126 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
         })}
       </div>
 
-      {/* 3. FULL LEADERBOARD COMPARISON TABLE ACROSS CATEGORIES & MODES */}
+      {/* 3. PER-DRILL GLOBAL LEADERBOARD PANEL (SEPARATE ARCADE SCORE / SKILL RATING / POSITION) */}
+      <InstrumentPanel variant="surface" className="overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-lab-rule bg-lab-recess/65 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="text-[11px] font-mono uppercase tracking-[0.18em] text-console-cyan flex items-center gap-1.5">
+              <Globe className="w-3.5 h-3.5" />
+              Global Drill Standings (60s Ranked Standard)
+            </div>
+            <h2 className="font-display font-bold text-base uppercase tracking-wide text-lab-peak mt-0.5">
+              {getModeDefinition(selectedDrillBoard).name} Leaderboard
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <select
+              value={selectedDrillBoard}
+              onChange={(e) => setSelectedDrillBoard(e.target.value as ShootingMode)}
+              aria-label="Select drill leaderboard"
+              className="bg-lab-void border border-lab-rule focus:border-console-cyan rounded-sm px-3 py-1.5 text-xs font-mono text-lab-peak outline-none cursor-pointer"
+            >
+              {TRAINING_MODES.map((m) => (
+                <option key={`lb-opt-${m.id}`} value={m.id}>
+                  {m.name} ({getCategoryDefinition(m.category).shortLabel})
+                </option>
+              ))}
+            </select>
+            <Button
+              variant="primary"
+              size="sm"
+              icon={<Play className="w-3 h-3 fill-current" />}
+              onClick={() => onPlayMode(selectedDrillBoard)}
+            >
+              Play Ranked (60s)
+            </Button>
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-5">
+          {loadingBoard ? (
+            <div className="text-xs font-mono text-lab-label py-6 text-center">
+              Fetching global ranked standings...
+            </div>
+          ) : drillEntries.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-lab-rule text-[11px] font-mono uppercase tracking-wider text-lab-label">
+                    <th className="py-2 pr-3">Leaderboard Rank</th>
+                    <th className="py-2 px-3">Operative</th>
+                    <th className="py-2 px-3">Best Arcade Score</th>
+                    <th className="py-2 px-3">Skill Rating &amp; Tier</th>
+                    <th className="py-2 pl-3 text-right">Accuracy</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-lab-rule/70 text-xs font-mono tabular-nums">
+                  {drillEntries.map((entry) => (
+                    <tr
+                      key={`${entry.userId}-${entry.rankPosition}`}
+                      className={entry.isCurrentUser ? 'bg-console-cyan/10' : 'hover:bg-lab-chassis/40'}
+                    >
+                      <td className="py-2.5 pr-3 font-bold text-console-cyan">
+                        #{entry.rankPosition}{' '}
+                        <span className="text-[10px] font-normal text-lab-label">
+                          / {entry.totalPlayers}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-sans font-semibold text-lab-peak">
+                        {entry.playerName}{' '}
+                        {entry.isCurrentUser && (
+                          <BracketChip tone="cyan">YOU</BracketChip>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 font-display font-bold text-lab-peak">
+                        {entry.bestScore.toLocaleString()}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span className="inline-flex items-center gap-2">
+                          <span className="text-console-cyan font-semibold">
+                            {entry.modeRating !== null ? `${Math.round(entry.modeRating)}/100` : '--'}
+                          </span>
+                          <BracketChip tone={tierTone(entry.modeTier)}>{entry.modeTier}</BracketChip>
+                        </span>
+                      </td>
+                      <td className="py-2.5 pl-3 text-right text-signal-ok">
+                        {entry.accuracy.toFixed(1)}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="p-4 rounded-sm console-well flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono">
+              <div className="flex items-center gap-2 text-lab-ink">
+                <Users className="w-4 h-4 text-console-cyan shrink-0" />
+                <span>
+                  {!drillBoardAvailable
+                    ? 'Global leaderboard table ready locally — run Supabase migration 006_ranked_leaderboard.sql to enable cross-player standings.'
+                    : `No ranked 60s Standard scores submitted for ${getModeDefinition(selectedDrillBoard).name} yet. Be first on the board!`}
+                </span>
+              </div>
+              {(() => {
+                const localRow = allRows.find((r) => r.modeId === selectedDrillBoard);
+                if (!localRow || localRow.bestScore === null) return null;
+                return (
+                  <div className="flex items-center gap-2 shrink-0 text-[11px]">
+                    <span className="text-lab-label">Your Local Ranked Best:</span>
+                    <strong className="text-lab-peak">{localRow.bestScore.toLocaleString()}</strong>
+                    <BracketChip tone={tierTone(localRow.tier)}>
+                      {localRow.bestRating}/100 {localRow.tier}
+                    </BracketChip>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+        </div>
+      </InstrumentPanel>
+
+      {/* 4. FULL LEADERBOARD COMPARISON TABLE ACROSS CATEGORIES & MODES */}
       <InstrumentPanel variant="surface" className="overflow-hidden">
         {/* Table Toolbar */}
         <div className="p-4 sm:p-5 border-b border-lab-rule bg-lab-recess/65 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
@@ -561,11 +747,11 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
               <tr className="border-b border-lab-rule bg-[#0A0D12] text-[11px] font-mono uppercase tracking-wider text-lab-label">
                 <th className="py-3 pl-5 pr-3 w-12">#</th>
                 <th className="py-3 px-3">Mode &amp; Category</th>
-                <th className="py-3 px-3">Your Best Score</th>
-                <th className="py-3 px-3">Standing &amp; Tier</th>
+                <th className="py-3 px-3">Arcade Score (PB)</th>
+                <th className="py-3 px-3">Skill Rating &amp; Tier</th>
+                <th className="py-3 px-3">Leaderboard Pos</th>
                 <th className="py-3 px-3">Peak Output</th>
-                <th className="py-3 px-3">Gold / Master Targets</th>
-                <th className="py-3 px-3">Vs Gold / Next Rank</th>
+                <th className="py-3 px-3">Gold / Master</th>
                 <th className="py-3 pl-3 pr-5 text-right">Action</th>
               </tr>
             </thead>
@@ -633,6 +819,35 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                     </td>
 
                     <td className="py-3.5 px-3">
+                      {(() => {
+                        const pos = globalPositions[row.modeId];
+                        if (pos) {
+                          return (
+                            <div>
+                              <span className="font-bold text-console-cyan">
+                                #{pos.rankPosition} / {pos.totalPlayers}
+                              </span>
+                              <span className="block text-[10px] text-lab-label">
+                                #1 {pos.topScore.toLocaleString()} pts
+                              </span>
+                            </div>
+                          );
+                        }
+                        if (isRanked) {
+                          return (
+                            <div>
+                              <span className="text-lab-ink">Ranked Local</span>
+                              <span className="block text-[10px] text-lab-label">
+                                {row.gapToNextText}
+                              </span>
+                            </div>
+                          );
+                        }
+                        return <span className="text-lab-muted">No Ranked Run</span>;
+                      })()}
+                    </td>
+
+                    <td className="py-3.5 px-3">
                       {isRanked ? (
                         <div>
                           <span className="text-lab-peak font-semibold">{row.observedMetricText}</span>
@@ -654,28 +869,20 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-3">
-                      {isRanked ? (
-                        <div className="space-y-0.5">
-                          {row.vsGoldPct !== null && (
-                            <span
-                              className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
-                                row.vsGoldPct >= 0 ? 'text-emerald-400' : 'text-amber-300'
-                              }`}
-                            >
-                              <TrendingUp className="w-3 h-3" />
-                              {row.vsGoldPct >= 0 ? `+${row.vsGoldPct}%` : `${row.vsGoldPct}%`} vs Gold
-                            </span>
-                          )}
-                          <div className="text-[10px] text-lab-label">{row.gapToNextText}</div>
-                        </div>
-                      ) : (
-                        <span className="text-[11px] text-lab-muted">{row.gapToNextText}</span>
-                      )}
-                    </td>
-
                     <td className="py-3.5 pl-3 pr-5 text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDrillBoard(row.modeId)}
+                          className={`px-2 py-1 rounded-sm border text-[10px] uppercase cursor-pointer ${
+                            selectedDrillBoard === row.modeId
+                              ? 'bg-console-cyan/15 border-console-cyan text-console-cyan'
+                              : 'bg-lab-void hover:bg-lab-chassis border-lab-rule text-lab-label hover:text-lab-peak'
+                          }`}
+                          title="View player standings for this drill"
+                        >
+                          Board
+                        </button>
                         {row.bestSession && (
                           <button
                             type="button"

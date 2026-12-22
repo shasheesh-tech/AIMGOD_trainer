@@ -71,6 +71,9 @@ interface DbTrainingSessionRow {
   metrics_version?: string | null;
   scoring_version?: number | null;
   interrupted?: boolean | null;
+  is_ranked_eligible?: boolean | null;
+  target_color?: string | null;
+  crosshair_color?: string | null;
   summary_metrics?: ComputedMetricsSummary | Record<string, unknown> | null;
   config_snapshot?: CapturedTelemetrySummaryMeta | Record<string, unknown> | null;
   session_metrics: DbSessionMetricsRow | DbSessionMetricsRow[] | null;
@@ -182,6 +185,21 @@ function mapDbRowToSessionResult(row: DbTrainingSessionRow): SessionResult {
   const interrupted = Boolean(
     row.interrupted ?? (typeof extra.interrupted === 'boolean' ? extra.interrupted : false)
   );
+  const isRankedEligible =
+    typeof row.is_ranked_eligible === 'boolean'
+      ? row.is_ranked_eligible
+      : typeof extra.isRankedEligible === 'boolean'
+        ? extra.isRankedEligible
+        : undefined;
+  const rankedReasons = Array.isArray(extra.rankedReasons)
+    ? (extra.rankedReasons as string[])
+    : undefined;
+  const resolvedTargetColor =
+    row.target_color ??
+    (typeof extra.targetColor === 'string' ? extra.targetColor : undefined);
+  const resolvedCrosshairColor =
+    row.crosshair_color ??
+    (typeof extra.crosshairColor === 'string' ? extra.crosshairColor : undefined);
   const telemetryMeta =
     row.config_snapshot && typeof row.config_snapshot === 'object' && Object.keys(row.config_snapshot).length > 0
       ? (row.config_snapshot as CapturedTelemetrySummaryMeta)
@@ -201,6 +219,8 @@ function mapDbRowToSessionResult(row: DbTrainingSessionRow): SessionResult {
     difficulty: resolvedDifficulty,
     seed: resolvedSeed,
     isBenchmark: resolvedBenchmark,
+    isRankedEligible,
+    rankedReasons,
     interrupted,
     scoringVersion,
     modeRating: modeRatingRaw,
@@ -213,10 +233,12 @@ function mapDbRowToSessionResult(row: DbTrainingSessionRow): SessionResult {
       mode: row.training_mode as ShootingMode,
       duration: row.session_duration as SessionDuration,
       targetShape: row.target_shape as TargetShape,
+      targetColor: resolvedTargetColor,
       targetSize: row.target_size as TargetSize,
       customSizeMm: row.target_diameter_mm,
       arenaTheme: row.arena_environment as ArenaTheme,
       crosshair: row.crosshair_style as CrosshairStyle,
+      crosshairColor: resolvedCrosshairColor,
       weapon: row.weapon_type as WeaponId,
       difficulty: resolvedDifficulty,
       seed: resolvedSeed,
@@ -292,6 +314,10 @@ export async function submitTrainingSession(
   const extraMetricsPayload: Record<string, unknown> = {
     difficultyPreset: result.difficulty ?? result.config.difficulty ?? 'standard',
     isBenchmark: Boolean(result.isBenchmark ?? result.config.isBenchmark),
+    ...(result.isRankedEligible !== undefined ? { isRankedEligible: result.isRankedEligible } : {}),
+    ...(result.rankedReasons ? { rankedReasons: result.rankedReasons } : {}),
+    ...(result.config.targetColor ? { targetColor: result.config.targetColor } : {}),
+    ...(result.config.crosshairColor ? { crosshairColor: result.config.crosshairColor } : {}),
     ...(result.seed !== undefined ? { seedUsed: result.seed } : {}),
     ...(result.telemetrySummary ?? {}),
     ...(result.interrupted ? { interrupted: true } : {}),
@@ -633,10 +659,12 @@ export async function fetchUserSettings(
   }
 
   const row = data as DbUserSettingsRow;
+  const normalizedMode =
+    row.preferred_mode === 'static_practice' ? 'gridshot' : (row.preferred_mode as ShootingMode);
   return {
     ok: true,
     data: {
-      mode: row.preferred_mode as ShootingMode,
+      mode: normalizedMode,
       weapon: row.preferred_weapon as WeaponId,
       arenaTheme: row.preferred_environment as ArenaTheme,
       crosshair: row.preferred_crosshair as CrosshairStyle,
@@ -679,4 +707,100 @@ export async function saveUserSettings(
   }
 
   return { ok: true, data: null };
+}
+
+export interface GlobalDrillLeaderboardEntry {
+  rankPosition: number;
+  totalPlayers: number;
+  userId: string;
+  playerName: string;
+  bestScore: number;
+  modeRating: number | null;
+  modeTier: string;
+  accuracy: number;
+  completedAt: string;
+  isCurrentUser: boolean;
+}
+
+export interface GlobalPlayerModePosition {
+  trainingMode: ShootingMode;
+  rankPosition: number;
+  totalPlayers: number;
+  yourBestScore: number;
+  topScore: number;
+}
+
+/**
+ * Fetch global ranked leaderboard for a specific drill (best ranked-eligible run per player).
+ */
+export async function fetchDrillLeaderboard(
+  mode: ShootingMode,
+  limit = 50
+): Promise<RepositoryActionResult<{ entries: GlobalDrillLeaderboardEntry[]; available: boolean }>> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: true, data: { entries: [], available: false } };
+  }
+
+  const { data, error } = await supabase.rpc('get_drill_leaderboard', {
+    p_mode: mode,
+    p_limit: limit,
+  });
+
+  if (error) {
+    if (/get_drill_leaderboard|does not exist|schema cache/i.test(error.message)) {
+      return { ok: true, data: { entries: [], available: false } };
+    }
+    return { ok: false, error: error.message };
+  }
+
+  const entries: GlobalDrillLeaderboardEntry[] = Array.isArray(data)
+    ? data.map((row: Record<string, unknown>) => ({
+        rankPosition: Number(row.rank_position ?? 0),
+        totalPlayers: Number(row.total_players ?? 0),
+        userId: String(row.user_id ?? ''),
+        playerName: String(row.player_name ?? 'Operative'),
+        bestScore: Number(row.best_score ?? 0),
+        modeRating: row.mode_rating !== null && row.mode_rating !== undefined ? Number(row.mode_rating) : null,
+        modeTier: String(row.mode_tier ?? 'Unranked'),
+        accuracy: Number(row.accuracy ?? 0),
+        completedAt: String(row.completed_at ?? ''),
+        isCurrentUser: Boolean(row.is_current_user),
+      }))
+    : [];
+
+  return { ok: true, data: { entries, available: true } };
+}
+
+/**
+ * Fetch the signed-in user's global rank position across every ranked drill.
+ */
+export async function fetchPlayerModePositions(): Promise<
+  RepositoryActionResult<{ positions: Partial<Record<ShootingMode, GlobalPlayerModePosition>>; available: boolean }>
+> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: true, data: { positions: {}, available: false } };
+  }
+
+  const { data, error } = await supabase.rpc('get_player_mode_positions');
+  if (error) {
+    if (/get_player_mode_positions|does not exist|schema cache/i.test(error.message)) {
+      return { ok: true, data: { positions: {}, available: false } };
+    }
+    return { ok: false, error: error.message };
+  }
+
+  const positions: Partial<Record<ShootingMode, GlobalPlayerModePosition>> = {};
+  if (Array.isArray(data)) {
+    for (const row of data as Record<string, unknown>[]) {
+      const m = row.training_mode as ShootingMode;
+      positions[m] = {
+        trainingMode: m,
+        rankPosition: Number(row.rank_position ?? 0),
+        totalPlayers: Number(row.total_players ?? 0),
+        yourBestScore: Number(row.your_best_score ?? 0),
+        topScore: Number(row.top_score ?? 0),
+      };
+    }
+  }
+  return { ok: true, data: { positions, available: true } };
 }

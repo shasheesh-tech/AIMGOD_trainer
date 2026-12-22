@@ -90,6 +90,20 @@ export type CrosshairStyle =
 export type CrosshairSize = 'small' | 'medium' | 'large' | 'custom';
 
 export const DEFAULT_CROSSHAIR: CrosshairStyle = 'plus';
+export const DEFAULT_CROSSHAIR_COLOR = '#00f0ff';
+export const DEFAULT_TARGET_COLOR = '#00f0ff';
+export const RANKED_STANDARD_DURATION: SessionDuration = 60;
+export const RANKED_STANDARD_DIAMETER_MM = 120;
+
+export const VISUAL_COLOR_PRESETS: { id: string; label: string; hex: string }[] = [
+  { id: 'cyan', label: 'Optic Cyan', hex: '#00f0ff' },
+  { id: 'emerald', label: 'Laser Green', hex: '#00f59b' },
+  { id: 'amber', label: 'Solar Amber', hex: '#ffaa00' },
+  { id: 'coral', label: 'Tactical Coral', hex: '#ff5e7e' },
+  { id: 'violet', label: 'Neon Violet', hex: '#b86bff' },
+  { id: 'white', label: 'Pure White', hex: '#ffffff' },
+  { id: 'black', label: 'Stealth Black', hex: '#0b0d13' },
+];
 
 export const CROSSHAIR_SIZE_PRESETS: Record<Exclude<CrosshairSize, 'custom'>, number> = {
   small: 20,
@@ -100,6 +114,9 @@ export const CROSSHAIR_SIZE_PRESETS: Record<Exclude<CrosshairSize, 'custom'>, nu
 export const CROSSHAIR_SIZE_MIN_PX = 12;
 export const CROSSHAIR_SIZE_MAX_PX = 64;
 export const DEFAULT_CROSSHAIR_SIZE_PX = 32;
+export const DEFAULT_FPS_SENSITIVITY = 0.45;
+export const FPS_SENSITIVITY_MIN = 0.1;
+export const FPS_SENSITIVITY_MAX = 2.0;
 
 /**
  * Scale conversion: 1 virtual mm = 0.003 Three.js units.
@@ -127,6 +144,8 @@ export interface SessionConfig {
   duration: SessionDuration;
   targetShape: TargetShape;
   customTargetUrl?: string;
+  /** Visual target hex color override (does not alter hitbox or ranked eligibility) */
+  targetColor?: string;
   targetSize: TargetSize;
   /** Only used when targetSize === 'custom'. Virtual diameter in mm. */
   customSizeMm: number;
@@ -136,11 +155,18 @@ export interface SessionConfig {
   crosshairSize?: CrosshairSize;
   /** Custom crosshair rendered diameter in px (12..64) */
   crosshairSizePx?: number;
+  /** Visual crosshair hex color (does not alter ranked eligibility) */
+  crosshairColor?: string;
+  /** First-person Pointer Lock mouse sensitivity scale (0.10 .. 2.00; input preference only, Ranked-safe) */
+  fpsSensitivity?: number;
   /** Optional custom PNG crosshair image URL */
   customCrosshairUrl?: string;
   weapon: WeaponId;
   /** Scenario Engine difficulty modifier preset (defaults to 'standard') */
   difficulty?: DifficultyPreset;
+  /** Optional mechanical overrides (force session Unranked) */
+  customTargetCount?: number;
+  customSpeedMult?: number;
   /** Optional deterministic RNG seed for reproducible runs */
   seed?: number;
   /** Whether launched inside a ranked Benchmark assessment */
@@ -188,6 +214,10 @@ export interface ModeMetrics {
   overflickRatio?: number;
   trackingDeviation?: number;
   trackingBreaks?: number;
+  /** Reaction: cumulative active seconds when >= 1 valid target was available on screen */
+  activeTargetPresentSec?: number;
+  /** Tracking HP shields: net damage efficiency percentage */
+  damageEfficiencyPct?: number;
 }
 
 export interface PaceBucket5s {
@@ -255,6 +285,9 @@ export interface ComputedMetricsSummary {
   switchTimeMs: number | null;
   firstShotSwitchAccPct: number | null;
   wastedShotsPerSwitch: number | null;
+  meanSwitchDistNdc?: number | null;
+  shortSwitchSharePct?: number | null;
+  longSwitchSharePct?: number | null;
 
   reactionMedianMs: number | null;
   reactionIqrMs: number | null;
@@ -278,7 +311,7 @@ export interface CapturedTelemetrySummaryMeta {
 }
 
 export interface RatingBreakdown {
-  method: 'fitts_rate' | 'tracking_alignment';
+  method: 'fitts_rate' | 'tracking_alignment' | 'track_then_switch';
   observedLabel: string;
   observedValue: number;
   accuracyPct: number;
@@ -338,6 +371,9 @@ export interface SessionResult {
   difficulty?: DifficultyPreset;
   seed?: number;
   isBenchmark?: boolean;
+  /** True when run used strict ranked standard settings (60s, standard preset, 120mm, uninterrupted) */
+  isRankedEligible?: boolean;
+  rankedReasons?: string[];
   interrupted?: boolean;
   /** 1 = legacy spawn-age speed bonus; 2 = active decision-interval speed bonus */
   scoringVersion?: number;

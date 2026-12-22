@@ -26,7 +26,7 @@ const FLOOR_Y = -3.35;
  * textures, architectural gantries/baffles, and CC0 Kenney Space & PolyHaven GLB props.
  * Keeps target corridor (X: [-3.9, 3.9], Y: [-2.15, 1.85], Z >= -0.8) 100% clear.
  */
-export const ArenaEnvironment3D: React.FC<ArenaEnvironment3DProps> = ({
+export const ArenaEnvironment3D: React.FC<ArenaEnvironment3DProps> = React.memo(({
   theme,
   onMiss,
 }) => {
@@ -110,9 +110,9 @@ export const ArenaEnvironment3D: React.FC<ArenaEnvironment3DProps> = ({
         />
       )}
 
-      {/* Invisible miss-capture backdrop behind target corridor so skybox shots still count as misses */}
-      <mesh position={[0, 0.2, -1.85]} onPointerDown={onMiss}>
-        <planeGeometry args={[52, 30]} />
+      {/* Invisible miss-capture backdrop behind deepest target corridor (z = -12.5 incoming / -2.6 long-range micro) */}
+      <mesh position={[0, 0.2, -14.5]} onPointerDown={onMiss}>
+        <planeGeometry args={[64, 36]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 
@@ -130,9 +130,9 @@ export const ArenaEnvironment3D: React.FC<ArenaEnvironment3DProps> = ({
         />
       </mesh>
 
-      {/* Raised Firing Line Deck Platform beneath camera */}
-      <mesh position={[0, FLOOR_Y + 0.08, 5.2]} onPointerDown={onMiss}>
-        <boxGeometry args={[14, 0.16, 4.4]} />
+      {/* Raised Firing Line Deck Platform beneath eye camera (extends behind z=7.5) */}
+      <mesh position={[0, FLOOR_Y + 0.08, 6.0]} onPointerDown={onMiss}>
+        <boxGeometry args={[14, 0.16, 6.2]} />
         <meshStandardMaterial
           map={textures.steelTex}
           roughness={0.48}
@@ -544,4 +544,4 @@ export const ArenaEnvironment3D: React.FC<ArenaEnvironment3DProps> = ({
       )}
     </group>
   );
-};
+});

@@ -136,7 +136,7 @@ const GLBWeaponModel: React.FC<{
   path: string;
   targetLength: number;
   modelRotation: [number, number, number];
-}> = ({ path, targetLength, modelRotation }) => {
+}> = React.memo(({ path, targetLength, modelRotation }) => {
   const gltf = useGLTF(path);
 
   const normalizedScene = useMemo(() => {
@@ -164,7 +164,7 @@ const GLBWeaponModel: React.FC<{
   }, [gltf.scene, targetLength, modelRotation]);
 
   return <primitive object={normalizedScene} />;
-};
+});
 
 /** Multi-part PBR Tactical Pistol (MK-9 Sidearm) — barrel faces -Z */
 export const ModularPistolMesh: React.FC = () => {
@@ -820,7 +820,7 @@ export const ModularWeaponFallback: React.FC<WeaponMeshProps> = ({ weapon }) => 
  * Renders either the approved GLB asset (with Suspense + ErrorBoundary fallback)
  * or the clean modular PBR Three.js weapon model.
  */
-export const WeaponModelContent: React.FC<WeaponMeshProps> = ({ weapon }) => {
+export const WeaponModelContent: React.FC<WeaponMeshProps> = React.memo(({ weapon }) => {
   const fallback = useMemo(() => <ModularWeaponFallback weapon={weapon} />, [weapon]);
 
   if (!weapon.modelPath) {
@@ -838,4 +838,4 @@ export const WeaponModelContent: React.FC<WeaponMeshProps> = ({ weapon }) => {
       </Suspense>
     </WeaponGLBErrorBoundary>
   );
-};
+});

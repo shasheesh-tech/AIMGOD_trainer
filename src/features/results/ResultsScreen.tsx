@@ -29,6 +29,7 @@ import { TabStrip } from '../../components/ui/TabStrip';
 import { ChartFrame } from '../../components/ui/ChartFrame';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { getCategoryDefinition, getModeDefinition } from '../../engine/modes';
+import { isSessionRankedEligible } from '../../engine/ranked';
 import { METRIC_DEFINITIONS } from '../../engine/metrics/definitions';
 import { computeRatingFromSession, RATING_CONFIG_STATUS } from '../../engine/rating/thresholds';
 import {
@@ -200,6 +201,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
   const ratingInfo = computeRatingFromSession(result);
   const breakdown = ratingInfo.breakdown;
   const scoringVersion = result.scoringVersion ?? 1;
+  const isRankedRun = isSessionRankedEligible(result);
 
   const compKey = getComparabilityKey(result);
   const priorComparable = normalizedHistory
@@ -417,6 +419,9 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
               <BracketChip tone="neutral">{categoryDef.label}</BracketChip>
+              <BracketChip tone={isRankedRun ? 'ok' : 'warn'} dot>
+                {isRankedRun ? 'Ranked Eligible' : 'Unranked Run'}
+              </BracketChip>
               {isPersonalBest && (
                 <BracketChip tone="ok" dot>
                   Personal Best (v{scoringVersion})
@@ -429,8 +434,10 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
                   label={`Scoring Engine v${scoringVersion}`}
                   content={
                     scoringVersion === 1
-                      ? 'Legacy v1 scoring used target spawn-age for speed bonus (kept separate from v2).'
-                      : 'v2 scoring measures active decision interval since previous kill or spawn.'
+                      ? 'Legacy v1 scoring used target spawn-age for speed bonus (kept separate from v2+).'
+                      : scoringVersion === 4
+                        ? 'v4 uses true First-Person Pointer Lock camera aiming mechanics (isolated from legacy fixed-camera runs).'
+                        : `v${scoringVersion} measures active decision interval since previous kill or spawn.`
                   }
                 />
               </span>
