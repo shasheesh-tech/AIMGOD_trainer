@@ -33,6 +33,8 @@ import {
 
 interface AuthPlaceholderScreenProps {
   initialView?: AuthViewMode;
+  initialError?: string | null;
+  onClearInitialError?: () => void;
   currentUser?: UserProfile;
   onLoginSuccess: (user: UserProfile) => void;
   onProfileUpdated?: (user: UserProfile) => void;
@@ -44,6 +46,8 @@ const REMEMBER_PREF_KEY = 'aimgod_auth_remember_pref_v1';
 
 export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
   initialView = 'login',
+  initialError = null,
+  onClearInitialError,
   currentUser,
   onLoginSuccess,
   onProfileUpdated,
@@ -75,7 +79,7 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
 
   // Submission & feedback state
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [bannerError, setBannerError] = useState<string | null>(null);
+  const [bannerError, setBannerError] = useState<string | null>(initialError);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [resetSentTo, setResetSentTo] = useState<string | null>(null);
@@ -83,6 +87,12 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
     profile: UserProfile;
     message: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (initialError) {
+      setBannerError(initialError);
+    }
+  }, [initialError]);
 
   useEffect(() => {
     try {
@@ -124,7 +134,10 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
         return copy;
       });
     }
-    if (bannerError) setBannerError(null);
+    if (bannerError) {
+      setBannerError(null);
+      onClearInitialError?.();
+    }
     if (statusNotice) setStatusNotice(null);
   };
 
@@ -756,59 +769,45 @@ export const AuthPlaceholderScreen: React.FC<AuthPlaceholderScreenProps> = ({
                   </div>
                 )}
 
-                {/* Modern Passwordless Passkey & OAuth Grid */}
+                {/* Modern Passwordless Passkey & Google Sign-In */}
                 {view !== 'forgot_password' && view !== 'pending_confirmation' && view !== 'update_password' && (
                   <div className="space-y-2.5">
                     <button
                       type="button"
+                      onClick={() => handleOAuth('google')}
+                      disabled={isSubmitting}
+                      className="tactile-press w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-md bg-console-base hover:bg-console-raised/60 border border-console-raised hover:border-console-cyan/60 text-xs font-display font-bold uppercase tracking-wider text-console-bright cursor-pointer console-focus disabled:opacity-60 transition-colors"
+                    >
+                      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          fill="#4285F4"
+                          d="M23.52 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3.02h3.88c2.27-2.09 3.57-5.17 3.57-8.84z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.02c-1.07.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.28v3.11C3.25 21.3 7.31 24 12 24z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.28 14.27c-.24-.72-.38-1.49-.38-2.27s.14-1.55.38-2.27V6.62H1.28C.47 8.24 0 10.06 0 12s.47 3.76 1.28 5.38l4-3.11z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.25 2.7 1.28 6.62l4 3.11c.95-2.85 3.6-4.98 6.72-4.98z"
+                        />
+                      </svg>
+                      <span>Continue with Google</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={handlePasskey}
                       disabled={isSubmitting}
-                      className="tactile-press w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-console-base hover:bg-console-raised/50 border border-console-cyan/45 hover:border-console-cyan text-xs font-display font-bold uppercase tracking-wider text-console-cyan cursor-pointer console-focus disabled:opacity-60"
+                      className="tactile-press w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-console-base hover:bg-console-raised/50 border border-console-cyan/45 hover:border-console-cyan text-xs font-display font-bold uppercase tracking-wider text-console-cyan cursor-pointer console-focus disabled:opacity-60"
                     >
                       <Fingerprint className="w-4 h-4 shrink-0" />
                       <span>Continue with Passkey</span>
                     </button>
-
-                    <div className="grid grid-cols-3 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleOAuth('google')}
-                        disabled={isSubmitting}
-                        className="tactile-press inline-flex items-center justify-center gap-2 px-3 py-2 rounded-md bg-console-base hover:bg-console-raised/60 border border-console-raised hover:border-console-cyan/50 text-xs font-mono text-console-text hover:text-console-bright cursor-pointer console-focus disabled:opacity-60"
-                      >
-                        <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                          <path
-                            fill="#EA4335"
-                            d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
-                          />
-                        </svg>
-                        <span>Google</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleOAuth('discord')}
-                        disabled={isSubmitting}
-                        className="tactile-press inline-flex items-center justify-center gap-2 px-3 py-2 rounded-md bg-console-base hover:bg-console-raised/60 border border-console-raised hover:border-console-cyan/50 text-xs font-mono text-console-text hover:text-console-bright cursor-pointer console-focus disabled:opacity-60"
-                      >
-                        <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="#8AEBFF" aria-hidden="true">
-                          <path d="M20.3 4.4A19.7 19.7 0 0 0 15.4 3l-.7 1.4a18.2 18.2 0 0 0-5.4 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9-.2 13.5.2 18a19.9 19.9 0 0 0 6 3l1.3-2.1a12.8 12.8 0 0 1-2-.9l.5-.4a14 14 0 0 0 12 0l.5.4a12.8 12.8 0 0 1-2 .9L17.8 21a19.9 19.9 0 0 0 6-3c.5-5.2-.8-9.7-3.5-13.6zM8.5 15.3c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2zm7 0c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2z" />
-                        </svg>
-                        <span>Discord</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleOAuth('github')}
-                        disabled={isSubmitting}
-                        className="tactile-press inline-flex items-center justify-center gap-2 px-3 py-2 rounded-md bg-console-base hover:bg-console-raised/60 border border-console-raised hover:border-console-cyan/50 text-xs font-mono text-console-text hover:text-console-bright cursor-pointer console-focus disabled:opacity-60"
-                      >
-                        <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                          <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.11.78-.25.78-.55 0-.27-.01-1.17-.02-2.12-3.2.69-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.67.79.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z" />
-                        </svg>
-                        <span>GitHub</span>
-                      </button>
-                    </div>
 
                     {/* Divider */}
                     <div className="flex items-center gap-2.5 pt-1">

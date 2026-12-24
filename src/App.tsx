@@ -31,11 +31,9 @@ import { LeaderboardScreen } from './features/leaderboard/LeaderboardScreen';
 import { AuthPlaceholderScreen } from './features/auth/AuthPlaceholderScreen';
 import { DEFAULT_WEAPON_ID } from './engine/weapons';
 import { getModeDefinition } from './engine/modes';
-import { computeSkillProfile } from './engine/rating/skillProfile';
-import { computeRatingFromSession } from './engine/rating/thresholds';
 import { clampCrosshairSizePx } from './utils/crosshair';
 import type { PlaylistStep, TrainingPlaylist } from './engine/playlists';
-import { authService, AuthViewMode } from './services/authService';
+import { authService, AuthViewMode, hasAuthCallbackInUrl } from './services/authService';
 import {
   createSubmissionUuid,
   deleteTrainingSession,
@@ -156,6 +154,7 @@ export const App: React.FC = () => {
 
   const [introActive, setIntroActive] = useState<boolean>(() => {
     try {
+      if (hasAuthCallbackInUrl()) return false;
       return sessionStorage.getItem(INTRO_SEEN_SESSION_KEY) !== 'true';
     } catch {
       return true;
@@ -163,6 +162,7 @@ export const App: React.FC = () => {
   });
   const [dashboardRevealed, setDashboardRevealed] = useState<boolean>(() => {
     try {
+      if (hasAuthCallbackInUrl()) return true;
       return sessionStorage.getItem(INTRO_SEEN_SESSION_KEY) === 'true';
     } catch {
       return false;
@@ -238,6 +238,7 @@ export const App: React.FC = () => {
 
   const [lastResult, setLastResult] = useState<SessionResult | null>(null);
   const [authInitialView, setAuthInitialView] = useState<AuthViewMode>('login');
+  const [authOAuthError, setAuthOAuthError] = useState<string | null>(null);
   const [isAuthInitializing, setIsAuthInitializing] = useState<boolean>(true);
 
   // Separate Guest local history from authenticated Supabase cloud history
@@ -262,6 +263,7 @@ export const App: React.FC = () => {
 
   const settingsSaveTimerRef = useRef<number | null>(null);
   const activeUserIdRef = useRef<string | null>(null);
+  const wasCloudLoggedInRef = useRef<boolean>(false);
 
   useEffect(() => {
     saveGuestHistory(guestHistory);
@@ -352,12 +354,22 @@ export const App: React.FC = () => {
   useEffect(() => {
     let mounted = true;
 
-    void authService.restoreSession().then(({ profile, isRecovery }) => {
+    void authService.restoreSession().then(({ profile, isRecovery, oauthError }) => {
       if (!mounted) return;
-      if (isRecovery) {
+      if (oauthError) {
+        wasCloudLoggedInRef.current = false;
+        handleIntroComplete();
+        setAuthOAuthError(oauthError);
+        setAuthInitialView('login');
+        setCurrentScreen('auth');
+      } else if (isRecovery) {
+        handleIntroComplete();
         setAuthInitialView('update_password');
         setCurrentScreen('auth');
       } else if (profile) {
+        wasCloudLoggedInRef.current = true;
+        handleIntroComplete();
+        setAuthOAuthError(null);
         setUser(profile);
         setCurrentScreen('dashboard');
         void loadAuthenticatedAccountData(profile);
@@ -380,12 +392,17 @@ export const App: React.FC = () => {
     const unsubscribe = authService.subscribeAuthState((event, profile) => {
       if (!mounted) return;
       if (event === 'PASSWORD_RECOVERY') {
-        if (profile) setUser(profile);
+        handleIntroComplete();
+        if (profile) {
+          wasCloudLoggedInRef.current = true;
+          setUser(profile);
+        }
         setAuthInitialView('update_password');
         setCurrentScreen('auth');
         return;
       }
       if (event === 'SIGNED_OUT') {
+        wasCloudLoggedInRef.current = false;
         setUser(authService.continueAsGuest());
         clearAuthenticatedAccountData();
         setSessionConfig((prev) => ({
@@ -395,8 +412,15 @@ export const App: React.FC = () => {
         return;
       }
       if ((event === 'SIGNED_IN' || event === 'USER_UPDATED') && profile) {
+        const wasAlreadyLoggedIn = wasCloudLoggedInRef.current;
+        wasCloudLoggedInRef.current = true;
+        setAuthOAuthError(null);
+        handleIntroComplete();
         setUser(profile);
         void loadAuthenticatedAccountData(profile);
+        if (!wasAlreadyLoggedIn) {
+          setCurrentScreen('dashboard');
+        }
       }
     });
 
@@ -404,7 +428,7 @@ export const App: React.FC = () => {
       mounted = false;
       unsubscribe();
     };
-  }, [loadAuthenticatedAccountData, clearAuthenticatedAccountData]);
+  }, [loadAuthenticatedAccountData, clearAuthenticatedAccountData, handleIntroComplete]);
 
   const handleUpdateConfig = (partial: Partial<SessionConfig>) => {
     setSessionConfig((prev) => {
@@ -719,32 +743,7 @@ export const App: React.FC = () => {
       ? Math.max(cloudTotalCount, validRuns.length)
       : validRuns.length;
 
-    if (validRuns.length === 0) {
-      return { rankLabel: 'Unranked', ratingValue: null, sessionCount: 0 };
-    }
-
-    const profile = computeSkillProfile(validRuns);
-    if (profile.hasEnoughDataForOverall && profile.overallRating !== null) {
-      return {
-        rankLabel: `${profile.overallTier} (${profile.overallRating})`,
-        ratingValue: profile.overallRating,
-        sessionCount: totalCount,
-      };
-    }
-
-    let bestRating = 0;
-    let bestTier = 'Calibrating';
-    for (const run of validRuns.slice(0, 20)) {
-      const breakdown = computeRatingFromSession(run);
-      if (breakdown.rating > bestRating) {
-        bestRating = breakdown.rating;
-        bestTier = breakdown.tier;
-      }
-    }
-
     return {
-      rankLabel: bestRating > 0 ? `${bestTier} (${bestRating})` : 'Calibrating',
-      ratingValue: bestRating > 0 ? bestRating : null,
       sessionCount: totalCount,
     };
   }, [activeHistory, cloudTotalCount, isCloudAuthenticated]);
@@ -950,6 +949,8 @@ export const App: React.FC = () => {
           {currentScreen === 'auth' && (
             <AuthPlaceholderScreen
               initialView={authInitialView}
+              initialError={authOAuthError}
+              onClearInitialError={() => setAuthOAuthError(null)}
               currentUser={user}
               onLoginSuccess={handleLoginSuccess}
               onProfileUpdated={(updated) => setUser(updated)}

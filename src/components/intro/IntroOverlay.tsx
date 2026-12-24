@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Play, FastForward, AlertTriangle } from 'lucide-react';
 import { InteractiveAimGodLogo } from '../brand/InteractiveAimGodLogo';
 
-export const INTRO_VIDEO_PATH = '/videos/aimgod-intro.mp4';
+export const INTRO_VIDEO_PATH = '/videos/aimgod-intro.mp4?v=2';
 
 type IntroPhase = 'ready' | 'playing' | 'fading' | 'error';
 
@@ -76,7 +76,14 @@ export const IntroOverlay: React.FC<IntroOverlayProps> = ({
       await video.play();
       setPhase('playing');
     } catch {
-      setPhase('error');
+      try {
+        video.muted = true;
+        video.currentTime = 0;
+        await video.play();
+        setPhase('playing');
+      } catch {
+        setPhase('error');
+      }
     } finally {
       setIsStarting(false);
     }

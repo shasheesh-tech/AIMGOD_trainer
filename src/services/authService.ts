@@ -10,7 +10,7 @@ export type AuthViewMode =
   | 'pending_confirmation'
   | 'update_password';
 
-export type OAuthProviderId = 'google' | 'discord' | 'github';
+export type OAuthProviderId = 'google';
 
 export type AuthLifecycleEvent =
   | 'SIGNED_IN'
@@ -57,9 +57,16 @@ export interface PasswordStrengthReport {
   };
 }
 
+export interface RestoreSessionResult {
+  profile: UserProfile | null;
+  isRecovery: boolean;
+  oauthError?: string;
+  hadAuthCallback?: boolean;
+}
+
 export interface AuthAdapter {
   readonly isBackendConnected: boolean;
-  restoreSession(): Promise<{ profile: UserProfile | null; isRecovery: boolean }>;
+  restoreSession(): Promise<RestoreSessionResult>;
   subscribeAuthState(
     onEvent: (event: AuthLifecycleEvent, profile: UserProfile | null) => void
   ): () => void;
@@ -152,9 +159,104 @@ function fallbackCallsign(authUser: User): string {
   const metaName =
     (authUser.user_metadata?.username as string | undefined) ||
     (authUser.user_metadata?.display_name as string | undefined) ||
+    (authUser.user_metadata?.full_name as string | undefined) ||
+    (authUser.user_metadata?.name as string | undefined) ||
     (authUser.email ? authUser.email.split('@')[0] : 'OPERATIVE');
   const cleaned = metaName.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase().slice(0, 20);
   return cleaned.length >= 3 ? cleaned : `OP_${authUser.id.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
+}
+
+export function hasAuthCallbackInUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  const search = new URLSearchParams(window.location.search);
+  const rawHash = window.location.hash.startsWith('#')
+    ? window.location.hash.slice(1)
+    : window.location.hash;
+  const hash = new URLSearchParams(rawHash);
+  return Boolean(
+    search.get('code') ||
+      search.get('error') ||
+      search.get('error_description') ||
+      hash.get('access_token') ||
+      hash.get('error') ||
+      hash.get('error_description') ||
+      hash.get('type') === 'recovery'
+  );
+}
+
+interface ParsedUrlAuthCallback {
+  code: string | null;
+  isRecovery: boolean;
+  hasCallback: boolean;
+  oauthError: string | null;
+}
+
+function readAuthCallbackParams(): ParsedUrlAuthCallback {
+  if (typeof window === 'undefined') {
+    return { code: null, isRecovery: false, hasCallback: false, oauthError: null };
+  }
+  const search = new URLSearchParams(window.location.search);
+  const rawHash = window.location.hash.startsWith('#')
+    ? window.location.hash.slice(1)
+    : window.location.hash;
+  const hash = new URLSearchParams(rawHash);
+
+  const code = search.get('code');
+  const accessToken = hash.get('access_token');
+  const isRecovery = hash.get('type') === 'recovery' || search.get('type') === 'recovery';
+  const rawError = search.get('error') || hash.get('error');
+  const rawDesc = search.get('error_description') || hash.get('error_description');
+  const rawErrorCode = search.get('error_code') || hash.get('error_code');
+
+  const hasCallback = Boolean(code || accessToken || isRecovery || rawError || rawDesc);
+  if (!rawError && !rawDesc) {
+    return { code, isRecovery, hasCallback, oauthError: null };
+  }
+
+  const combined = `${rawError ?? ''} ${rawErrorCode ?? ''} ${rawDesc ?? ''}`.toLowerCase();
+  let oauthError = rawDesc || rawError || 'Google sign-in failed.';
+  if (combined.includes('access_denied')) {
+    oauthError = 'Google sign-in was cancelled. Select a Google account to continue.';
+  } else if (combined.includes('provider is not enabled') || combined.includes('unsupported provider')) {
+    oauthError =
+      'Google OAuth is not enabled in Supabase Authentication -> Providers -> Google yet.';
+  } else if (combined.includes('redirect_uri') || combined.includes('redirect')) {
+    oauthError =
+      'OAuth redirect mismatch. Verify Redirect URLs in Supabase and Authorized redirect URIs in Google Cloud Console.';
+  } else if (combined.includes('database error saving new user')) {
+    oauthError =
+      'Google authenticated, but database profile provisioning failed. Run migration 010_google_oauth_profile_trigger.sql in Supabase SQL Editor.';
+  }
+
+  return { code, isRecovery, hasCallback, oauthError };
+}
+
+function cleanAuthCallbackFromUrl(): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  let dirty = false;
+  for (const key of ['code', 'sb_flow_id', 'state', 'error', 'error_code', 'error_description']) {
+    if (url.searchParams.has(key)) {
+      url.searchParams.delete(key);
+      dirty = true;
+    }
+  }
+  const rawHash = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash;
+  if (rawHash) {
+    const hp = new URLSearchParams(rawHash);
+    if (
+      hp.has('access_token') ||
+      hp.has('refresh_token') ||
+      hp.has('error') ||
+      hp.has('error_description')
+    ) {
+      url.hash = '';
+      dirty = true;
+    }
+  }
+  if (dirty) {
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }
 }
 
 async function resolveProfileFromSupabase(authUser: User): Promise<UserProfile> {
@@ -202,7 +304,10 @@ function mapSupabaseAuthError(msg: string): string {
     return 'Too many requests sent recently. Wait a brief moment before retrying.';
   }
   if (lower.includes('unsupported provider') || lower.includes('provider is not enabled')) {
-    return 'This OAuth provider is not enabled in your Supabase Authentication Providers yet.';
+    return 'Google sign-in is not enabled in your Supabase Authentication Providers yet.';
+  }
+  if (lower.includes('code verifier') || lower.includes('pkce')) {
+    return 'OAuth security verification expired or mismatched across origins. Try signing in with Google again.';
   }
   return msg;
 }
@@ -214,19 +319,66 @@ function mapSupabaseAuthError(msg: string): string {
 class SupabaseAuthAdapter implements AuthAdapter {
   readonly isBackendConnected = true;
 
-  async restoreSession(): Promise<{ profile: UserProfile | null; isRecovery: boolean }> {
+  async restoreSession(): Promise<RestoreSessionResult> {
     if (!supabase) return { profile: null, isRecovery: false };
 
-    const isRecoveryHash =
-      typeof window !== 'undefined' && window.location.hash.includes('type=recovery');
-
-    const { data, error } = await supabase.auth.getSession();
-    if (error || !data.session?.user) {
-      return { profile: null, isRecovery: isRecoveryHash };
+    const cb = readAuthCallbackParams();
+    if (cb.oauthError) {
+      cleanAuthCallbackFromUrl();
+      return {
+        profile: null,
+        isRecovery: false,
+        oauthError: cb.oauthError,
+        hadAuthCallback: true,
+      };
     }
 
-    const profile = await resolveProfileFromSupabase(data.session.user);
-    return { profile, isRecovery: isRecoveryHash };
+    // getSession() waits for Supabase's internal _initialize() (including PKCE ?code= exchange)
+    const { data, error } = await supabase.auth.getSession();
+    let session = data.session ?? null;
+
+    // Fallback explicit PKCE exchange if ?code= remained unhandled
+    if (!session && cb.code) {
+      const { data: exchanged, error: exErr } = await supabase.auth.exchangeCodeForSession(cb.code);
+      if (exErr) {
+        cleanAuthCallbackFromUrl();
+        return {
+          profile: null,
+          isRecovery: false,
+          oauthError: mapSupabaseAuthError(exErr.message),
+          hadAuthCallback: true,
+        };
+      }
+      session = exchanged.session ?? null;
+    }
+
+    if (cb.hasCallback && !cb.isRecovery) {
+      cleanAuthCallbackFromUrl();
+    }
+
+    if (error && !session) {
+      return {
+        profile: null,
+        isRecovery: cb.isRecovery,
+        oauthError: mapSupabaseAuthError(error.message),
+        hadAuthCallback: cb.hasCallback,
+      };
+    }
+
+    if (!session?.user) {
+      return {
+        profile: null,
+        isRecovery: cb.isRecovery,
+        hadAuthCallback: cb.hasCallback,
+      };
+    }
+
+    const profile = await resolveProfileFromSupabase(session.user);
+    return {
+      profile,
+      isRecovery: cb.isRecovery,
+      hadAuthCallback: cb.hasCallback,
+    };
   }
 
   subscribeAuthState(
@@ -636,11 +788,15 @@ class SupabaseAuthAdapter implements AuthAdapter {
   ): Promise<AuthActionResult<{ provider: OAuthProviderId }>> {
     if (!supabase) return { ok: false, error: 'Supabase client is not configured.' };
 
-    const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
-    const { error } = await supabase.auth.signInWithOAuth({
+    const redirectTo =
+      typeof window !== 'undefined' ? window.location.origin : undefined;
+    const { data, error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
         redirectTo,
+        queryParams: {
+          prompt: 'select_account',
+        },
       },
     });
 
@@ -651,11 +807,17 @@ class SupabaseAuthAdapter implements AuthAdapter {
       };
     }
 
-    const label = provider.charAt(0).toUpperCase() + provider.slice(1);
+    if (!data?.url) {
+      return {
+        ok: false,
+        error: 'Supabase did not return a Google authorization URL. Verify Google provider settings.',
+      };
+    }
+
     return {
       ok: true,
       data: { provider },
-      message: `Redirecting to ${label} authentication...`,
+      message: 'Redirecting to Google authentication...',
     };
   }
 

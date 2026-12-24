@@ -25,8 +25,8 @@ import { AimGodLogo } from '../brand/AimGodLogo';
 import { OperativeAvatar } from '../brand/OperativeAvatar';
 
 export interface NavbarPlayerSummary {
-  rankLabel: string;
-  ratingValue: number | null;
+  rankLabel?: string;
+  ratingValue?: number | null;
   sessionCount: number;
 }
 
@@ -76,7 +76,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     : user.authMode === 'demo' && user.isLoggedIn
       ? 'Preview'
       : 'Guest';
-  const rankLabel = playerSummary?.rankLabel ?? 'Unranked';
   const sessionCount = playerSummary?.sessionCount ?? 0;
 
   useEffect(() => {
@@ -183,12 +182,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className={isRegistered ? 'text-console-cyan' : 'text-lab-label'}>
                   {accountStatusLabel}
                 </span>
-                {playerSummary?.ratingValue !== null && playerSummary?.ratingValue !== undefined && (
-                  <>
-                    <span className="text-lab-bevel">·</span>
-                    <span className="text-lab-ink">{rankLabel}</span>
-                  </>
-                )}
               </span>
             </div>
 
@@ -254,25 +247,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
                 </div>
 
-                {/* Rank & Activity Readout */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="p-2.5 rounded-sm bg-lab-void/90 border border-lab-rule">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-lab-label flex items-center gap-1">
-                      <Award className="w-3 h-3 text-console-cyan" />
-                      <span>Player Rank</span>
-                    </div>
-                    <div className="mt-1 font-display font-bold text-xs uppercase text-lab-peak truncate">
-                      {rankLabel}
-                    </div>
-                  </div>
-                  <div className="p-2.5 rounded-sm bg-lab-void/90 border border-lab-rule">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-lab-label">
-                      Sessions
-                    </div>
-                    <div className="mt-1 font-display font-bold text-xs text-console-cyan tabular-nums">
-                      {sessionCount} {sessionCount === 1 ? 'Run' : 'Runs'}
-                    </div>
-                  </div>
+                {/* Activity Readout */}
+                <div className="flex items-center justify-between px-3 py-2.5 rounded-sm bg-lab-void/90 border border-lab-rule">
+                  <span className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-lab-label">
+                    <Target className="w-3.5 h-3.5 text-console-cyan" />
+                    <span>Completed Sessions</span>
+                  </span>
+                  <span className="font-display font-bold text-xs text-console-cyan tabular-nums">
+                    {sessionCount} {sessionCount === 1 ? 'Run' : 'Runs'}
+                  </span>
                 </div>
 
                 {/* Mouse / Touchpad Sensitivity Setting (0.0 – 5.0 in 0.1 steps) */}
