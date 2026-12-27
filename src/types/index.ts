@@ -68,6 +68,11 @@ export type TargetSize = 'small' | 'medium' | 'large' | 'custom';
 
 export type WeaponId = 'pistol' | 'assault_rifle' | 'sniper' | 'dmr';
 
+/** Built-in & extensible session audio theme identifiers */
+export type AudioThemeId = 'valorant' | 'cs2' | (string & {});
+
+export const DEFAULT_AUDIO_THEME_ID: AudioThemeId = 'valorant';
+
 export type ArenaTheme =
   | 'graybox_pro'
   | 'cyber_dark'
@@ -89,20 +94,22 @@ export type CrosshairStyle =
 
 export type CrosshairSize = 'small' | 'medium' | 'large' | 'custom';
 
+export const DEFAULT_ARENA_THEME: ArenaTheme = 'graybox_pro';
 export const DEFAULT_CROSSHAIR: CrosshairStyle = 'plus';
-export const DEFAULT_CROSSHAIR_COLOR = '#00f0ff';
-export const DEFAULT_TARGET_COLOR = '#00f0ff';
+export const DEFAULT_CROSSHAIR_COLOR = '#ef4444';
+export const DEFAULT_TARGET_COLOR = '#0b0d13';
 export const RANKED_STANDARD_DURATION: SessionDuration = 60;
 export const RANKED_STANDARD_DIAMETER_MM = 120;
 
 export const VISUAL_COLOR_PRESETS: { id: string; label: string; hex: string }[] = [
+  { id: 'black', label: 'Stealth Black', hex: '#0b0d13' },
+  { id: 'red', label: 'Tactical Red', hex: '#ef4444' },
   { id: 'cyan', label: 'Optic Cyan', hex: '#00f0ff' },
   { id: 'emerald', label: 'Laser Green', hex: '#00f59b' },
   { id: 'amber', label: 'Solar Amber', hex: '#ffaa00' },
   { id: 'coral', label: 'Tactical Coral', hex: '#ff5e7e' },
   { id: 'violet', label: 'Neon Violet', hex: '#b86bff' },
   { id: 'white', label: 'Pure White', hex: '#ffffff' },
-  { id: 'black', label: 'Stealth Black', hex: '#0b0d13' },
 ];
 
 export const CROSSHAIR_SIZE_PRESETS: Record<Exclude<CrosshairSize, 'custom'>, number> = {
@@ -113,7 +120,8 @@ export const CROSSHAIR_SIZE_PRESETS: Record<Exclude<CrosshairSize, 'custom'>, nu
 
 export const CROSSHAIR_SIZE_MIN_PX = 12;
 export const CROSSHAIR_SIZE_MAX_PX = 64;
-export const DEFAULT_CROSSHAIR_SIZE_PX = 32;
+export const DEFAULT_CROSSHAIR_SIZE: CrosshairSize = 'custom';
+export const DEFAULT_CROSSHAIR_SIZE_PX = 16;
 export const DEFAULT_FPS_SENSITIVITY = 0.5;
 export const FPS_SENSITIVITY_MIN = 0;
 export const FPS_SENSITIVITY_MAX = 5;
@@ -164,8 +172,10 @@ export interface SessionConfig {
   crosshairSizePx?: number;
   /** Visual crosshair hex color (does not alter ranked eligibility) */
   crosshairColor?: string;
-  /** First-person Pointer Lock mouse sensitivity scale (0.10 .. 2.00; input preference only, Ranked-safe) */
+  /** First-person Pointer Lock mouse sensitivity scale (0.0 .. 5.0; input preference only, Ranked-safe) */
   fpsSensitivity?: number;
+  /** Session audio pack theme ID ('valorant' | 'cs2' | extensible; Ranked-safe) */
+  audioTheme?: AudioThemeId;
   /** Optional custom PNG crosshair image URL */
   customCrosshairUrl?: string;
   weapon: WeaponId;

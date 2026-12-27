@@ -18,6 +18,7 @@ import {
   ArenaTheme,
   CrosshairStyle,
   DEFAULT_CROSSHAIR_COLOR,
+  DEFAULT_CROSSHAIR_SIZE_PX,
   DEFAULT_FPS_SENSITIVITY,
   DEFAULT_TARGET_COLOR,
   DifficultyPreset,
@@ -33,6 +34,8 @@ import {
 import { CROSSHAIR_OPTIONS, CrosshairPreview } from '../../utils/crosshair';
 import { getModeDefinition } from '../../engine/modes';
 import { getWeaponDefinition } from '../../engine/weapons';
+import { AudioMixSliders } from '../../components/audio/AudioMixSliders';
+import type { AudioVolumeSettings } from '../../audio/types';
 
 export interface ArenaHudLiveBridge {
   updateMetrics: (timeLeftSec: number, snapshot: SimulationHudSnapshot) => void;
@@ -57,6 +60,8 @@ interface ArenaHUDProps {
     arenaTheme?: ArenaTheme;
   };
   onUpdateVisualConfig?: (partial: Partial<SessionConfig>) => void;
+  audioVolumeSettings?: AudioVolumeSettings;
+  onUpdateAudioVolume?: (partial: Partial<AudioVolumeSettings>) => void;
   onRequestPointerLock?: () => void;
   initialTimeLeft: number;
   hudBridgeRef: React.MutableRefObject<ArenaHudLiveBridge | null>;
@@ -80,12 +85,14 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
   isFpsMode = false,
   needsPointerLock = false,
   fpsSensitivity = DEFAULT_FPS_SENSITIVITY,
-  crosshairSizePx = 32,
+  crosshairSizePx = DEFAULT_CROSSHAIR_SIZE_PX,
   customCrosshairUrl,
   isRankedEligible = true,
   rankedReasons = [],
   visualConfig,
   onUpdateVisualConfig,
+  audioVolumeSettings,
+  onUpdateAudioVolume,
   onRequestPointerLock,
   initialTimeLeft,
   hudBridgeRef,
@@ -470,6 +477,20 @@ export const ArenaHUD: React.FC<ArenaHUDProps> = React.memo(({
                     );
                   })}
                 </div>
+              </div>
+            )}
+
+            {audioVolumeSettings && onUpdateAudioVolume && (
+              <div className="p-3 rounded-sm bg-lab-void/90 border border-lab-rule text-left space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider">
+                  <span className="text-console-cyan">Session Audio Mix</span>
+                  <span className="text-lab-label">Live</span>
+                </div>
+                <AudioMixSliders
+                  settings={audioVolumeSettings}
+                  onChange={onUpdateAudioVolume}
+                  compact
+                />
               </div>
             )}
             <div className="space-y-2.5">

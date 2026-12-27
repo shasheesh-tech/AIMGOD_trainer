@@ -5,6 +5,7 @@ import {
   clampFpsSensitivity,
   ComputedMetricsSummary,
   CrosshairStyle,
+  DEFAULT_ARENA_THEME,
   ModeMetrics,
   SessionConfig,
   SessionDuration,
@@ -90,6 +91,8 @@ interface DbUserSettingsRow {
   preferred_custom_size_mm: number;
   preferred_duration: number;
   preferred_fps_sensitivity?: number | null;
+  created_at?: string;
+  updated_at?: string;
 }
 
 function resolveDiameterMm(config: SessionConfig): number {
@@ -636,7 +639,7 @@ export async function deleteTrainingSession(
 }
 
 const BASE_USER_SETTINGS_SELECT =
-  'preferred_mode, preferred_weapon, preferred_environment, preferred_crosshair, preferred_target_shape, preferred_target_size, preferred_custom_size_mm, preferred_duration';
+  'preferred_mode, preferred_weapon, preferred_environment, preferred_crosshair, preferred_target_shape, preferred_target_size, preferred_custom_size_mm, preferred_duration, created_at, updated_at';
 
 /**
  * Load persistent dashboard/arena preferences for the authenticated user.
@@ -675,10 +678,18 @@ export async function fetchUserSettings(
   const row = data as DbUserSettingsRow;
   const normalizedMode =
     row.preferred_mode === 'static_practice' ? 'gridshot' : (row.preferred_mode as ShootingMode);
+  // Untouched Postgres default rows (created_at === updated_at with legacy 'cyber_dark')
+  // resolve to the new default arena ('graybox_pro') without altering any user-saved choice.
+  const isUntouchedDefault =
+    Boolean(row.created_at && row.updated_at && row.created_at === row.updated_at);
+  const resolvedArena: ArenaTheme =
+    isUntouchedDefault && row.preferred_environment === 'cyber_dark'
+      ? DEFAULT_ARENA_THEME
+      : (row.preferred_environment as ArenaTheme);
   const parsed: Partial<SessionConfig> = {
     mode: normalizedMode,
     weapon: row.preferred_weapon as WeaponId,
-    arenaTheme: row.preferred_environment as ArenaTheme,
+    arenaTheme: resolvedArena,
     crosshair: row.preferred_crosshair as CrosshairStyle,
     targetShape: row.preferred_target_shape as TargetShape,
     targetSize: row.preferred_target_size as TargetSize,

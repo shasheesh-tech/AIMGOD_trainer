@@ -9,8 +9,11 @@ import {
   UserProfile,
   TrainingSummary,
   CUSTOM_SIZE_DEFAULT_MM,
+  DEFAULT_ARENA_THEME,
+  DEFAULT_AUDIO_THEME_ID,
   DEFAULT_CROSSHAIR,
   DEFAULT_CROSSHAIR_COLOR,
+  DEFAULT_CROSSHAIR_SIZE,
   DEFAULT_CROSSHAIR_SIZE_PX,
   DEFAULT_FPS_SENSITIVITY,
   DEFAULT_TARGET_COLOR,
@@ -18,6 +21,13 @@ import {
   RANKED_STANDARD_DURATION,
   CrosshairSize,
 } from './types';
+import {
+  audioEngine,
+  loadSavedAudioTheme,
+  loadSavedAudioVolumeSettings,
+  saveAudioTheme,
+} from './audio/audioEngine';
+import type { AudioVolumeSettings } from './audio/types';
 import { Navbar, NavbarPlayerSummary } from './components/layout/Navbar';
 import { Shell } from './components/layout/Shell';
 import { IntroOverlay } from './components/intro/IntroOverlay';
@@ -51,8 +61,21 @@ const INTRO_SEEN_SESSION_KEY = 'aimgod_intro_seen_v1';
 const GUEST_ENTERED_SESSION_KEY = 'aimgod_guest_entered_v1';
 const CROSSHAIR_SIZE_STORAGE_KEY = 'aimgod_crosshair_size_v1';
 const VISUAL_COLORS_STORAGE_KEY = 'aimgod_visual_colors_v1';
+const ARENA_THEME_STORAGE_KEY = 'aimgod_arena_theme_v1';
 const FPS_SENS_STORAGE_KEY = 'aimgod_fps_sens_v1';
 const HISTORY_PAGE_SIZE = 15;
+
+function loadSavedArenaTheme(): ArenaTheme {
+  try {
+    const raw = localStorage.getItem(ARENA_THEME_STORAGE_KEY);
+    if (raw && raw.trim().length > 0) {
+      return raw.trim() as ArenaTheme;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_ARENA_THEME;
+}
 
 function loadSavedFpsSensitivity(userId?: string): number {
   try {
@@ -109,14 +132,14 @@ function loadSavedCrosshairSize(): { crosshairSize: CrosshairSize; crosshairSize
     if (raw) {
       const parsed = JSON.parse(raw) as { crosshairSize?: CrosshairSize; crosshairSizePx?: number };
       return {
-        crosshairSize: parsed.crosshairSize ?? 'medium',
+        crosshairSize: parsed.crosshairSize ?? DEFAULT_CROSSHAIR_SIZE,
         crosshairSizePx: clampCrosshairSizePx(parsed.crosshairSizePx ?? DEFAULT_CROSSHAIR_SIZE_PX),
       };
     }
   } catch {
     // ignore parse errors
   }
-  return { crosshairSize: 'medium', crosshairSizePx: DEFAULT_CROSSHAIR_SIZE_PX };
+  return { crosshairSize: DEFAULT_CROSSHAIR_SIZE, crosshairSizePx: DEFAULT_CROSSHAIR_SIZE_PX };
 }
 
 function loadGuestHistory(): SessionResult[] {
@@ -219,16 +242,25 @@ export const App: React.FC = () => {
       targetColor: savedColors.targetColor,
       targetSize: 'medium',
       customSizeMm: CUSTOM_SIZE_DEFAULT_MM,
-      arenaTheme: 'cyber_dark',
+      arenaTheme: loadSavedArenaTheme(),
       crosshair: DEFAULT_CROSSHAIR,
       crosshairSize: savedCrosshairSize.crosshairSize,
       crosshairSizePx: savedCrosshairSize.crosshairSizePx,
       crosshairColor: savedColors.crosshairColor,
       fpsSensitivity: loadSavedFpsSensitivity(),
+      audioTheme: loadSavedAudioTheme(),
       weapon: DEFAULT_WEAPON_ID,
       difficulty: 'standard',
     };
   });
+
+  const [audioVolumeSettings, setAudioVolumeSettings] = useState<AudioVolumeSettings>(() =>
+    loadSavedAudioVolumeSettings()
+  );
+
+  const handleUpdateAudioVolume = useCallback((partial: Partial<AudioVolumeSettings>) => {
+    setAudioVolumeSettings(audioEngine.updateVolumeSettings(partial));
+  }, []);
 
   const [activePlaylist, setActivePlaylist] = useState<{
     playlist: TrainingPlaylist;
@@ -433,12 +465,31 @@ export const App: React.FC = () => {
   const handleUpdateConfig = (partial: Partial<SessionConfig>) => {
     setSessionConfig((prev) => {
       const next = { ...prev, ...partial };
+      const shouldPlaySelectionSound =
+        (partial.mode !== undefined && partial.mode !== prev.mode) ||
+        (partial.weapon !== undefined && partial.weapon !== prev.weapon) ||
+        (partial.targetColor !== undefined && partial.targetColor !== prev.targetColor) ||
+        (partial.crosshairColor !== undefined && partial.crosshairColor !== prev.crosshairColor) ||
+        (partial.arenaTheme !== undefined && partial.arenaTheme !== prev.arenaTheme);
+      if (shouldPlaySelectionSound) {
+        audioEngine.playUiSelect();
+      }
+      if (partial.audioTheme !== undefined) {
+        saveAudioTheme(partial.audioTheme ?? DEFAULT_AUDIO_THEME_ID);
+      }
+      if (partial.arenaTheme !== undefined) {
+        try {
+          localStorage.setItem(ARENA_THEME_STORAGE_KEY, next.arenaTheme);
+        } catch {
+          // ignore storage errors
+        }
+      }
       if (partial.crosshairSize !== undefined || partial.crosshairSizePx !== undefined) {
         try {
           localStorage.setItem(
             CROSSHAIR_SIZE_STORAGE_KEY,
             JSON.stringify({
-              crosshairSize: next.crosshairSize ?? 'medium',
+              crosshairSize: next.crosshairSize ?? DEFAULT_CROSSHAIR_SIZE,
               crosshairSizePx: next.crosshairSizePx ?? DEFAULT_CROSSHAIR_SIZE_PX,
             })
           );
@@ -793,6 +844,8 @@ export const App: React.FC = () => {
           onUpdateSensitivity={(val) =>
             handleUpdateConfig({ fpsSensitivity: clampFpsSensitivity(val) })
           }
+          audioVolumeSettings={audioVolumeSettings}
+          onUpdateAudioVolume={handleUpdateAudioVolume}
         />
 
         <Shell screen={currentScreen} backgroundActive={dashboardRevealed}>
@@ -820,6 +873,10 @@ export const App: React.FC = () => {
                     }
                   : null
               }
+              audioVolumeSettings={audioVolumeSettings}
+              onSelectAudioTheme={(audioTheme) => handleUpdateConfig({ audioTheme })}
+              onUpdateAudioVolume={handleUpdateAudioVolume}
+              onUpdateConfig={handleUpdateConfig}
               onStartSession={handleStartSession}
               onBackToDashboard={handleReturnDashboard}
             />
@@ -829,6 +886,8 @@ export const App: React.FC = () => {
             <ArenaScreen
               key={arenaSessionKey}
               config={sessionConfig}
+              audioVolumeSettings={audioVolumeSettings}
+              onUpdateAudioVolume={handleUpdateAudioVolume}
               onUpdateVisualConfig={handleUpdateConfig}
               onFinishSession={handleFinishSession}
               onExit={() => setCurrentScreen('arena_ready')}

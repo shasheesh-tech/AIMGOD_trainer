@@ -81,7 +81,13 @@ export const Shell: React.FC<ShellProps> = ({
       )}
 
       {/* Main Content Area aligned with unified PageFrame / Navbar gutters */}
-      <main className="relative z-10 flex-1 w-full max-w-[1440px] min-[1800px]:max-w-[1640px] min-[2300px]:max-w-[1780px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+      <main
+        className={`relative z-10 flex-1 w-full mx-auto px-4 sm:px-6 ${
+          screen === 'arena_ready'
+            ? 'max-w-[1720px] min-[1800px]:max-w-[1840px] lg:px-8 py-3 sm:py-4'
+            : 'max-w-[1440px] min-[1800px]:max-w-[1640px] min-[2300px]:max-w-[1780px] lg:px-8 py-5 sm:py-6'
+        }`}
+      >
         {children}
       </main>
 

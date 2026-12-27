@@ -1,11 +1,15 @@
 import React, { useEffect, useRef } from 'react';
+import type { TrainingCategory } from '../../types';
 
 interface ArenaTarget {
   x: number;
   y: number;
   z: number;
+  baseX: number;
+  baseY: number;
   baseR: number;
   phase: number;
+  vx: number;
   scale: number;
   respawnDelay: number;
   alive: boolean;
@@ -30,20 +34,39 @@ interface HitShard {
 
 interface TargetSwitchingPreviewCanvasProps {
   className?: string;
+  /** Optional category hint to subtly reflect drill movement style while preserving the 3D arena look */
+  category?: TrainingCategory;
+  /** Optional bottom caption text (defaults to the login screen caption) */
+  caption?: string;
+  /** Optional callback fired whenever the user clicks & eliminates a target */
+  onUserHit?: () => void;
 }
 
 /**
- * Interactive 3D Target-Switching Elimination Arena preview (from user's target-shooting line design):
+ * Interactive 3D Target-Switching Elimination Arena preview:
  * - 3D perspective floor grid tilted smoothly toward cursor
- * - 6 depth-sorted 3D cyan target orbs
+ * - Depth-sorted 3D cyan target orbs
  * - Click targets to eliminate or watch auto-flick chain eliminations
- * - Glowing cyan slash-chain trails connecting consecutive kills + hit shards
+ * - Glowing cyan slash-chain trails connecting consecutive hits + hit shards
  */
 export const TargetSwitchingPreviewCanvas: React.FC<TargetSwitchingPreviewCanvasProps> = ({
   className = '',
+  category = 'switching',
+  caption = 'CLICK TARGETS TO ELIMINATE \u2022 AUTO-FLICK ACTIVE',
+  onUserHit,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const categoryRef = useRef<TrainingCategory>(category);
+  const onUserHitRef = useRef(onUserHit);
+
+  useEffect(() => {
+    categoryRef.current = category;
+  }, [category]);
+
+  useEffect(() => {
+    onUserHitRef.current = onUserHit;
+  }, [onUserHit]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -53,19 +76,26 @@ export const TargetSwitchingPreviewCanvas: React.FC<TargetSwitchingPreviewCanvas
     if (!ctx) return;
 
     let cw = Math.max(240, container.clientWidth);
-    let ch = Math.max(160, container.clientHeight);
+    let ch = Math.max(150, container.clientHeight);
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    const createTarget = (immediate: boolean): ArenaTarget => ({
-      x: (Math.random() - 0.5) * 2.2,
-      y: (Math.random() - 0.5) * 1.15,
-      z: 0.4 + Math.random() * 1.4,
-      baseR: 13 + Math.random() * 5,
-      phase: Math.random() * Math.PI * 2,
-      scale: immediate ? 1 : 0.05,
-      respawnDelay: 0,
-      alive: true,
-    });
+    const createTarget = (immediate: boolean): ArenaTarget => {
+      const x = (Math.random() - 0.5) * 2.05;
+      const y = (Math.random() - 0.5) * 1.05;
+      return {
+        x,
+        y,
+        baseX: x,
+        baseY: y,
+        z: 0.42 + Math.random() * 1.38,
+        baseR: 13 + Math.random() * 4.5,
+        phase: Math.random() * Math.PI * 2,
+        vx: (Math.random() < 0.5 ? -1 : 1) * (0.004 + Math.random() * 0.004),
+        scale: immediate ? 1 : 0.05,
+        respawnDelay: 0,
+        alive: true,
+      };
+    };
 
     const targets: ArenaTarget[] = Array.from({ length: 6 }, () => createTarget(true));
     const slashLines: SlashLine[] = [];
@@ -89,7 +119,7 @@ export const TargetSwitchingPreviewCanvas: React.FC<TargetSwitchingPreviewCanvas
 
     const updateSize = () => {
       cw = Math.max(200, container.clientWidth);
-      ch = Math.max(140, container.clientHeight);
+      ch = Math.max(136, container.clientHeight);
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.floor(cw * dpr);
       canvas.height = Math.floor(ch * dpr);
@@ -110,10 +140,15 @@ export const TargetSwitchingPreviewCanvas: React.FC<TargetSwitchingPreviewCanvas
       const fov = 260;
       const depth = Math.max(0.45, z2 + 0.8);
       const scale = fov / (depth * 180);
+      // Preserve circular silhouette & prevent edge crowding in narrower side-rail containers
+      const radiusFactor = cw < 420 ? Math.max(0.84, cw / 420) : 1;
+      const spreadX = Math.min(cw * 0.34, cw * 0.36);
+      const spreadY = ch * 0.35;
       return {
-        sx: cw * 0.5 + x1 * (cw * 0.34) * scale,
-        sy: ch * 0.5 + y2 * (ch * 0.36) * scale,
+        sx: cw * 0.5 + x1 * spreadX * scale,
+        sy: ch * 0.49 + y2 * spreadY * scale,
         scale,
+        radiusScale: scale * radiusFactor,
         depth,
       };
     };
@@ -148,7 +183,10 @@ export const TargetSwitchingPreviewCanvas: React.FC<TargetSwitchingPreviewCanvas
       }
 
       targetObj.alive = false;
-      targetObj.respawnDelay = 26 + Math.floor(Math.random() * 20);
+      targetObj.respawnDelay =
+        categoryRef.current === 'reaction'
+          ? 34 + Math.floor(Math.random() * 22)
+          : 26 + Math.floor(Math.random() * 20);
     };
 
     updateSize();
@@ -170,14 +208,18 @@ export const TargetSwitchingPreviewCanvas: React.FC<TargetSwitchingPreviewCanvas
       camYaw += (targetYaw - camYaw) * 0.08;
       camPitch += (targetPitch - camPitch) * 0.08;
 
+      const activeCategory = categoryRef.current;
+
       // Subtle 3D perspective floor grid in cyan
       ctx.strokeStyle = 'rgba(34, 211, 238, 0.14)';
       ctx.lineWidth = 1;
       const horizonY = ch * 0.42 + camPitch * 60;
+      const gridStepTop = cw < 420 ? 22 : 28;
+      const gridStepBot = cw < 420 ? 92 : 120;
       for (let g = -4; g <= 4; g++) {
         ctx.beginPath();
-        ctx.moveTo(cw * 0.5 + g * 28 + camYaw * 40, horizonY);
-        ctx.lineTo(cw * 0.5 + g * 120, ch);
+        ctx.moveTo(cw * 0.5 + g * gridStepTop + camYaw * 38, horizonY);
+        ctx.lineTo(cw * 0.5 + g * gridStepBot, ch);
         ctx.stroke();
       }
       for (let r = 1; r <= 4; r++) {
@@ -188,14 +230,23 @@ export const TargetSwitchingPreviewCanvas: React.FC<TargetSwitchingPreviewCanvas
         ctx.stroke();
       }
 
-      // Auto-flick target elimination cycle
+      // Auto-flick target elimination cycle tuned gently by category
+      const autoCadence =
+        activeCategory === 'tracking'
+          ? 64
+          : activeCategory === 'survival'
+            ? 34
+            : activeCategory === 'reaction'
+              ? 50
+              : 44;
+
       if (!reducedMotion && frameTick >= nextAutoElimTick) {
         const aliveList = targets.filter((item) => item.alive);
         if (aliveList.length > 0) {
           const pick = aliveList[Math.floor(Math.random() * aliveList.length)];
           eliminateTarget(pick);
         }
-        nextAutoElimTick = frameTick + 44;
+        nextAutoElimTick = frameTick + autoCadence;
       }
 
       ctx.save();
@@ -243,12 +294,18 @@ export const TargetSwitchingPreviewCanvas: React.FC<TargetSwitchingPreviewCanvas
         }
         if (tg.scale < 1) tg.scale = Math.min(1, tg.scale + 0.08);
         if (!reducedMotion) {
-          tg.phase += 0.035;
-          tg.y += Math.sin(tg.phase) * 0.0022;
+          if (activeCategory === 'tracking') {
+            tg.phase += 0.032;
+            tg.x = tg.baseX + Math.sin(tg.phase + i) * 0.24;
+            tg.y = tg.baseY + Math.cos(tg.phase * 0.8) * 0.09;
+          } else {
+            tg.phase += 0.035;
+            tg.y += Math.sin(tg.phase) * 0.0022;
+          }
         }
 
         const p = project3D(tg);
-        const r = tg.baseR * p.scale * tg.scale;
+        const r = tg.baseR * p.radiusScale * tg.scale;
 
         const radGrad = ctx.createRadialGradient(p.sx, p.sy, r * 0.1, p.sx, p.sy, r * 1.9);
         radGrad.addColorStop(0, 'rgba(138, 235, 255, 0.55)');
@@ -344,7 +401,7 @@ export const TargetSwitchingPreviewCanvas: React.FC<TargetSwitchingPreviewCanvas
       const cxClick = e.clientX - rect.left;
       const cyClick = e.clientY - rect.top;
       let best: ArenaTarget | null = null;
-      let bestDist = 42;
+      let bestDist = 44;
       for (let i = 0; i < targets.length; i++) {
         if (!targets[i].alive) continue;
         const p = project3D(targets[i]);
@@ -356,6 +413,7 @@ export const TargetSwitchingPreviewCanvas: React.FC<TargetSwitchingPreviewCanvas
       }
       if (best) {
         eliminateTarget(best);
+        onUserHitRef.current?.();
         nextAutoElimTick = frameTick + 45;
       }
     };
@@ -405,9 +463,9 @@ export const TargetSwitchingPreviewCanvas: React.FC<TargetSwitchingPreviewCanvas
   return (
     <div ref={containerRef} className={`relative w-full h-48 cursor-crosshair ${className}`}>
       <canvas ref={canvasRef} className="block w-full h-full" />
-      <div className="absolute bottom-2 inset-x-0 text-center pointer-events-none">
-        <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8AEBFF]/75">
-          CLICK TARGETS TO ELIMINATE &bull; AUTO-FLICK ACTIVE
+      <div className="absolute bottom-2 inset-x-0 text-center pointer-events-none px-2">
+        <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#8AEBFF]/85">
+          {caption}
         </span>
       </div>
     </div>

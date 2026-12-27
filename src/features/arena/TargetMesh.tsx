@@ -230,10 +230,12 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
     group.scale.setScalar(scale);
 
     if (hasHpBar && hpFillRef.current) {
-      const ratio = hpRatiosMapRef?.current.get(id) ?? 1;
+      const rawRatio = hpRatiosMapRef?.current.get(id) ?? 1;
+      const ratio = Math.max(0, Math.min(1, rawRatio));
       const barWidth = Math.max(0.28, radius * 2.1);
-      hpFillRef.current.scale.set(Math.max(0.001, barWidth * ratio), 0.045, 1);
+      hpFillRef.current.scale.set(Math.max(0.001, barWidth * ratio), 0.058, 1);
       hpFillRef.current.position.x = -(barWidth * (1 - ratio)) / 2;
+      hpFillRef.current.visible = ratio > 0.005;
     }
 
     if (stdMatRef.current) {
@@ -386,18 +388,70 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
       {renderMesh()}
 
       {hasHpBar && !isDying && (
-        <group position={[0, radius + 0.14, 0.04]}>
-          <mesh geometry={UNIT_GEOMETRIES.hpBg} scale={[hpBarWidth, 0.055, 1]} raycast={NO_RAYCAST}>
-            <meshBasicMaterial color="#090c12" transparent opacity={0.85} depthWrite={false} />
+        <group position={[0, radius + 0.16, 0.06]}>
+          {/* Transparent depleted track lets the arena show cleanly as HP drops */}
+          <mesh
+            geometry={UNIT_GEOMETRIES.hpBg}
+            position={[0, 0, 0]}
+            scale={[hpBarWidth, 0.062, 1]}
+            renderOrder={10}
+            raycast={NO_RAYCAST}
+          >
+            <meshBasicMaterial color="#050608" transparent opacity={0.22} depthWrite={false} />
           </mesh>
+          {/* Thin crisp perimeter outline (top, bottom, left, right) keeping bar edges legible without hiding transparency */}
+          <mesh
+            geometry={UNIT_GEOMETRIES.hpBg}
+            position={[0, 0.034, 0.002]}
+            scale={[hpBarWidth + 0.014, 0.007, 1]}
+            renderOrder={11}
+            raycast={NO_RAYCAST}
+          >
+            <meshBasicMaterial color="#e2e8f0" transparent opacity={0.55} depthWrite={false} />
+          </mesh>
+          <mesh
+            geometry={UNIT_GEOMETRIES.hpBg}
+            position={[0, -0.034, 0.002]}
+            scale={[hpBarWidth + 0.014, 0.007, 1]}
+            renderOrder={11}
+            raycast={NO_RAYCAST}
+          >
+            <meshBasicMaterial color="#e2e8f0" transparent opacity={0.55} depthWrite={false} />
+          </mesh>
+          <mesh
+            geometry={UNIT_GEOMETRIES.hpBg}
+            position={[-(hpBarWidth + 0.007) / 2, 0, 0.002]}
+            scale={[0.007, 0.068, 1]}
+            renderOrder={11}
+            raycast={NO_RAYCAST}
+          >
+            <meshBasicMaterial color="#e2e8f0" transparent opacity={0.55} depthWrite={false} />
+          </mesh>
+          <mesh
+            geometry={UNIT_GEOMETRIES.hpBg}
+            position={[(hpBarWidth + 0.007) / 2, 0, 0.002]}
+            scale={[0.007, 0.068, 1]}
+            renderOrder={11}
+            raycast={NO_RAYCAST}
+          >
+            <meshBasicMaterial color="#e2e8f0" transparent opacity={0.55} depthWrite={false} />
+          </mesh>
+          {/* Vivid red remaining-health fill rendered strictly on top of transparent track */}
           <mesh
             ref={hpFillRef}
             geometry={UNIT_GEOMETRIES.hpFill}
-            position={[0, 0, 0.005]}
-            scale={[hpBarWidth, 0.045, 1]}
+            position={[0, 0, 0.006]}
+            scale={[hpBarWidth, 0.058, 1]}
+            renderOrder={12}
             raycast={NO_RAYCAST}
           >
-            <meshBasicMaterial color="#00f0ff" toneMapped={false} depthWrite={false} />
+            <meshBasicMaterial
+              color="#ef4444"
+              transparent
+              opacity={0.98}
+              toneMapped={false}
+              depthWrite={false}
+            />
           </mesh>
         </group>
       )}

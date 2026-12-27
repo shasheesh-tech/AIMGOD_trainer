@@ -11,6 +11,8 @@ import {
   Target,
   Trophy,
   UserCog,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   clampFpsSensitivity,
@@ -23,6 +25,8 @@ import {
 } from '../../types';
 import { AimGodLogo } from '../brand/AimGodLogo';
 import { OperativeAvatar } from '../brand/OperativeAvatar';
+import { AudioMixSliders } from '../audio/AudioMixSliders';
+import type { AudioVolumeSettings } from '../../audio/types';
 
 export interface NavbarPlayerSummary {
   rankLabel?: string;
@@ -38,6 +42,8 @@ interface NavbarProps {
   playerSummary?: NavbarPlayerSummary;
   fpsSensitivity?: number;
   onUpdateSensitivity?: (value: number) => void;
+  audioVolumeSettings?: AudioVolumeSettings;
+  onUpdateAudioVolume?: (partial: Partial<AudioVolumeSettings>) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -48,9 +54,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   playerSummary,
   fpsSensitivity,
   onUpdateSensitivity,
+  audioVolumeSettings,
+  onUpdateAudioVolume,
 }) => {
   const [profileOpen, setProfileOpen] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<HTMLDivElement>(null);
 
   const normalizedSensitivity = clampFpsSensitivity(
     fpsSensitivity ?? DEFAULT_FPS_SENSITIVITY
@@ -79,14 +89,20 @@ export const Navbar: React.FC<NavbarProps> = ({
   const sessionCount = playerSummary?.sessionCount ?? 0;
 
   useEffect(() => {
-    if (!profileOpen) return;
+    if (!profileOpen && !audioOpen) return;
     const onPointerDown = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      if (profileOpen && dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setProfileOpen(false);
+      }
+      if (audioOpen && audioRef.current && !audioRef.current.contains(e.target as Node)) {
+        setAudioOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setProfileOpen(false);
+      if (e.key === 'Escape') {
+        setProfileOpen(false);
+        setAudioOpen(false);
+      }
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -94,7 +110,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [profileOpen]);
+  }, [profileOpen, audioOpen]);
 
   const navItems: { screen: Screen; label: string; icon: React.ReactNode }[] = [
     { screen: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
@@ -153,11 +169,69 @@ export const Navbar: React.FC<NavbarProps> = ({
           })}
         </nav>
 
-        {/* Premium User Profile & Auth Action */}
-        <div ref={dropdownRef} className="relative flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setProfileOpen((open) => !open)}
+        {/* Premium User Profile, Audio Mix & Auth Action */}
+        <div className="flex items-center gap-2 shrink-0">
+          {audioVolumeSettings && onUpdateAudioVolume && (
+            <div ref={audioRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileOpen(false);
+                  setAudioOpen((open) => !open);
+                }}
+                aria-expanded={audioOpen}
+                aria-haspopup="dialog"
+                aria-label="Open audio volume controls"
+                title="Audio Mix"
+                className={`p-2 rounded-full border transition-all cursor-pointer console-focus ${
+                  audioOpen
+                    ? 'bg-[#101822] border-console-cyan/70 text-console-cyan shadow-[0_0_16px_rgba(0,240,255,0.18)]'
+                    : 'bg-lab-recess/95 border-lab-rule hover:border-console-cyan/45 text-lab-ink hover:text-console-cyan'
+                }`}
+              >
+                {audioVolumeSettings.uiMuted &&
+                audioVolumeSettings.fireMuted &&
+                audioVolumeSettings.hitMuted ? (
+                  <VolumeX className="w-4 h-4 text-signal-warn" />
+                ) : (
+                  <Volume2 className="w-4 h-4" />
+                )}
+              </button>
+
+              {audioOpen && (
+                <div
+                  role="dialog"
+                  aria-label="Audio Volume Controls"
+                  style={{ backgroundColor: 'rgba(10, 14, 20, 0.97)' }}
+                  className="absolute right-0 top-[calc(100%+10px)] w-72 rounded-md border border-console-cyan/45 shadow-[0_20px_54px_rgba(0,0,0,0.88),0_0_28px_rgba(0,240,255,0.14)] backdrop-blur-xl overflow-hidden animate-fade-in z-50"
+                >
+                  <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-console-cyan/80 to-transparent" />
+                  <div className="p-3.5 space-y-3">
+                    <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider">
+                      <span className="text-console-cyan font-semibold flex items-center gap-1.5">
+                        <Volume2 className="w-3.5 h-3.5" />
+                        Audio Mix
+                      </span>
+                      <span className="text-lab-label">3 Channels</span>
+                    </div>
+                    <AudioMixSliders
+                      settings={audioVolumeSettings}
+                      onChange={onUpdateAudioVolume}
+                      compact
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div ref={dropdownRef} className="relative flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setAudioOpen(false);
+                setProfileOpen((open) => !open);
+              }}
             aria-expanded={profileOpen}
             aria-haspopup="menu"
             aria-label="Open player profile menu"
@@ -390,6 +464,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             </div>
           )}
+          </div>
         </div>
       </div>
 

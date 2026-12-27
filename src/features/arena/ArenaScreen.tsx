@@ -20,9 +20,13 @@ import { getModeDefinition } from '../../engine/modes';
 import { evaluateRankedEligibility, resolveConfiguredDiameterMm } from '../../engine/ranked';
 import type { WeaponShotEvent } from './WeaponEffects';
 import { WebGLErrorBoundary } from '../../components/ui/WebGLErrorBoundary';
+import { audioEngine } from '../../audio/audioEngine';
+import type { AudioVolumeSettings } from '../../audio/types';
 
 interface ArenaScreenProps {
   config: SessionConfig;
+  audioVolumeSettings?: AudioVolumeSettings;
+  onUpdateAudioVolume?: (partial: Partial<AudioVolumeSettings>) => void;
   onUpdateVisualConfig?: (partial: Partial<SessionConfig>) => void;
   onFinishSession: (result: SessionResult) => void;
   onExit: () => void;
@@ -44,6 +48,8 @@ function configToBaseRadius(config: SessionConfig): number {
 
 export const ArenaScreen: React.FC<ArenaScreenProps> = ({
   config,
+  audioVolumeSettings,
+  onUpdateAudioVolume,
   onUpdateVisualConfig,
   onFinishSession,
   onExit,
@@ -88,6 +94,9 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
   const dyingTimeoutsRef = useRef<Set<number>>(new Set());
   const shotEventRef = useRef<WeaponShotEvent | null>(null);
   const shotCounterRef = useRef(0);
+  const prevCountdownRef = useRef<number | null>(null);
+  const audioThemeRef = useRef(config.audioTheme);
+  audioThemeRef.current = config.audioTheme;
 
   isPlayingRef.current = isPlaying;
   isPausedRef.current = isPaused;
@@ -142,6 +151,9 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
     const timeouts = dyingTimeoutsRef.current;
     hasEndedRef.current = false;
     resumeOnNextLockRef.current = false;
+    prevCountdownRef.current = null;
+    audioEngine.resetHitCycle();
+    void audioEngine.preloadTheme(config.audioTheme);
     setIsPaused(false);
     setIsPlaying(false);
     setNeedsPointerLock(false);
@@ -162,6 +174,9 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
       },
       onFeedback: (type) => {
         hudBridgeRef.current?.flashFeedback(type);
+        if (type === 'hit') {
+          audioEngine.playTargetHit(audioThemeRef.current);
+        }
       },
     });
 
@@ -227,6 +242,21 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
     }, 1000);
     return () => window.clearInterval(id);
   }, [restartNonce, isFpsMode, requestFpsPointerLock]);
+
+  // Pre-match 3-2-1 countdown & distinct start cue (never changes timer math)
+  useEffect(() => {
+    const prev = prevCountdownRef.current;
+    if (countdown === 3 || countdown === 2 || countdown === 1) {
+      if (prev !== countdown) {
+        void audioEngine.preloadTheme(config.audioTheme).then(() => {
+          audioEngine.playCountdown(countdown);
+        });
+      }
+    } else if (countdown === null && prev === 1 && !hasEndedRef.current) {
+      audioEngine.playStartCue();
+    }
+    prevCountdownRef.current = countdown;
+  }, [countdown, config.audioTheme]);
 
   // Escape, Pointer Lock exit & Tab-Blur / Visibility Pause Guard (excludes paused time cleanly)
   useEffect(() => {
@@ -400,6 +430,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
         hit: true,
         targetPoint: resolvedPoint,
       };
+      audioEngine.playWeaponFire(config.weapon, config.audioTheme);
       simulationRef.current.handleHit(hitId, undefined, pointerNdc, targetNdc);
       const sim = simulationRef.current;
       const rem = Math.max(0, (config.duration * 1000 - sim.activeTimeMs) / 1000);
@@ -430,6 +461,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
         hit: false,
         targetPoint,
       };
+      audioEngine.playWeaponFire(config.weapon, config.audioTheme);
       simulationRef.current.handleMiss(undefined, pointerNdc, nearestTargetNdc);
       const sim = simulationRef.current;
       const rem = Math.max(0, (config.duration * 1000 - sim.activeTimeMs) / 1000);
@@ -526,6 +558,8 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
         rankedReasons={rankedEligibility.reasons}
         visualConfig={visualConfigProp}
         onUpdateVisualConfig={onUpdateVisualConfig}
+        audioVolumeSettings={audioVolumeSettings}
+        onUpdateAudioVolume={onUpdateAudioVolume}
         onRequestPointerLock={requestFpsPointerLock}
         initialTimeLeft={config.duration}
         hudBridgeRef={hudBridgeRef}

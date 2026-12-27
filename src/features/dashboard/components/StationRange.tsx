@@ -9,6 +9,7 @@ import {
   CUSTOM_SIZE_MAX_MM,
   CUSTOM_SIZE_MIN_MM,
   DEFAULT_CROSSHAIR_COLOR,
+  DEFAULT_CROSSHAIR_SIZE,
   DEFAULT_CROSSHAIR_SIZE_PX,
   DEFAULT_FPS_SENSITIVITY,
   DEFAULT_TARGET_COLOR,
@@ -82,7 +83,7 @@ export const StationRange: React.FC<StationRangeProps> = React.memo(({
   const activeThemeSpec = getArenaThemeSpec(config.arenaTheme);
   const activeShapeSpec = getTargetShapeSpec(config.targetShape);
   const activeCrosshair = CROSSHAIR_OPTIONS.find((o) => o.id === config.crosshair);
-  const activeCrosshairSize: CrosshairSize = config.crosshairSize ?? 'medium';
+  const activeCrosshairSize: CrosshairSize = config.crosshairSize ?? DEFAULT_CROSSHAIR_SIZE;
   const effectiveCrosshairPx = getEffectiveCrosshairSizePx(config);
   const activeTargetColor = config.targetColor ?? DEFAULT_TARGET_COLOR;
   const activeCrosshairColor = config.crosshairColor ?? DEFAULT_CROSSHAIR_COLOR;

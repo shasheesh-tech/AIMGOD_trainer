@@ -6,6 +6,7 @@ import {
   CrosshairSize,
   CrosshairStyle,
   DEFAULT_CROSSHAIR_COLOR,
+  DEFAULT_CROSSHAIR_SIZE,
   DEFAULT_CROSSHAIR_SIZE_PX,
   SessionConfig,
 } from '../types';
@@ -21,7 +22,7 @@ export function getEffectiveCrosshairSizePx(
   config?: Pick<SessionConfig, 'crosshairSize' | 'crosshairSizePx'>
 ): number {
   if (!config) return DEFAULT_CROSSHAIR_SIZE_PX;
-  const preset: CrosshairSize = config.crosshairSize ?? 'medium';
+  const preset: CrosshairSize = config.crosshairSize ?? DEFAULT_CROSSHAIR_SIZE;
   if (preset === 'custom') {
     return clampCrosshairSizePx(config.crosshairSizePx ?? DEFAULT_CROSSHAIR_SIZE_PX);
   }

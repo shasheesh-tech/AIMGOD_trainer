@@ -37,6 +37,7 @@ import { MODE_SKILL_MATRIX, SKILL_AXIS_LABELS, SkillAxisId } from '../../../conf
 import { InteractiveParticleObject } from '../../../components/three/InteractiveParticleObject';
 import { InstrumentPanel } from '../../../components/ui/InstrumentPanel';
 import { BracketChip, SignalTone } from '../../../components/ui/BracketChip';
+import { audioEngine } from '../../../audio/audioEngine';
 import { StationHeader } from './StationHeader';
 
 interface StationDrillProps {
@@ -251,7 +252,12 @@ export const StationDrill: React.FC<StationDrillProps> = ({
                 role="tab"
                 aria-selected={isCatActive}
                 type="button"
-                onClick={() => onSelectCategory(cat.id)}
+                onClick={() => {
+                  if (selectedCategory !== cat.id) {
+                    audioEngine.playUiSelect();
+                  }
+                  onSelectCategory(cat.id);
+                }}
                 className={`group lock-on-card apple-hover ${categoryCardShade(cat.id)} px-3 py-2.5 rounded-sm text-left cursor-pointer flex items-center justify-between gap-2 console-focus ${
                   isCatActive
                     ? 'apple-tab-shiny'
