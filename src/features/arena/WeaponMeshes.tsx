@@ -1,29 +1,29 @@
-import React, { Component, Suspense, useMemo } from 'react';
+import React, { Component, Suspense, useEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import type { WeaponDefinition } from '../../engine/weapons';
 import { WEAPON_LIST } from '../../engine/weapons';
 import { NO_RAYCAST } from './WeaponRig';
 
-let weaponsPreloaded = false;
+const preloadedWeapons = new Set<string>();
 
-/** Preloads all weapon GLB assets cleanly once during idle browser time */
-export function preloadWeaponModels(): void {
-  if (weaponsPreloaded) return;
-  weaponsPreloaded = true;
+/** Preloads weapon GLB assets cleanly once (prioritizing the equipped weapon when specified) */
+export function preloadWeaponModels(onlyWeaponId?: WeaponDefinition['id']): void {
   for (const weapon of WEAPON_LIST) {
-    if (weapon.modelPath) {
-      try {
-        useGLTF.preload(weapon.modelPath);
-      } catch {
-        // Fallback modular weapons remain ready if preload fails
-      }
+    if (onlyWeaponId && weapon.id !== onlyWeaponId) continue;
+    if (preloadedWeapons.has(weapon.id) || !weapon.modelPath) continue;
+    preloadedWeapons.add(weapon.id);
+    try {
+      useGLTF.preload(weapon.modelPath);
+    } catch {
+      // Fallback modular weapons remain ready if preload fails
     }
   }
 }
 
 interface WeaponMeshProps {
   weapon: WeaponDefinition;
+  onReady?: () => void;
 }
 
 const MAT_DARK_STEEL = new THREE.MeshStandardMaterial({
@@ -816,25 +816,45 @@ export const ModularWeaponFallback: React.FC<WeaponMeshProps> = ({ weapon }) => 
   }
 };
 
+const WeaponReadySignal: React.FC<{ onReady?: () => void }> = ({ onReady }) => {
+  useEffect(() => {
+    onReady?.();
+  }, [onReady]);
+  return null;
+};
+
 /**
  * Renders either the approved GLB asset (with Suspense + ErrorBoundary fallback)
  * or the clean modular PBR Three.js weapon model.
  */
-export const WeaponModelContent: React.FC<WeaponMeshProps> = React.memo(({ weapon }) => {
+export const WeaponModelContent: React.FC<WeaponMeshProps> = React.memo(({ weapon, onReady }) => {
   const fallback = useMemo(() => <ModularWeaponFallback weapon={weapon} />, [weapon]);
 
   if (!weapon.modelPath) {
-    return fallback;
+    return (
+      <>
+        {fallback}
+        <WeaponReadySignal onReady={onReady} />
+      </>
+    );
   }
 
   return (
-    <WeaponGLBErrorBoundary fallback={fallback}>
+    <WeaponGLBErrorBoundary
+      fallback={
+        <>
+          {fallback}
+          <WeaponReadySignal onReady={onReady} />
+        </>
+      }
+    >
       <Suspense fallback={fallback}>
         <GLBWeaponModel
           path={weapon.modelPath}
           targetLength={weapon.targetLength}
           modelRotation={weapon.modelRotation}
         />
+        <WeaponReadySignal onReady={onReady} />
       </Suspense>
     </WeaponGLBErrorBoundary>
   );

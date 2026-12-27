@@ -1,19 +1,20 @@
-import React, { useMemo, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import { TargetShape, ArenaTheme, ShootingMode, WeaponId } from '../../types';
-import { TargetMesh } from './TargetMesh';
+import { TargetMesh, warmBadgeTextures } from './TargetMesh';
 import { AimSimulation, EngineTarget, DyingTarget } from '../../engine/simulation';
 import { getScenarioDefinition } from '../../engine/scenarios/registry';
 import { getArenaThemeDefinition } from '../../engine/arenas';
 import { ArenaEnvironment3D } from './ArenaEnvironment3D';
 import { WeaponViewModel } from './WeaponViewModel';
 import type { WeaponShotEvent } from './WeaponEffects';
+import { DyingTargetsLayer } from './DyingTargetsLayer';
 
 interface ArenaSceneProps {
   targets: EngineTarget[];
-  dyingTargets: DyingTarget[];
+  dyingQueueRef: React.MutableRefObject<DyingTarget[]>;
   simulationRef: React.MutableRefObject<AimSimulation | null>;
   isPlayingRef: React.MutableRefObject<boolean>;
   isPausedRef: React.MutableRefObject<boolean>;
@@ -29,6 +30,8 @@ interface ArenaSceneProps {
   theme: ArenaTheme;
   weaponId: WeaponId;
   shotEventRef: React.MutableRefObject<WeaponShotEvent | null>;
+  isCountingDown?: boolean;
+  onSceneReady?: () => void;
   onTargetHit: (
     id: string,
     pointerNdc?: [number, number],
@@ -95,7 +98,7 @@ const TargetFloorShadow: React.FC<{
 
 const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
   targets,
-  dyingTargets,
+  dyingQueueRef,
   simulationRef,
   isPlayingRef,
   isPausedRef,
@@ -110,10 +113,51 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
   theme,
   weaponId,
   shotEventRef,
+  isCountingDown = false,
+  onSceneReady,
   onTargetHit,
   onMissClick,
 }) => {
-  const { camera, pointer, gl } = useThree();
+  const { camera, pointer, gl, scene } = useThree();
+  const envReadyRef = useRef<boolean>(false);
+  const weaponReadyRef = useRef<boolean>(false);
+  const notifiedReadyKeyRef = useRef<string>('');
+  const onSceneReadyRef = useRef(onSceneReady);
+  onSceneReadyRef.current = onSceneReady;
+
+  const tryFinalizeSceneReadiness = useCallback(() => {
+    if (!envReadyRef.current || !weaponReadyRef.current) return;
+    const readyKey = `${theme}:${weaponId}:${resetAimNonce}`;
+    if (notifiedReadyKeyRef.current === readyKey) return;
+    notifiedReadyKeyRef.current = readyKey;
+    warmBadgeTextures();
+    requestAnimationFrame(() => {
+      try {
+        gl.compile(scene, camera);
+      } catch {
+        // fallback if WebGL compile is unsupported in a headless mock
+      }
+      onSceneReadyRef.current?.();
+    });
+  }, [theme, weaponId, resetAimNonce, gl, scene, camera]);
+
+  useEffect(() => {
+    envReadyRef.current = false;
+  }, [theme]);
+
+  useEffect(() => {
+    weaponReadyRef.current = false;
+  }, [weaponId]);
+
+  const handleEnvReady = useCallback(() => {
+    envReadyRef.current = true;
+    tryFinalizeSceneReadiness();
+  }, [tryFinalizeSceneReadiness]);
+
+  const handleWeaponReady = useCallback(() => {
+    weaponReadyRef.current = true;
+    tryFinalizeSceneReadiness();
+  }, [tryFinalizeSceneReadiness]);
   const themeSpec = getArenaThemeDefinition(theme);
   const room = themeSpec.room;
   const meshMapRef = useRef<Map<string, THREE.Mesh>>(new Map());
@@ -531,7 +575,11 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
       <pointLight position={[-4.5, 2.2, 4.5]} intensity={0.48} color={room.accentColor} />
       <pointLight position={[4.5, -1.5, 4.5]} intensity={0.35} color={room.dirLightColor} />
 
-      <ArenaEnvironment3D theme={theme} onMiss={isFpsMode ? NO_MISS : handleMiss} />
+      <ArenaEnvironment3D
+        theme={theme}
+        onMiss={isFpsMode ? NO_MISS : handleMiss}
+        onEnvReady={handleEnvReady}
+      />
 
       {/* Cover Pillars for Bot Peek scenario (opaque ballistic cover occluding retreated bots) */}
       {scenario.hasCoverPillars && (
@@ -558,7 +606,7 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
 
       {targets.map((target) => (
         <TargetFloorShadow
-          key={`sh-${target.id}`}
+          key={`sh-${target.slotIndex ?? target.id}`}
           targetId={target.id}
           initialPos={target.position}
           radius={targetRadius * target.radiusScale}
@@ -581,7 +629,7 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
 
       {targets.map((target) => (
         <TargetMesh
-          key={target.id}
+          key={target.slotIndex ?? target.id}
           id={target.id}
           position={target.position}
           positionsMapRef={positionsMapRef}
@@ -607,26 +655,22 @@ const ArenaSceneInner: React.FC<ArenaSceneProps> = ({
         />
       ))}
 
-      {dyingTargets.map((target) => (
-        <TargetMesh
-          key={target.id}
-          id={target.id}
-          position={target.position}
-          simTimeMsRef={simTimeMsRef}
-          shape={shape}
-          radius={targetRadius * target.radiusScale}
-          customTexture={customTexture}
-          targetColor={targetColor}
-          variant={target.variant}
-          isDying
-          hitTime={target.hitTime}
-        />
-      ))}
+      <DyingTargetsLayer
+        dyingQueueRef={dyingQueueRef}
+        simTimeMsRef={simTimeMsRef}
+        shape={shape}
+        baseEffectiveRadius={targetRadius}
+        customTexture={customTexture}
+        targetColor={targetColor}
+        warmupActive={isCountingDown}
+      />
 
       <WeaponViewModel
         weaponId={weaponId}
         shotEventRef={shotEventRef}
         isFpsMode={isFpsMode}
+        onWeaponReady={handleWeaponReady}
+        warmupActive={isCountingDown}
       />
     </>
   );

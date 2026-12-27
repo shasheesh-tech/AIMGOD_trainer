@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   Activity,
   ArrowLeft,
@@ -38,6 +38,8 @@ import { getCategoryDefinition, getModeDefinition } from '../../engine/modes';
 import { evaluateRankedEligibility, resolveConfiguredDiameterMm } from '../../engine/ranked';
 import { getWeaponDefinition } from '../../engine/weapons';
 import { ARENA_THEMES, getArenaThemeDefinition } from '../../engine/arenas';
+import { preloadWeaponModels } from './WeaponMeshes';
+import { preloadEnvironmentAssets } from './ArenaGLBProps';
 
 interface ArenaReadyScreenProps {
   config: SessionConfig;
@@ -69,6 +71,12 @@ export const ArenaReadyScreen: React.FC<ArenaReadyScreenProps> = ({
   const themeDef = getArenaThemeDefinition(config.arenaTheme);
   const weaponDef = getWeaponDefinition(config.weapon);
   const rankedReport = evaluateRankedEligibility(config, false);
+
+  // Preload active weapon & biome GLB props during Pre-Flight Staging so countdown/play starts stutter-free
+  useEffect(() => {
+    preloadWeaponModels(config.weapon);
+    preloadEnvironmentAssets(config.arenaTheme);
+  }, [config.arenaTheme, config.weapon]);
 
   const diameterMm = resolveConfiguredDiameterMm(config);
   const effectiveMm = Math.round(diameterMm * modeDef.radiusScale);

@@ -11,6 +11,8 @@ interface WeaponViewModelProps {
   weaponId: WeaponId;
   shotEventRef: React.MutableRefObject<WeaponShotEvent | null>;
   isFpsMode?: boolean;
+  onWeaponReady?: () => void;
+  warmupActive?: boolean;
 }
 
 /**
@@ -22,6 +24,8 @@ export const WeaponViewModel: React.FC<WeaponViewModelProps> = ({
   weaponId,
   shotEventRef,
   isFpsMode = false,
+  onWeaponReady,
+  warmupActive = false,
 }) => {
   const weapon = getWeaponDefinition(weaponId);
 
@@ -156,7 +160,7 @@ export const WeaponViewModel: React.FC<WeaponViewModelProps> = ({
           rotation={[0, 0, weapon.hipRotation[2]]}
         >
           <group ref={weaponPivotRef}>
-            <WeaponModelContent weapon={weapon} />
+            <WeaponModelContent weapon={weapon} onReady={onWeaponReady} />
 
             <TacticalArmsRig
               rightHandAnchor={weapon.rightHandAnchor}
@@ -175,6 +179,7 @@ export const WeaponViewModel: React.FC<WeaponViewModelProps> = ({
         muzzleRef={muzzleRef}
         shotEventRef={shotEventRef}
         isFpsMode={isFpsMode}
+        warmupActive={warmupActive}
       />
     </>
   );

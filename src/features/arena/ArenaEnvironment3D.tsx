@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import { ThreeEvent } from '@react-three/fiber';
 import { Stars } from '@react-three/drei';
@@ -10,11 +10,12 @@ import {
   buildHazardStripeTexture,
 } from './ArenaTextures';
 import { ArenaSkyboxDome } from './ArenaSkyboxDome';
-import { EnvGLBProp } from './ArenaGLBProps';
+import { ArenaEnvReadyBarrier, EnvGLBProp } from './ArenaGLBProps';
 
 interface ArenaEnvironment3DProps {
   theme: ArenaTheme;
   onMiss: (e: ThreeEvent<PointerEvent>) => void;
+  onEnvReady?: () => void;
 }
 
 const NO_RAYCAST: THREE.Object3D['raycast'] = () => {};
@@ -29,6 +30,7 @@ const FLOOR_Y = -3.35;
 export const ArenaEnvironment3D: React.FC<ArenaEnvironment3DProps> = React.memo(({
   theme,
   onMiss,
+  onEnvReady,
 }) => {
   const spec = getArenaThemeDefinition(theme);
   const { archetype, room } = spec;
@@ -59,15 +61,6 @@ export const ArenaEnvironment3D: React.FC<ArenaEnvironment3DProps> = React.memo(
     return { concrete, floorTex, steelTex, hazardTex };
   }, [archetype, room]);
 
-  useEffect(() => {
-    return () => {
-      textures.concrete.dispose();
-      textures.floorTex.dispose();
-      textures.steelTex.dispose();
-      textures.hazardTex.dispose();
-    };
-  }, [textures]);
-
   const skyMode: 'daylight' | 'cosmos' | 'synth' =
     archetype === 'outdoor_facility'
       ? 'daylight'
@@ -88,6 +81,9 @@ export const ArenaEnvironment3D: React.FC<ArenaEnvironment3DProps> = React.memo(
 
   return (
     <group name={`arena-env-${archetype}`}>
+      {onEnvReady && (
+        <ArenaEnvReadyBarrier archetype={archetype} onReady={onEnvReady} />
+      )}
       {/* Volumetric Skybox Dome for outdoor, cosmic, synth & windowed vistas */}
       <ArenaSkyboxDome
         mode={skyMode}

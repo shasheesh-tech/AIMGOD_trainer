@@ -17,6 +17,7 @@ interface WeaponEffectsProps {
   muzzleRef: React.RefObject<THREE.Group | null>;
   shotEventRef: React.MutableRefObject<WeaponShotEvent | null>;
   isFpsMode?: boolean;
+  warmupActive?: boolean;
 }
 
 const CENTER_NDC = new THREE.Vector2(0, 0);
@@ -41,10 +42,12 @@ export const WeaponEffects: React.FC<WeaponEffectsProps> = React.memo(({
   muzzleRef,
   shotEventRef,
   isFpsMode = false,
+  warmupActive = false,
 }) => {
   const { camera, pointer } = useThree();
 
   const lastShotIdRef = useRef<number>(0);
+  const warmupFramesRef = useRef<number>(0);
   const flashGroupRef = useRef<THREE.Group>(null);
   const flashLightRef = useRef<THREE.PointLight>(null);
   const flashStartRef = useRef<number>(0);
@@ -111,6 +114,38 @@ export const WeaponEffects: React.FC<WeaponEffectsProps> = React.memo(({
   useFrame(() => {
     const now = performance.now();
     const pendingShot = shotEventRef.current;
+
+    // Compile shader programs silently during countdown at opacity=0 before Shot #1
+    if (warmupActive && !pendingShot && warmupFramesRef.current < 2) {
+      warmupFramesRef.current += 1;
+      if (warmupFramesRef.current === 1) {
+        if (flashGroupRef.current) {
+          flashGroupRef.current.scale.setScalar(0.0001);
+          flashGroupRef.current.visible = true;
+        }
+        flashCoreMat.opacity = 0;
+        flashHaloMat.opacity = 0;
+        const t0 = tracerMeshRefs.current[0];
+        if (t0) {
+          t0.scale.setScalar(0.0001);
+          t0.visible = true;
+        }
+        tracerMaterials[0].opacity = 0;
+        if (impactMeshRef.current && impactMatRef.current) {
+          impactMeshRef.current.scale.setScalar(0.0001);
+          impactMeshRef.current.visible = true;
+          impactMatRef.current.opacity = 0;
+        }
+        return;
+      }
+      if (flashGroupRef.current) flashGroupRef.current.visible = false;
+      const t0 = tracerMeshRefs.current[0];
+      if (t0) t0.visible = false;
+      if (impactMeshRef.current) impactMeshRef.current.visible = false;
+      flashCoreMat.opacity = 0.92;
+      flashHaloMat.opacity = 0.65;
+      return;
+    }
 
     if (pendingShot && pendingShot.id !== lastShotIdRef.current) {
       lastShotIdRef.current = pendingShot.id;

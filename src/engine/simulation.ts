@@ -1020,7 +1020,8 @@ export class AimSimulation {
       for (let i = this.targets.length - 1; i >= 0; i--) {
         const t = this.targets[i];
         if (t.expiresAt !== undefined && nowMs >= t.expiresAt) {
-          this.targets.splice(i, 1);
+          const [expired] = this.targets.splice(i, 1);
+          this.pool.release(expired);
           this.capture.recordTargetEnd(
             t.id,
             nowMs,
@@ -1256,7 +1257,8 @@ export class AimSimulation {
           const dir = Math.sign(homeX - t.position[0]);
           t.position[0] += dir * spd * 1.15 * dt;
           if ((dir >= 0 && t.position[0] >= homeX) || (dir < 0 && t.position[0] <= homeX)) {
-            this.targets.splice(i, 1);
+            const [retreated] = this.targets.splice(i, 1);
+            this.pool.release(retreated);
             this.capture.recordTargetEnd(t.id, nowMs, 'expired');
             this.capture.recordSurvivalEvent({ tMs: nowMs, kind: 'escape' });
             this.telemetry.recordExpiry(nowMs, t.id);
@@ -1275,7 +1277,8 @@ export class AimSimulation {
         t.position[0] += t.velocity[0] * dt;
         t.position[1] += t.velocity[1] * dt;
         if (Math.hypot(t.position[0], t.position[1] + 0.1) <= DANGER_ZONE_RADIUS) {
-          this.targets.splice(i, 1);
+          const [escaped] = this.targets.splice(i, 1);
+          this.pool.release(escaped);
           this.capture.recordTargetEnd(t.id, nowMs, 'escaped');
           this.capture.recordSurvivalEvent({ tMs: nowMs, kind: 'escape' });
           this.telemetry.recordExpiry(nowMs, t.id);
@@ -1294,7 +1297,8 @@ export class AimSimulation {
           t.position[0] = clamp(t.position[0], -ARENA_X_MAX, ARENA_X_MAX);
         }
         if (t.position[1] < -2.45) {
-          this.targets.splice(i, 1);
+          const [fallen] = this.targets.splice(i, 1);
+          this.pool.release(fallen);
           this.capture.recordTargetEnd(t.id, nowMs, 'escaped');
           this.capture.recordSurvivalEvent({ tMs: nowMs, kind: 'escape' });
           this.telemetry.recordExpiry(nowMs, t.id);
@@ -1310,7 +1314,8 @@ export class AimSimulation {
         t.position[1] += t.velocity[1] * dt;
         t.position[2] += t.velocity[2] * dt;
         if (t.position[2] >= 3.2) {
-          this.targets.splice(i, 1);
+          const [passed] = this.targets.splice(i, 1);
+          this.pool.release(passed);
           this.capture.recordTargetEnd(t.id, nowMs, 'escaped');
           this.capture.recordSurvivalEvent({ tMs: nowMs, kind: 'escape' });
           this.telemetry.recordExpiry(nowMs, t.id);
@@ -1432,9 +1437,11 @@ export class AimSimulation {
             hitTime: nowMs,
             radiusScale: target.radiusScale,
           });
+          const tgtPosCopy: [number, number, number] = [...target.position];
           this.targets = this.targets.filter((t) => t.id !== target.id);
+          this.pool.release(target);
           if (this.config.mode === 'track_then_switch') {
-            this.spawnScenarioTarget([target.position]);
+            this.spawnScenarioTarget([tgtPosCopy]);
           } else {
             this.spawnTrackingTarget();
           }
@@ -1520,6 +1527,7 @@ export class AimSimulation {
         variant: 'decoy',
       });
       this.targets.splice(idx, 1);
+      this.pool.release(hitTarget);
       this.callbacks.onFeedback('wrong', nowMs);
       if (this.targets.length === 0) {
         const minS = (this.scenario.respawn.minDelayMs ?? 280) / 1000;
@@ -1665,8 +1673,10 @@ export class AimSimulation {
       this.lastKilledSwitchCell = hitTarget.cellIndex;
     }
 
-    // Remove hit target
+    // Remove hit target cleanly and release its slot for zero-allocation mesh reuse
+    const hitPosCopy: [number, number, number] = [...hitTarget.position];
     this.targets.splice(idx, 1);
+    this.pool.release(hitTarget);
 
     // Spawn replacement according to scenario rules
     if (this.scenario.spawnPattern === 'grid_cells') {
@@ -1691,7 +1701,7 @@ export class AimSimulation {
       }
     } else if (this.scenario.isPriorityWave) {
       const b = this.scenario.spawnBounds;
-      const avoid = [...this.targets.map((t) => t.position), hitTarget.position];
+      const avoid = [...this.targets.map((t) => t.position), hitPosCopy];
       const pos = this.randomFreePosition(avoid, b.xBound, b.yMin, b.yMax, b.z, this.minGap());
       this.targets.push(this.createTarget(pos, { isPriority: false, isDimmed: true }));
       const nextIdx = Math.floor(this.rng.next() * Math.max(1, this.targets.length - 1));
@@ -1703,6 +1713,9 @@ export class AimSimulation {
     } else if (this.scenario.respawn.type === 'random_delay') {
       // Clear any leftover decoys in decision_shot once valid target is shot
       if (mode === 'decision_shot') {
+        for (const leftover of this.targets) {
+          this.pool.release(leftover);
+        }
         this.targets = [];
       }
       if (mode === 'reflexshot') {
@@ -1722,7 +1735,7 @@ export class AimSimulation {
         this.spawnSurvivalTarget();
       }
     } else {
-      this.spawnScenarioTarget([hitTarget.position]);
+      this.spawnScenarioTarget([hitPosCopy]);
     }
 
     this.syncPositions();

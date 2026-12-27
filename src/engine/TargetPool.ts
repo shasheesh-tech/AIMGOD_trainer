@@ -56,12 +56,14 @@ export interface EngineTarget {
  */
 export class TargetPool {
   private pool: EngineTarget[] = [];
-  private activeCount = 0;
+  private freeSlots: number[] = [];
+  private activeSlotSet = new Set<number>();
 
   constructor(initialCapacity = 24) {
     for (let i = 0; i < initialCapacity; i++) {
       this.pool.push(this.createBlankSlot(i));
     }
+    this.releaseAll();
   }
 
   private createBlankSlot(slotIndex: number): EngineTarget {
@@ -86,14 +88,13 @@ export class TargetPool {
     spawnTime: number,
     overrides: Partial<EngineTarget> = {}
   ): EngineTarget {
-    const slot =
-      this.activeCount < this.pool.length
-        ? this.pool[this.activeCount]
-        : this.createBlankSlot(this.pool.length);
-    if (this.activeCount >= this.pool.length) {
-      this.pool.push(slot);
+    let slotIdx = this.freeSlots.pop();
+    if (slotIdx === undefined) {
+      slotIdx = this.pool.length;
+      this.pool.push(this.createBlankSlot(slotIdx));
     }
-    this.activeCount++;
+    this.activeSlotSet.add(slotIdx);
+    const slot = this.pool[slotIdx];
 
     slot.id = id;
     slot.position[0] = pos[0];
@@ -142,7 +143,19 @@ export class TargetPool {
     return slot;
   }
 
+  public release(target: EngineTarget | undefined | null): void {
+    const idx = target?.slotIndex;
+    if (idx === undefined || !this.activeSlotSet.has(idx)) return;
+    this.activeSlotSet.delete(idx);
+    this.freeSlots.push(idx);
+  }
+
   public releaseAll(): void {
-    this.activeCount = 0;
+    this.activeSlotSet.clear();
+    this.freeSlots = [];
+    // Push in reverse order so slotIndex 0, 1, 2... are popped deterministically first
+    for (let i = this.pool.length - 1; i >= 0; i -= 1) {
+      this.freeSlots.push(i);
+    }
   }
 }

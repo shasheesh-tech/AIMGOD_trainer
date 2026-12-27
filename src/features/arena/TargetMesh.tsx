@@ -39,14 +39,14 @@ interface TargetMeshProps {
 
 const SPAWN_DURATION_S = 0.085;
 const SPAWN_START_SCALE = 0.4;
-const HIT_DURATION_S = 0.095;
-const NO_RAYCAST = () => {};
+export const HIT_DURATION_S = 0.095;
+export const NO_RAYCAST = () => {};
 
 /**
  * Shared unit-radius Three.js geometries cached once at module load
  * so rapid multi-target spawning & object pooling allocate zero WebGL buffers.
  */
-const UNIT_GEOMETRIES = {
+export const UNIT_GEOMETRIES = {
   sphere: new THREE.SphereGeometry(1, 36, 36),
   box: new THREE.BoxGeometry(1.7, 1.7, 1.7),
   cylinder: new THREE.CylinderGeometry(1, 1, 0.32, 48),
@@ -57,6 +57,67 @@ const UNIT_GEOMETRIES = {
   hpBg: new THREE.PlaneGeometry(1, 1),
   hpFill: new THREE.PlaneGeometry(1, 1),
 };
+
+const OUTLINE_MAT_ACTIVE = new THREE.MeshBasicMaterial({
+  color: '#e2e8f0',
+  side: THREE.BackSide,
+  transparent: true,
+  opacity: 0.72,
+  depthWrite: false,
+  toneMapped: false,
+});
+
+const OUTLINE_MAT_DIMMED = new THREE.MeshBasicMaterial({
+  color: '#e2e8f0',
+  side: THREE.BackSide,
+  transparent: true,
+  opacity: 0.28,
+  depthWrite: false,
+  toneMapped: false,
+});
+
+export function resolveTargetColors(
+  shape: TargetShape,
+  targetColor?: string,
+  isDecoy = false,
+  priorityAccent = false
+): { color: string; emissive: string; isVeryDark: boolean } {
+  if (isDecoy) return { color: '#ff2e63', emissive: '#880b2b', isVeryDark: false };
+  if (priorityAccent) return { color: '#ffaa00', emissive: '#cc7700', isVeryDark: false };
+  if (targetColor && /^#[0-9a-fA-F]{6}$/.test(targetColor)) {
+    const c = new THREE.Color(targetColor);
+    const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    const isVeryDark = lum < 0.08;
+    const em = c.clone().multiplyScalar(isVeryDark ? 0.15 : 0.42);
+    return { color: targetColor, emissive: `#${em.getHexString()}`, isVeryDark };
+  }
+  switch (shape) {
+    case 'box':
+      return { color: '#ff6b35', emissive: '#9e2a00', isVeryDark: false };
+    case 'cylinder':
+      return { color: '#ffaa00', emissive: '#996300', isVeryDark: false };
+    case 'torus':
+      return { color: '#b5179e', emissive: '#6d0c5f', isVeryDark: false };
+    case 'diamond':
+      return { color: '#4cc9f0', emissive: '#127399', isVeryDark: false };
+    case 'triangle':
+      return { color: '#00f59b', emissive: '#006b42', isVeryDark: false };
+    default:
+      return { color: '#00f0ff', emissive: '#006b75', isVeryDark: false };
+  }
+}
+
+export function resolveShapeGeometry(shape: TargetShape): {
+  geometry: THREE.BufferGeometry;
+  rotation?: [number, number, number];
+} {
+  if (shape === 'box') return { geometry: UNIT_GEOMETRIES.box, rotation: [0.28, 0.38, 0] };
+  if (shape === 'cylinder') return { geometry: UNIT_GEOMETRIES.cylinder, rotation: [Math.PI / 2, 0, 0] };
+  if (shape === 'torus') return { geometry: UNIT_GEOMETRIES.torus };
+  if (shape === 'diamond') return { geometry: UNIT_GEOMETRIES.diamond, rotation: [0, 0.4, 0] };
+  if (shape === 'triangle') return { geometry: UNIT_GEOMETRIES.triangle };
+  return { geometry: UNIT_GEOMETRIES.sphere };
+}
 
 const BADGE_TEXTURE_CACHE = new Map<string, THREE.CanvasTexture>();
 
@@ -94,6 +155,23 @@ function getBadgeTexture(label: string, accent: string): THREE.CanvasTexture {
   return tex;
 }
 
+let badgeTexturesWarmed = false;
+
+/**
+ * Pre-generates the exact switching/decoy/priority CanvasTextures ahead of active play
+ * so first spawns never allocate 2D canvases mid-session.
+ */
+export function warmBadgeTextures(): void {
+  if (badgeTexturesWarmed) return;
+  badgeTexturesWarmed = true;
+  for (let i = 1; i <= 6; i += 1) {
+    getBadgeTexture(String(i), '#00f0ff');
+    getBadgeTexture(String(i), '#475569');
+  }
+  getBadgeTexture('★', '#ffaa00');
+  getBadgeTexture('×', '#ff2e63');
+}
+
 const TargetMeshInner: React.FC<TargetMeshProps> = ({
   id,
   position,
@@ -129,19 +207,15 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
   const spawnWallRef = useRef<number>(performance.now());
   const animCompleteRef = useRef<boolean>(false);
 
-  // Register mesh for tracking raycasts and store targetId in userData
+  // Dispose local material instances only on true component unmount
   useEffect(() => {
-    const mesh = meshRef.current;
-    if (!mesh || isDying) return;
-    mesh.userData.targetId = id;
-    const map = meshMapRef?.current;
-    if (map) {
-      map.set(id, mesh);
-      return () => {
-        map.delete(id);
-      };
-    }
-  }, [id, isDying, meshMapRef, shape, customTexture]);
+    const std = stdMatRef.current;
+    const basic = basicMatRef.current;
+    return () => {
+      std?.dispose();
+      basic?.dispose();
+    };
+  }, []);
 
   const badgeTexture = useMemo(() => {
     if (isDying) return null;
@@ -162,17 +236,29 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
 
   useLayoutEffect(() => {
     const group = groupRef.current;
-    if (!group) return;
-    group.position.set(position[0], position[1], position[2]);
-    if (isDying) {
-      group.scale.setScalar(1);
-    } else {
-      group.scale.setScalar(SPAWN_START_SCALE);
-      spawnWallRef.current = performance.now();
-      animCompleteRef.current = false;
+    const mesh = meshRef.current;
+    if (group) {
+      group.position.set(position[0], position[1], position[2]);
+      if (isDying) {
+        group.scale.setScalar(1);
+      } else {
+        group.scale.setScalar(SPAWN_START_SCALE);
+        spawnWallRef.current = performance.now();
+        animCompleteRef.current = false;
+      }
+    }
+    if (mesh && !isDying) {
+      mesh.userData.targetId = id;
+      const map = meshMapRef?.current;
+      if (map) {
+        map.set(id, mesh);
+        return () => {
+          map.delete(id);
+        };
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDying, id]);
+  }, [isDying, id, shape, customTexture]);
 
   useFrame(() => {
     const group = groupRef.current;
@@ -270,32 +356,6 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
   const isDecoy = variant === 'decoy';
   const priorityAccent = isPriority && !isDimmed && sequenceNumber === undefined;
 
-  const resolveColors = () => {
-    if (isDecoy) return { color: '#ff2e63', emissive: '#880b2b', isVeryDark: false };
-    if (priorityAccent) return { color: '#ffaa00', emissive: '#cc7700', isVeryDark: false };
-    if (targetColor && /^#[0-9a-fA-F]{6}$/.test(targetColor)) {
-      const c = new THREE.Color(targetColor);
-      const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-      const isVeryDark = lum < 0.08;
-      const em = c.clone().multiplyScalar(isVeryDark ? 0.15 : 0.42);
-      return { color: targetColor, emissive: `#${em.getHexString()}`, isVeryDark };
-    }
-    switch (shape) {
-      case 'box':
-        return { color: '#ff6b35', emissive: '#9e2a00', isVeryDark: false };
-      case 'cylinder':
-        return { color: '#ffaa00', emissive: '#996300', isVeryDark: false };
-      case 'torus':
-        return { color: '#b5179e', emissive: '#6d0c5f', isVeryDark: false };
-      case 'diamond':
-        return { color: '#4cc9f0', emissive: '#127399', isVeryDark: false };
-      case 'triangle':
-        return { color: '#00f59b', emissive: '#006b42', isVeryDark: false };
-      default:
-        return { color: '#00f0ff', emissive: '#006b75', isVeryDark: false };
-    }
-  };
-
   const renderMesh = () => {
     if (shape === 'custom' && customTexture && !isDecoy) {
       return (
@@ -319,24 +379,13 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
       );
     }
 
-    const { color, emissive, isVeryDark } = resolveColors();
-    let geometry: THREE.BufferGeometry = UNIT_GEOMETRIES.sphere;
-    let rotation: [number, number, number] | undefined;
-
-    if (shape === 'box') {
-      geometry = UNIT_GEOMETRIES.box;
-      rotation = [0.28, 0.38, 0];
-    } else if (shape === 'cylinder') {
-      geometry = UNIT_GEOMETRIES.cylinder;
-      rotation = [Math.PI / 2, 0, 0];
-    } else if (shape === 'torus') {
-      geometry = UNIT_GEOMETRIES.torus;
-    } else if (shape === 'diamond') {
-      geometry = UNIT_GEOMETRIES.diamond;
-      rotation = [0, 0.4, 0];
-    } else if (shape === 'triangle') {
-      geometry = UNIT_GEOMETRIES.triangle;
-    }
+    const { color, emissive, isVeryDark } = resolveTargetColors(
+      shape,
+      targetColor,
+      isDecoy,
+      priorityAccent
+    );
+    const { geometry, rotation } = resolveShapeGeometry(shape);
 
     return (
       <>
@@ -365,17 +414,9 @@ const TargetMeshInner: React.FC<TargetMeshProps> = ({
             geometry={geometry}
             scale={radius * 1.055}
             rotation={rotation}
+            material={isDimmed ? OUTLINE_MAT_DIMMED : OUTLINE_MAT_ACTIVE}
             raycast={NO_RAYCAST}
-          >
-            <meshBasicMaterial
-              color="#e2e8f0"
-              side={THREE.BackSide}
-              transparent
-              opacity={isDimmed ? 0.28 : 0.72}
-              depthWrite={false}
-              toneMapped={false}
-            />
-          </mesh>
+          />
         )}
       </>
     );

@@ -1,6 +1,9 @@
-import React, { Component, Suspense, useMemo } from 'react';
+import React, { Component, Suspense, useEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import type { ArenaArchetype } from '../../engine/arenas';
+import { getArenaThemeDefinition } from '../../engine/arenas';
+import type { ArenaTheme } from '../../types';
 
 const NO_RAYCAST: THREE.Object3D['raycast'] = () => {};
 
@@ -13,6 +16,37 @@ export const ENV_GLB_PATHS = {
 } as const;
 
 export type EnvGlbKey = keyof typeof ENV_GLB_PATHS;
+
+export function getEnvironmentGlbPathsForArchetype(archetype: ArenaArchetype): string[] {
+  switch (archetype) {
+    case 'indoor_range':
+    case 'industrial_complex':
+    case 'outdoor_facility':
+      return [ENV_GLB_PATHS.barrel, ENV_GLB_PATHS.crate];
+    case 'cosmic_chamber':
+    case 'futuristic_facility':
+      return [ENV_GLB_PATHS.gate, ENV_GLB_PATHS.wall, ENV_GLB_PATHS.pillar];
+    case 'neon_combat':
+    default:
+      return [];
+  }
+}
+
+const preloadedEnvThemes = new Set<ArenaTheme>();
+
+/** Preloads all GLB props required by the selected arena biome ahead of live play */
+export function preloadEnvironmentAssets(theme: ArenaTheme): void {
+  if (preloadedEnvThemes.has(theme)) return;
+  preloadedEnvThemes.add(theme);
+  const { archetype } = getArenaThemeDefinition(theme);
+  for (const path of getEnvironmentGlbPathsForArchetype(archetype)) {
+    try {
+      useGLTF.preload(path);
+    } catch {
+      // ignore preload failures; EnvGlbErrorBoundary handles fallback gracefully
+    }
+  }
+}
 
 class EnvGlbErrorBoundary extends Component<
   { fallback?: React.ReactNode; children: React.ReactNode },
@@ -97,6 +131,47 @@ export const EnvGLBProp: React.FC<{
           scale={scale}
           tint={tint}
         />
+      </Suspense>
+    </EnvGlbErrorBoundary>
+  );
+};
+
+const ReadyPing: React.FC<{ onReady: () => void }> = ({ onReady }) => {
+  useEffect(() => {
+    onReady();
+  }, [onReady]);
+  return null;
+};
+
+const GlbWaiter: React.FC<{ paths: string[]; onReady: () => void }> = ({ paths, onReady }) => {
+  for (const p of paths) {
+    // Wait on each unique biome GLB so onReady fires strictly once all props are decoded
+    useGLTF(p);
+  }
+  useEffect(() => {
+    onReady();
+  }, [onReady]);
+  return null;
+};
+
+/**
+ * Suspends invisibly until all GLB props for the active arena biome have resolved (or errored safely),
+ * notifying the Arena scene that environment meshes & textures are ready to compile before play.
+ */
+export const ArenaEnvReadyBarrier: React.FC<{
+  archetype: ArenaArchetype;
+  onReady: () => void;
+}> = ({ archetype, onReady }) => {
+  const paths = useMemo(() => getEnvironmentGlbPathsForArchetype(archetype), [archetype]);
+
+  if (paths.length === 0) {
+    return <ReadyPing onReady={onReady} />;
+  }
+
+  return (
+    <EnvGlbErrorBoundary fallback={<ReadyPing onReady={onReady} />}>
+      <Suspense fallback={null}>
+        <GlbWaiter paths={paths} onReady={onReady} />
       </Suspense>
     </EnvGlbErrorBoundary>
   );

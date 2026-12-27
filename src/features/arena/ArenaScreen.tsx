@@ -22,6 +22,8 @@ import type { WeaponShotEvent } from './WeaponEffects';
 import { WebGLErrorBoundary } from '../../components/ui/WebGLErrorBoundary';
 import { audioEngine } from '../../audio/audioEngine';
 import type { AudioVolumeSettings } from '../../audio/types';
+import { preloadWeaponModels } from './WeaponMeshes';
+import { preloadEnvironmentAssets } from './ArenaGLBProps';
 
 interface ArenaScreenProps {
   config: SessionConfig;
@@ -39,7 +41,6 @@ const CANVAS_GL = {
   toneMapping: THREE.ACESFilmicToneMapping,
 };
 const CANVAS_DPR: [number, number] = [1, 1.5];
-const HIT_TRANSITION_MS = 105;
 
 function configToBaseRadius(config: SessionConfig): number {
   const diameterMm = resolveConfiguredDiameterMm(config);
@@ -71,14 +72,15 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
 
   // HUD & Pause State
   const [countdown, setCountdown] = useState<number | null>(3);
+  const [isSceneReady, setIsSceneReady] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [needsPointerLock, setNeedsPointerLock] = useState<boolean>(false);
   const [restartNonce, setRestartNonce] = useState<number>(1);
 
-  // Active & transient dying targets
+  // Active pooled targets & zero-re-render dying target queue
   const [targets, setTargets] = useState<EngineTarget[]>([]);
-  const [dyingTargets, setDyingTargets] = useState<DyingTarget[]>([]);
+  const dyingQueueRef = useRef<DyingTarget[]>([]);
   const [effectiveRadius, setEffectiveRadius] = useState<number>(
     baseRadius * modeDef.radiusScale
   );
@@ -91,7 +93,6 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
   const needsPointerLockRef = useRef(false);
   const resumeOnNextLockRef = useRef(false);
   const hasEndedRef = useRef(false);
-  const dyingTimeoutsRef = useRef<Set<number>>(new Set());
   const shotEventRef = useRef<WeaponShotEvent | null>(null);
   const shotCounterRef = useRef(0);
   const prevCountdownRef = useRef<number | null>(null);
@@ -148,29 +149,26 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
 
   // Initialize reusable simulation engine for this session (or restart)
   useEffect(() => {
-    const timeouts = dyingTimeoutsRef.current;
     hasEndedRef.current = false;
     resumeOnNextLockRef.current = false;
     prevCountdownRef.current = null;
     audioEngine.resetHitCycle();
     void audioEngine.preloadTheme(config.audioTheme);
+    preloadWeaponModels(config.weapon);
+    preloadEnvironmentAssets(config.arenaTheme);
+    setIsSceneReady(false);
     setIsPaused(false);
     setIsPlaying(false);
     setNeedsPointerLock(false);
     setCountdown(3);
-    setDyingTargets([]);
+    dyingQueueRef.current = [];
 
     const sim = new AimSimulation(config, baseRadius, {
       onTargetsChanged: (nextTargets) => {
         setTargets(nextTargets);
       },
       onTargetKilled: (dying) => {
-        setDyingTargets((prev) => [...prev, dying]);
-        const tid = window.setTimeout(() => {
-          setDyingTargets((prev) => prev.filter((d) => d.id !== dying.id));
-          timeouts.delete(tid);
-        }, HIT_TRANSITION_MS);
-        timeouts.add(tid);
+        dyingQueueRef.current.push(dying);
       },
       onFeedback: (type) => {
         hudBridgeRef.current?.flashFeedback(type);
@@ -197,8 +195,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
 
     return () => {
       window.removeEventListener('resize', onResize);
-      timeouts.forEach((tid) => window.clearTimeout(tid));
-      timeouts.clear();
+      dyingQueueRef.current = [];
       simulationRef.current = null;
     };
     // Visual customizations (targetColor, crosshair*, arenaTheme, weapon) are intentionally omitted
@@ -216,32 +213,47 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
     restartNonce,
   ]);
 
-  // Pre-match countdown
+  // Pre-match countdown ticks 3 -> 2 -> 1 -> 0 (then waits only if GLB/shader warmup is still finishing)
   useEffect(() => {
     const id = window.setInterval(() => {
       setCountdown((prev) => {
         if (prev === null) return null;
         if (prev > 1) return prev - 1;
         window.clearInterval(id);
-        if (!isFpsMode) {
-          simulationRef.current?.resetInitialSpawnTimers();
-          setIsPlaying(true);
-          return null;
-        }
-        const canvas = canvasElRef.current;
-        if (canvas && document.pointerLockElement === canvas) {
-          simulationRef.current?.resetInitialSpawnTimers();
-          setNeedsPointerLock(false);
-          setIsPlaying(true);
-        } else {
-          requestFpsPointerLock();
-          setNeedsPointerLock(true);
-        }
-        return null;
+        return 0;
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [restartNonce, isFpsMode, requestFpsPointerLock]);
+  }, [restartNonce]);
+
+  // Safety guard so broken assets can never hold countdown at 0 indefinitely
+  useEffect(() => {
+    if (countdown !== 0 || isSceneReady) return;
+    const guardId = window.setTimeout(() => {
+      setIsSceneReady(true);
+    }, 8000);
+    return () => window.clearTimeout(guardId);
+  }, [countdown, isSceneReady]);
+
+  // Release into live gameplay strictly after countdown AND 3D GLB/shader warmup complete
+  useEffect(() => {
+    if (countdown !== 0 || !isSceneReady || hasEndedRef.current) return;
+    setCountdown(null);
+    if (!isFpsMode) {
+      simulationRef.current?.resetInitialSpawnTimers();
+      setIsPlaying(true);
+      return;
+    }
+    const canvas = canvasElRef.current;
+    if (canvas && document.pointerLockElement === canvas) {
+      simulationRef.current?.resetInitialSpawnTimers();
+      setNeedsPointerLock(false);
+      setIsPlaying(true);
+    } else {
+      requestFpsPointerLock();
+      setNeedsPointerLock(true);
+    }
+  }, [countdown, isSceneReady, isFpsMode, requestFpsPointerLock]);
 
   // Pre-match 3-2-1 countdown & distinct start cue (never changes timer math)
   useEffect(() => {
@@ -252,7 +264,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
           audioEngine.playCountdown(countdown);
         });
       }
-    } else if (countdown === null && prev === 1 && !hasEndedRef.current) {
+    } else if (countdown === null && (prev === 1 || prev === 0) && !hasEndedRef.current) {
       audioEngine.playStartCue();
     }
     prevCountdownRef.current = countdown;
@@ -385,18 +397,18 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
         const result = sim
           ? sim.buildResult()
           : {
-              id: 'drill_' + Date.now().toString(36),
-              createdAt: new Date().toISOString(),
-              config,
-              category: modeDef.category,
-              difficulty: config.difficulty ?? 'standard',
-              score: 0,
-              accuracy: 0,
-              hits: 0,
-              misses: 0,
-              totalShots: 0,
-              avgReactionTimeMs: 0,
-            };
+            id: 'drill_' + Date.now().toString(36),
+            createdAt: new Date().toISOString(),
+            config,
+            category: modeDef.category,
+            difficulty: config.difficulty ?? 'standard',
+            score: 0,
+            accuracy: 0,
+            hits: 0,
+            misses: 0,
+            totalShots: 0,
+            avgReactionTimeMs: 0,
+          };
         onFinishSession(result);
       }
     }, 50);
@@ -535,6 +547,10 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
     []
   );
 
+  const handleSceneReady = useCallback(() => {
+    setIsSceneReady(true);
+  }, []);
+
   return (
     <div
       className="relative w-full h-[calc(100vh-8.5rem)] rounded-2xl overflow-hidden bg-dark-950 border border-[#35383E] shadow-2xl select-none"
@@ -580,11 +596,11 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
               : isFpsMode
                 ? 'none'
                 : getCrosshairCursorCss(
-                    config.crosshair,
-                    crosshairSizePx,
-                    config.customCrosshairUrl,
-                    config.crosshairColor
-                  ),
+                  config.crosshair,
+                  crosshairSizePx,
+                  config.customCrosshairUrl,
+                  config.crosshairColor
+                ),
         }}
       >
         <WebGLErrorBoundary
@@ -614,7 +630,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
           >
             <ArenaScene
               targets={targets}
-              dyingTargets={dyingTargets}
+              dyingQueueRef={dyingQueueRef}
               simulationRef={simulationRef}
               isPlayingRef={isPlayingRef}
               isPausedRef={isPausedRef}
@@ -629,6 +645,8 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
               theme={config.arenaTheme}
               weaponId={config.weapon}
               shotEventRef={shotEventRef}
+              isCountingDown={countdown !== null}
+              onSceneReady={handleSceneReady}
               onTargetHit={handleTargetHit}
               onMissClick={handleMissClick}
             />
