@@ -47,6 +47,7 @@ export interface SessionRatingInput {
   activeTargetPresentSec?: number | null;
   avgReactionTimeMs?: number | null;
   missedOpportunities?: number | null;
+  targetsEscaped?: number | null;
   decoyHits?: number | null;
   profileOverride?: ReferenceRateProfile;
 }
@@ -137,9 +138,13 @@ export function computeDifficultyAdjustments(
     Math.max(ANALYTICS_CONFIG.FITTS_SIZE_MULT_MIN, fittsIdActual / Math.max(0.1, fittsIdRef))
   );
 
+  const stdMods = getScenarioModifiers(scenario, 'standard');
   const hasMotion = scenario.speedRange[1] > 0;
   const speedDiffMult = hasMotion
-    ? Math.max(0.75, 1 + ANALYTICS_CONFIG.MOTION_SPEED_DIFF_SLOPE * (mods.speedMult - 1))
+    ? Math.max(
+        0.75,
+        1 + ANALYTICS_CONFIG.MOTION_SPEED_DIFF_SLOPE * (mods.speedMult - stdMods.speedMult)
+      )
     : 1;
 
   const hasTtl = Boolean(scenario.lifetimeMs && scenario.lifetimeMs > 0);
@@ -290,7 +295,7 @@ export function computeSessionRating(input: SessionRatingInput): {
     const duration = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 1;
     const rawAlign = Math.min(100, Math.max(0, input.onTargetPct ?? input.accuracyPct ?? 0));
     const switchesPerSec = Math.max(0, input.hits) / duration;
-    const eliteSwitchRef = PROVISIONAL_CLICK_PROFILES.track_then_switch?.elite ?? 1.32;
+    const eliteSwitchRef = PROVISIONAL_CLICK_PROFILES.track_then_switch?.elite ?? 1.08;
     const adjSwitchesRate = switchesPerSec * diff.difficultyMultiplier;
     const rateEquivalentPct = Math.min(100, (adjSwitchesRate / Math.max(0.5, eliteSwitchRef)) * 84);
     const adjAlignPct = Math.min(100, rawAlign * diff.difficultyMultiplier);
@@ -347,7 +352,8 @@ export function computeSessionRating(input: SessionRatingInput): {
       input.damageEfficiencyPct !== null &&
       input.damageEfficiencyPct !== undefined &&
       Number.isFinite(input.damageEfficiencyPct)
-        ? rawAlign * 0.75 + Math.min(100, Math.max(0, input.damageEfficiencyPct)) * 0.25
+        ? rawAlign * 0.85 +
+          Math.min(100, Math.max(rawAlign * 0.85, input.damageEfficiencyPct)) * 0.15
         : rawAlign;
 
     const effectiveAlign =
@@ -420,31 +426,39 @@ export function computeSessionRating(input: SessionRatingInput): {
         ? Math.min(7.2, hits / Math.max(0.45, activeExposureSec))
         : 0;
 
-    const accBaselinePct =
-      scenario.id === 'decision_shot' || Boolean(scenario.lifetimeMs && scenario.lifetimeMs < 1150)
-        ? ANALYTICS_CONFIG.FITTS_ACC_DYNAMIC_PCT
-        : ANALYTICS_CONFIG.FITTS_ACC_BASELINE_PCT;
+    // Expired windows already inflate activeExposureSec and count in opportunityRate;
+    // avoid triple-penalizing them as missed clicks in accFactor when missedOpps is tracked.
+    const shotMisses =
+      missedOpps > 0 && input.misses >= missedOpps
+        ? Math.max(0, input.misses - missedOpps)
+        : Math.max(0, input.misses);
+    const clickAccPct =
+      missedOpps > 0 && input.misses >= missedOpps && hits + shotMisses > 0
+        ? Math.min(100, Math.max(0, (hits / (hits + shotMisses)) * 100))
+        : accClamped;
+
+    const accBaselinePct = ANALYTICS_CONFIG.FITTS_ACC_DYNAMIC_PCT;
 
     const accFactor =
       hits > 0
         ? Math.min(
             ANALYTICS_CONFIG.FITTS_ACC_MAX_BONUS_MULT,
-            Math.pow(accClamped / accBaselinePct, ANALYTICS_CONFIG.FITTS_ACC_EXPONENT)
+            Math.pow(clickAccPct / accBaselinePct, ANALYTICS_CONFIG.FITTS_ACC_EXPONENT)
           )
         : 0;
 
     const decoyPenaltyMult =
-      decoysHit > 0 ? hits / Math.max(1, hits + decoysHit * 1.4) : 1;
+      decoysHit > 0 ? hits / Math.max(1, hits + decoysHit * 1.15) : 1;
     const opportunityRate =
-      hits + missedOpps > 0 ? (hits + 0.5) / (hits + missedOpps + 0.5) : 1;
-    const sampleGuard = hits >= 5 ? 1 : hits / 5;
+      hits + missedOpps > 0 ? (hits + 1) / (hits + missedOpps + 1) : 1;
+    const sampleGuard = hits >= 4 ? 1 : hits / 4;
 
     const effectiveActiveHps = Number(
       (
         observedActiveHps *
         accFactor *
         decoyPenaltyMult *
-        Math.pow(opportunityRate, 0.35) *
+        Math.pow(opportunityRate, 0.20) *
         sampleGuard *
         diff.difficultyMultiplier
       ).toFixed(3)
@@ -483,9 +497,65 @@ export function computeSessionRating(input: SessionRatingInput): {
   const hitsPerSec = Math.max(0, input.hits) / duration;
   const accClamped = Math.min(100, Math.max(0, input.accuracyPct));
 
-  // Mode-aware accuracy baseline so moving, micro/deep-z, or TTL-strobe drills aren't punished by an easy static standard
-  const isDynamic = scenario.behavior === 'bounce_2d' || scenario.behavior === 'peek_cover' || Boolean(scenario.lifetimeMs && scenario.lifetimeMs < 1150);
-  const isMicroOrDeep = scenario.radiusScale < 0.7 || scenario.spawnBounds.z < -1.0;
+  // For Survival, target escapes increment `misses` in simulation; separate shot accuracy
+  // from escapes so escaped targets don't double-penalize accuracyPct, and normalize wave-ramp timers.
+  const isSurvival = scenario.category === 'survival';
+  const escapedCount = isSurvival
+    ? Math.max(
+        0,
+        (input.targetsEscaped ?? 0) +
+          (scenario.id === 'bot_peek' ? (input.missedOpportunities ?? 0) : 0)
+      )
+    : 0;
+  const shotMisses =
+    isSurvival && escapedCount > 0 && input.misses >= escapedCount
+      ? Math.max(0, input.misses - escapedCount)
+      : Math.max(0, input.misses);
+  const clickAccPct =
+    isSurvival && escapedCount > 0 && input.misses >= escapedCount && input.hits + shotMisses > 0
+      ? Math.min(100, Math.max(0, (input.hits / (input.hits + shotMisses)) * 100))
+      : accClamped;
+  const survivalClearFactor =
+    isSurvival && escapedCount > 0
+      ? Math.pow((input.hits + 1) / (input.hits + escapedCount + 1), 0.15)
+      : 1;
+
+  // Survival wave-ramp drills start slow (diff=1.0) and ramp up to 2.6x; normalize short/long timers vs 60s
+  let survivalRampMult = 1;
+  if (
+    scenario.behavior === 'approach_center' ||
+    scenario.behavior === 'fall' ||
+    scenario.behavior === 'incoming'
+  ) {
+    const baseIntSec = (scenario.respawn.delayMs ?? 950) / 1000;
+    const avgSpawnRate = (sec: number): number => {
+      const steps = Math.max(4, Math.min(120, Math.round(sec)));
+      let sum = 0;
+      for (let i = 0; i < steps; i++) {
+        const t = ((i + 0.5) / steps) * sec;
+        const d = 1 + Math.min(1.6, t / 22);
+        sum += 1 / Math.max(0.32, baseIntSec / d);
+      }
+      return sum / steps;
+    };
+    const rate60 = avgSpawnRate(60);
+    const rateDur = avgSpawnRate(duration);
+    if (rateDur > 0) {
+      survivalRampMult = Math.min(1.45, Math.max(0.9, rate60 / rateDur));
+    }
+  }
+
+  // Mode-aware accuracy baseline so moving, single-target/micro/deep-z, switching, survival, or TTL-strobe drills aren't punished by an easy static standard
+  const isDynamic =
+    scenario.behavior === 'bounce_2d' ||
+    scenario.behavior === 'peek_cover' ||
+    scenario.category === 'switching' ||
+    scenario.category === 'survival' ||
+    Boolean(scenario.lifetimeMs && scenario.lifetimeMs < 1150);
+  const isMicroOrDeep =
+    scenario.radiusScale < 0.7 ||
+    scenario.spawnBounds.z < -1.0 ||
+    (scenario.baseCount === 1 && scenario.scoring.missPenalty >= 20);
   const accBaselinePct = isDynamic
     ? ANALYTICS_CONFIG.FITTS_ACC_DYNAMIC_PCT
     : isMicroOrDeep
@@ -496,10 +566,12 @@ export function computeSessionRating(input: SessionRatingInput): {
     hitsPerSec > 0
       ? Math.min(
           ANALYTICS_CONFIG.FITTS_ACC_MAX_BONUS_MULT,
-          Math.pow(accClamped / accBaselinePct, ANALYTICS_CONFIG.FITTS_ACC_EXPONENT)
+          Math.pow(clickAccPct / accBaselinePct, ANALYTICS_CONFIG.FITTS_ACC_EXPONENT)
         )
       : 0;
-  const effectiveHps = Number((hitsPerSec * accFactor * diff.difficultyMultiplier).toFixed(3));
+  const effectiveHps = Number(
+    (hitsPerSec * survivalRampMult * accFactor * survivalClearFactor * diff.difficultyMultiplier).toFixed(3)
+  );
   const { rating, tier } = interpolateValueToRating(effectiveHps, bands);
 
   return {
@@ -510,7 +582,7 @@ export function computeSessionRating(input: SessionRatingInput): {
       observedLabel: 'Observed Hits / Sec',
       observedValue: Number(hitsPerSec.toFixed(2)),
       accuracyPct: Number(accClamped.toFixed(1)),
-      accuracyFactor: Number(accFactor.toFixed(3)),
+      accuracyFactor: Number((accFactor * survivalClearFactor).toFixed(3)),
       targetDiameterMm: diameterMm,
       effectiveDiameterMm: diff.effectiveDiameterMm,
       difficultyPreset: difficulty,
@@ -567,6 +639,7 @@ export function computeRatingFromSession(
     activeTargetPresentSec: session.modeMetrics?.activeTargetPresentSec ?? null,
     avgReactionTimeMs: session.avgReactionTimeMs ?? null,
     missedOpportunities: session.modeMetrics?.missedOpportunities ?? null,
+    targetsEscaped: session.modeMetrics?.targetsEscaped ?? null,
     decoyHits: session.modeMetrics?.decoyHits ?? null,
     profileOverride,
   });

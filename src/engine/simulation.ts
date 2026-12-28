@@ -1953,6 +1953,7 @@ export class AimSimulation {
       activeTargetPresentSec: activeExposureSec ?? null,
       avgReactionTimeMs: avgReaction,
       missedOpportunities: this.missedOpportunities,
+      targetsEscaped: this.targetsEscaped,
       decoyHits: this.decoyHits,
     });
 

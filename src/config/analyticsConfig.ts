@@ -255,41 +255,41 @@ export const MODE_SPEED_BONUS_CURVES: Partial<
  */
 export const PROVISIONAL_CLICK_PROFILES: Record<string, ReferenceRateProfile> = {
   // Flick Training
-  gridshot: { casual: 1.15, average: 1.62, good: 2.15, great: 2.75, elite: 3.32 },
-  static_practice: { casual: 1.00, average: 1.40, good: 1.85, great: 2.35, elite: 2.85 },
-  sixshot: { casual: 0.84, average: 1.20, good: 1.60, great: 2.05, elite: 2.50 },
-  spidershot: { casual: 0.82, average: 1.18, good: 1.58, great: 2.04, elite: 2.52 },
-  microshot: { casual: 0.78, average: 1.12, good: 1.50, great: 1.94, elite: 2.38 },
-  snap_tiles: { casual: 0.82, average: 1.18, good: 1.60, great: 2.05, elite: 2.52 },
-  reading_wall: { casual: 0.68, average: 1.00, good: 1.36, great: 1.76, elite: 2.18 },
-  wall_cluster: { casual: 0.92, average: 1.32, good: 1.78, great: 2.28, elite: 2.75 },
-  headshot_line: { casual: 0.72, average: 1.05, good: 1.44, great: 1.88, elite: 2.32 },
-  long_range_micro: { casual: 0.58, average: 0.88, good: 1.22, great: 1.60, elite: 1.98 },
-  wide_flick: { casual: 0.72, average: 1.02, good: 1.40, great: 1.82, elite: 2.24 },
+  gridshot: { casual: 1.05, average: 1.48, good: 1.95, great: 2.48, elite: 3.00 },
+  static_practice: { casual: 0.90, average: 1.28, good: 1.70, great: 2.16, elite: 2.62 },
+  sixshot: { casual: 0.75, average: 1.08, good: 1.45, great: 1.86, elite: 2.28 },
+  spidershot: { casual: 0.72, average: 1.02, good: 1.36, great: 1.74, elite: 2.15 },
+  microshot: { casual: 0.68, average: 0.96, good: 1.28, great: 1.65, elite: 2.04 },
+  snap_tiles: { casual: 0.68, average: 0.98, good: 1.32, great: 1.68, elite: 2.08 },
+  reading_wall: { casual: 0.56, average: 0.82, good: 1.12, great: 1.46, elite: 1.82 },
+  wall_cluster: { casual: 0.80, average: 1.14, good: 1.52, great: 1.94, elite: 2.38 },
+  headshot_line: { casual: 0.62, average: 0.90, good: 1.22, great: 1.58, elite: 1.96 },
+  long_range_micro: { casual: 0.48, average: 0.72, good: 1.00, great: 1.32, elite: 1.66 },
+  wide_flick: { casual: 0.56, average: 0.82, good: 1.12, great: 1.46, elite: 1.82 },
 
   // Target Switching
-  sequential_switching: { casual: 0.85, average: 1.22, good: 1.62, great: 2.08, elite: 2.55 },
-  multi_target_switching: { casual: 1.00, average: 1.44, good: 1.90, great: 2.40, elite: 2.90 },
-  priority_switching: { casual: 0.82, average: 1.18, good: 1.58, great: 2.02, elite: 2.48 },
-  speed_switch: { casual: 1.08, average: 1.54, good: 2.04, great: 2.58, elite: 3.10 },
-  evasive_switch: { casual: 0.70, average: 1.02, good: 1.38, great: 1.78, elite: 2.20 },
-  track_then_switch: { casual: 0.45, average: 0.65, good: 0.88, great: 1.12, elite: 1.32 },
+  sequential_switching: { casual: 0.48, average: 0.72, good: 1.00, great: 1.32, elite: 1.66 },
+  multi_target_switching: { casual: 0.58, average: 0.85, good: 1.16, great: 1.50, elite: 1.88 },
+  priority_switching: { casual: 0.45, average: 0.68, good: 0.96, great: 1.28, elite: 1.62 },
+  speed_switch: { casual: 0.65, average: 0.95, good: 1.30, great: 1.68, elite: 2.10 },
+  evasive_switch: { casual: 0.42, average: 0.64, good: 0.90, great: 1.20, elite: 1.54 },
+  track_then_switch: { casual: 0.32, average: 0.48, good: 0.68, great: 0.88, elite: 1.08 },
 
   // Reaction Training (active target-present clear rate in hits/sec, excluding dead spawn-delay air; rated @ 150mm default)
-  reactionshot: { casual: 1.95, average: 2.55, good: 3.20, great: 3.85, elite: 4.55 },
-  reflexshot: { casual: 1.55, average: 2.15, good: 2.80, great: 3.45, elite: 4.10 },
-  popup_reaction: { casual: 1.65, average: 2.25, good: 2.90, great: 3.55, elite: 4.20 },
-  decision_shot: { casual: 1.25, average: 1.75, good: 2.30, great: 2.88, elite: 3.45 },
-  peripheral_detection: { casual: 1.30, average: 1.80, good: 2.35, great: 2.95, elite: 3.55 },
-  flash_target: { casual: 1.45, average: 2.05, good: 2.68, great: 3.30, elite: 3.95 },
+  reactionshot: { casual: 1.02, average: 1.32, good: 1.65, great: 2.02, elite: 2.42 },
+  reflexshot: { casual: 0.85, average: 1.15, good: 1.48, great: 1.85, elite: 2.24 },
+  popup_reaction: { casual: 0.92, average: 1.22, good: 1.55, great: 1.92, elite: 2.32 },
+  decision_shot: { casual: 0.72, average: 1.00, good: 1.34, great: 1.72, elite: 2.12 },
+  peripheral_detection: { casual: 0.70, average: 0.98, good: 1.32, great: 1.70, elite: 2.10 },
+  flash_target: { casual: 0.72, average: 1.02, good: 1.36, great: 1.74, elite: 2.14 },
 
-  // Survival Challenges (UNCHANGED)
-  survivalshot: { casual: 0.80, average: 1.15, good: 1.55, great: 1.98, elite: 2.40 },
-  falling_targets: { casual: 0.78, average: 1.12, good: 1.50, great: 1.92, elite: 2.35 },
-  incoming_targets: { casual: 0.72, average: 1.05, good: 1.42, great: 1.82, elite: 2.25 },
-  shrinking_time: { casual: 0.72, average: 1.04, good: 1.40, great: 1.80, elite: 2.20 },
-  streak_mode: { casual: 0.85, average: 1.22, good: 1.62, great: 2.08, elite: 2.52 },
-  bot_peek: { casual: 0.42, average: 0.62, good: 0.82, great: 1.00, elite: 1.16 },
+  // Survival Challenges (calibrated within physical wave-spawn & peek ceilings)
+  survivalshot: { casual: 0.65, average: 0.92, good: 1.22, great: 1.54, elite: 1.85 },
+  falling_targets: { casual: 0.65, average: 0.92, good: 1.22, great: 1.54, elite: 1.85 },
+  incoming_targets: { casual: 0.55, average: 0.80, good: 1.06, great: 1.34, elite: 1.60 },
+  shrinking_time: { casual: 0.58, average: 0.84, good: 1.12, great: 1.42, elite: 1.72 },
+  streak_mode: { casual: 0.68, average: 0.98, good: 1.32, great: 1.68, elite: 2.06 },
+  bot_peek: { casual: 0.30, average: 0.44, good: 0.58, great: 0.72, elite: 0.86 },
 };
 
 /**
@@ -297,13 +297,13 @@ export const PROVISIONAL_CLICK_PROFILES: Record<string, ReferenceRateProfile> = 
  * Anchors align strictly <= TRACKING_CEILING_CAP_RATIO (0.90) of theoretical mode ceiling.
  */
 export const PROVISIONAL_TRACKING_PROFILES: Record<string, ReferenceRateProfile> = {
-  strafeshot: { casual: 26, average: 39, good: 52, great: 64, elite: 75 },
-  motionshot: { casual: 23, average: 35, good: 48, great: 60, elite: 72 },
-  reactive_tracking: { casual: 20, average: 31, good: 43, great: 55, elite: 67 },
-  strafe_track: { casual: 24, average: 36, good: 49, great: 61, elite: 73 },
-  circle_track: { casual: 26, average: 39, good: 52, great: 64, elite: 75 },
-  smooth_precision_track: { casual: 22, average: 34, good: 46, great: 58, elite: 70 },
-  air_track: { casual: 19, average: 30, good: 42, great: 54, elite: 66 },
-  healthbar_track: { casual: 22, average: 34, good: 46, great: 58, elite: 70 },
-  track_then_switch: { casual: 26, average: 40, good: 54, great: 66, elite: 78 },
+  strafeshot: { casual: 24, average: 36, good: 48, great: 60, elite: 71 },
+  motionshot: { casual: 21, average: 32, good: 44, great: 56, elite: 67 },
+  reactive_tracking: { casual: 18, average: 28, good: 39, great: 50, elite: 61 },
+  strafe_track: { casual: 23, average: 35, good: 47, great: 59, elite: 71 },
+  circle_track: { casual: 25, average: 37, good: 50, great: 62, elite: 74 },
+  smooth_precision_track: { casual: 21, average: 33, good: 45, great: 57, elite: 68 },
+  air_track: { casual: 17, average: 27, good: 38, great: 49, elite: 60 },
+  healthbar_track: { casual: 18, average: 28, good: 39, great: 50, elite: 61 },
+  track_then_switch: { casual: 18, average: 30, good: 42, great: 54, elite: 66 },
 };

@@ -578,7 +578,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
             <div className="w-full sm:w-auto grid grid-cols-3 sm:grid-cols-1 gap-2 border-t sm:border-t-0 sm:border-l border-lab-rule pt-3 sm:pt-0 sm:pl-4 text-[11px] font-mono tabular-nums">
               <div>
                 <span className="block text-lab-label">
-                  {breakdown.method === 'tracking_alignment' ? 'On-Target' : 'Hits / Sec'}
+                  {breakdown.observedLabel}
                 </span>
                 <span className="text-lab-peak font-semibold">
                   {breakdown.method === 'tracking_alignment'
