@@ -57,7 +57,6 @@ import {
 const ArenaPreviewStage = lazy(() => import('./features/arena/ArenaPreviewStage'));
 
 const GUEST_STORAGE_KEY = 'aimgod_trainer_guest_sessions_v2';
-const INTRO_SEEN_SESSION_KEY = 'aimgod_intro_seen_v1';
 const GUEST_ENTERED_SESSION_KEY = 'aimgod_guest_entered_v1';
 const CROSSHAIR_SIZE_STORAGE_KEY = 'aimgod_crosshair_size_v1';
 const VISUAL_COLORS_STORAGE_KEY = 'aimgod_visual_colors_v1';
@@ -175,59 +174,27 @@ export const App: React.FC = () => {
     );
   }
 
-  const [introActive, setIntroActive] = useState<boolean>(() => {
-    try {
-      if (hasAuthCallbackInUrl()) return false;
-      return sessionStorage.getItem(INTRO_SEEN_SESSION_KEY) !== 'true';
-    } catch {
-      return true;
-    }
-  });
-  const [dashboardRevealed, setDashboardRevealed] = useState<boolean>(() => {
-    try {
-      if (hasAuthCallbackInUrl()) return true;
-      return sessionStorage.getItem(INTRO_SEEN_SESSION_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const initialAuthCallbackRef = useRef<boolean>(hasAuthCallbackInUrl());
+
+  const [introActive, setIntroActive] = useState<boolean>(() => !initialAuthCallbackRef.current);
+  const [dashboardRevealed, setDashboardRevealed] = useState<boolean>(
+    () => initialAuthCallbackRef.current
+  );
+  const introActiveRef = useRef<boolean>(introActive);
+  introActiveRef.current = introActive;
 
   const handleRevealDashboard = useCallback(() => {
-    try {
-      sessionStorage.setItem(INTRO_SEEN_SESSION_KEY, 'true');
-    } catch {
-      // ignore storage errors
-    }
     setDashboardRevealed(true);
   }, []);
 
   const handleIntroComplete = useCallback(() => {
-    try {
-      sessionStorage.setItem(INTRO_SEEN_SESSION_KEY, 'true');
-    } catch {
-      // ignore storage errors
-    }
     setDashboardRevealed(true);
     setIntroActive(false);
   }, []);
 
-  const [guestEntered, setGuestEntered] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem(GUEST_ENTERED_SESSION_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [guestEntered, setGuestEntered] = useState<boolean>(false);
 
-  const [currentScreen, setCurrentScreen] = useState<Screen>(() => {
-    try {
-      return sessionStorage.getItem(GUEST_ENTERED_SESSION_KEY) === 'true'
-        ? 'dashboard'
-        : 'auth';
-    } catch {
-      return 'auth';
-    }
-  });
+  const [currentScreen, setCurrentScreen] = useState<Screen>('auth');
   // Increment key to fully remount ArenaScreen (reset all state) on each new session
   const [arenaSessionKey, setArenaSessionKey] = useState<number>(1);
 
@@ -386,11 +353,14 @@ export const App: React.FC = () => {
   useEffect(() => {
     let mounted = true;
 
-    void authService.restoreSession().then(({ profile, isRecovery, oauthError }) => {
+    void authService.restoreSession().then(({ profile, isRecovery, oauthError, hadAuthCallback }) => {
       if (!mounted) return;
+      const returningFromCallback = Boolean(hadAuthCallback || initialAuthCallbackRef.current);
       if (oauthError) {
         wasCloudLoggedInRef.current = false;
-        handleIntroComplete();
+        if (returningFromCallback) {
+          handleIntroComplete();
+        }
         setAuthOAuthError(oauthError);
         setAuthInitialView('login');
         setCurrentScreen('auth');
@@ -400,23 +370,15 @@ export const App: React.FC = () => {
         setCurrentScreen('auth');
       } else if (profile) {
         wasCloudLoggedInRef.current = true;
-        handleIntroComplete();
         setAuthOAuthError(null);
         setUser(profile);
-        setCurrentScreen('dashboard');
+        if (returningFromCallback) {
+          handleIntroComplete();
+          setCurrentScreen('dashboard');
+        }
         void loadAuthenticatedAccountData(profile);
       } else {
-        setCurrentScreen((prev) => {
-          try {
-            return sessionStorage.getItem(GUEST_ENTERED_SESSION_KEY) === 'true'
-              ? prev === 'auth'
-                ? 'dashboard'
-                : prev
-              : 'auth';
-          } catch {
-            return 'auth';
-          }
-        });
+        setCurrentScreen('auth');
       }
       setIsAuthInitializing(false);
     });
@@ -447,10 +409,9 @@ export const App: React.FC = () => {
         const wasAlreadyLoggedIn = wasCloudLoggedInRef.current;
         wasCloudLoggedInRef.current = true;
         setAuthOAuthError(null);
-        handleIntroComplete();
         setUser(profile);
         void loadAuthenticatedAccountData(profile);
-        if (!wasAlreadyLoggedIn) {
+        if (!wasAlreadyLoggedIn && !introActiveRef.current && initialAuthCallbackRef.current) {
           setCurrentScreen('dashboard');
         }
       }
